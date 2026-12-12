@@ -60,7 +60,16 @@ const finishes={
     // UVs in the source sample fragments of a second, differently scaled
     // roof. Keep the mineral variation and let the actual clay pans set scale.
     float lum=dot(diffuseColor.rgb,vec3(.30,.59,.11));
-    diffuseColor.rgb=vec3(.438,.111,.044)*(.8+.41*smoothstep(.02,.38,lum)+.20*large+.24*pat.g+.14*pat.r+.10*pat.b);
+    // The exported tiles each occupy part of one cell of an 18 x 5 UV
+    // grid. Use the actual courses, including the rotated porch and valley.
+    vec2 grid=vec2(vMapUv.x*18.,(1.-vMapUv.y)*5.)+.009;
+    vec2 tile=fract(grid);
+    float fired=textureLod(uGrain,(floor(grid)+.5)/8.,0.).r-.5;
+    float lip=(1.-smoothstep(.66,.84,tile.y))*(.81+.19*smoothstep(.0,.17,tile.x));
+    float chroma=.92+.22*smoothstep(.02,.38,lum)+.26*large+.26*pat.g+.17*pat.r+.13*pat.b;
+    vec3 clay=mix(vec3(.284,.055,.022),vec3(.56,.155,.052),clamp(.42+fired*.66,.08,.92));
+    diffuseColor.rgb=clay*chroma*(.60+.40*lip);
+
   `,
   rock:stoneUV+`
     float fleck=smoothstep(.18,.48,pat.g*.82+pat.b*.54);
@@ -141,8 +150,8 @@ export function restoreMaterials(model,renderer){
     }else if(name.includes('Baumrinde'))kind='bark';
     else if(name.includes('Ziegelboden'))kind='brick';
     else if(name.includes('Fensterglas')){
-      kind='glass';m.color.set('#617574');m.roughness=.17;
-      m.transparent=true;m.opacity=.55;m.depthWrite=false;o.castShadow=false;
+      kind='glass';m.color.set('#344748');m.roughness=.18;
+      m.transparent=true;m.opacity=.71;m.depthWrite=false;o.castShadow=false;
     }else if(name.includes('Gewölbemalerei'))m.color.setRGB(1.37,1.31,1.23);
     else if(name.includes('Rotfassung'))m.roughness=.9;
     else if(name.includes('Foto')){m.emissiveMap=m.map;m.emissive.setRGB(.13,.11,.08);m.roughness=1;}

@@ -55,9 +55,19 @@ function yardPlan(data,low){
   const path=mask(n,112,'black'),ao=mask(n/2,112,'white');
   const ring=data.pathPolylines[0].points.slice(0,-1).map(([x,y])=>[x,-y]);
   const loop=[...ring,ring[0],ring[1]];
-  for(const [w,...points] of [[2.10,...loop],...paths]){
-    for(const [extra,color] of [[.27,'#262626'],[.11,'#626262'],[0,'#c7c7c7'],[-.13,'white']])
+  // Paint all shoulders first. A later branch cannot cut its outline
+  // through an earlier stretch of gravel at a junction.
+  for(const [extra,color] of [[.27,'#262626'],[.11,'#626262'],[0,'#c7c7c7'],[-.13,'white']]){
+    for(const [w,...points] of [[2.10,...loop],...paths])
       track(path.c,points,w+extra,color,w>2||points.length>2);
+  }
+  const distant=mask(768,320,'white');
+  for(const [x,z,w,d,angle] of farms){
+    distant.c.save();distant.c.translate(x,z);distant.c.rotate(-angle);
+    shade(distant.c,0,0,w*.94,d,.83);
+    distant.c.fillStyle='rgba(0,0,0,.43)';
+    distant.c.fillRect(-w/2-.47,-d/2-.47,w+.94,d+.94);
+    distant.c.restore();
   }
   const plan=path.c.getImageData(0,0,n,n).data;
   const isPath=(x,z)=>Math.abs(x)<56&&Math.abs(z)<56&&plan[4*(Math.floor((z/112+.5)*n)*n+Math.floor((x/112+.5)*n))]>24;
@@ -78,7 +88,8 @@ function yardPlan(data,low){
   for(const [x,z,w,h] of [[-36,0,.68,68],[38,0,.68,68],[1,-34,74,.68],[1,34,74,.68]]){
     for(let i=1;i<10;i++){c.fillStyle='rgba(0,0,0,.067)';c.fillRect(x-w/2-i*.06,z-h/2-i*.06,w+i*.12,h+i*.12);}
   }
-  return {path:path.map,ambient:ao.map,isPath,shadow:(x,z,w,d,a)=>shade(c,x,z,w,d,a)};
+  return {path:path.map,ambient:ao.map,distant:distant.map,isPath,
+    grove:(x,z,w,d)=>shade(distant.c,x,z,w,d,.56),shadow:(x,z,w,d,a)=>shade(c,x,z,w,d,a)};
 }
 
 const soil=`
@@ -111,7 +122,8 @@ const soil=`
   vec2 west=(p+vec2(10.2,0.))*vec2(.79,.95),south=(p+vec2(1.,-12.18))*vec2(1.,.86);
   float entry=exp(-dot(west,west))+exp(-dot(south,south));
   totalEmissiveRadiance+=vec3(.225,.111,.038)*entry*uDusk;
-  diffuseColor.rgb=grass*contact;
+  float woodland=mix(texture2D(uGrove,p/320.+.5).r,1.,smoothstep(134.,159.,outer));
+  diffuseColor.rgb=grass*contact*woodland;
 `;
 
 function terrain(group,plan,grass,dusk){
@@ -125,7 +137,7 @@ function terrain(group,plan,grass,dusk){
   geom.computeVertexNormals();
   const mat=new THREE.MeshStandardMaterial({map:grass.map,normalMap:grass.normalMap,roughness:1});
   mat.normalScale.set(.27,-.27);
-  const mesh=new THREE.Mesh(geom,finish(mat,'grounds',true,{uPath:{value:plan.path},uContact:{value:plan.ambient},uDusk:dusk},soil));
+  const mesh=new THREE.Mesh(geom,finish(mat,'grounds',true,{uPath:{value:plan.path},uContact:{value:plan.ambient},uDusk:dusk,uGrove:{value:plan.distant}},soil));
   mesh.name='Kirchhof, Kies, Landstraße und Felder';mesh.receiveShadow=true;group.add(mesh);
 }
 
@@ -154,11 +166,18 @@ function homesteads(group){
       ends.push(...at(e,h,-d/2),...at(e,h,d/2),...at(e,h+rise,0));
       for(let i=0;i<3;i++)colors.push(...new THREE.Color(paint).toArray());
       box(roof,...at(0,h+rise/2,s*d*.25),w+.44,.185,Math.hypot(d/2,rise)+.47,angle,s*Math.atan2(rise,d/2),0,clay);
+      box(wall,...at(0,h-.12,s*(d/2+.011)),w,.24,.14,angle,0,0,0x594d3f);
+      box(wall,...at(0,.15,s*(d/2+.035)),w,.30,.15,angle,0,0,0x65594c);
+      box(wall,...at(e+s*.044,h+.65,0),.096,.85,.66,angle,0,0,0x433934);
       const n=Math.floor(w/2.5);
       for(let j=0;j<n;j++){
         const a=w*((j+.5)/n-.5),door=j===Math.floor(n/2);
         box(wall,...at(a,door?1.12:1.75,s*(d/2+.043)),1.18,door?2.45:1.45,.12,angle,0,0,0xd3c6aa);
-        box(wall,...at(a,door?1.1:1.75,s*(d/2+.116)),.96,door?2.27:1.22,.04,angle,0,0,door?0x37291f:0x39464a);
+        box(wall,...at(a,door?1.1:1.75,s*(d/2+.116)),.96,door?2.27:1.22,.04,angle,0,0,door?0x37291f:0x293030);
+        if(!door){
+          box(wall,...at(a,1.75,s*(d/2+.15)),.064,1.26,.048,angle,0,0,0xd4cbbc);
+          box(wall,...at(a,1.91,s*(d/2+.15)),1,.055,.048,angle,0,0,0xd4cbbc);
+        }
       }
     }
     box(wall,...at(w*.25,h+rise,.56),.62,1.97,.65,angle,0,0,0x65554a);

@@ -43,7 +43,9 @@ export class Atmosphere {
     this.sun=new THREE.DirectionalLight('#fff1db',3.6);this.sun.name='Sonne · berechneter Ortsstand';this.sun.castShadow=true;
     this.sun.shadow.camera.left=-43;this.sun.shadow.camera.right=43;this.sun.shadow.camera.top=43;this.sun.shadow.camera.bottom=-43;this.sun.shadow.camera.near=.5;this.sun.shadow.camera.far=190;
     this.sun.shadow.normalBias=.035;this.sun.shadow.bias=-.00008;this.sun.shadow.radius=2;scene.add(this.sun,this.sun.target);
-    this.moonLight=new THREE.DirectionalLight('#a6c4ef',.1);this.moonLight.name='Mondlicht';this.moonLight.castShadow=true;this.moonLight.shadow.camera.copy(this.sun.shadow.camera);this.moonLight.shadow.mapSize.set(1024,1024);this.moonLight.shadow.normalBias=.04;this.moonLight.shadow.bias=-.0001;scene.add(this.moonLight,this.moonLight.target);
+    // Sun and moon have non-overlapping direct illumination intervals.
+    // Share one shadow map so twilight never changes the shader light count.
+    this.sun.shadow.autoUpdate=false;
     this.hemi=new THREE.HemisphereLight('#b9d6f0','#72705d',1);scene.add(this.hemi);
     this.moon=new THREE.Mesh(new THREE.SphereGeometry(3.8,32,20),new THREE.ShaderMaterial({vertexShader:vertex,fragmentShader:`varying vec3 worldNormal;varying vec2 texUV;uniform vec3 sunlight;uniform float visibleStrength;${noise}void main(){float grain=fbm(texUV*82.);float maria=smoothstep(.35,.65,fbm(texUV*12.));float lit=smoothstep(-.025,.16,dot(normalize(worldNormal),sunlight));vec3 rock=mix(vec3(.37,.4,.44),vec3(.86,.88,.84),maria)*(.82+.27*grain);gl_FragColor=vec4(rock*(.018+lit*1.65)*visibleStrength,1.);}`,uniforms:{sunlight:{value:new THREE.Vector3()},visibleStrength:{value:1}},toneMapped:false}));
     this.moon.name='Mond · Position und beleuchtete Hälfte';this.moon.renderOrder=-1;scene.add(this.moon);
@@ -59,9 +61,12 @@ export class Atmosphere {
     this.day=.37*smooth(-.164,.036,this.sunDirection.y)+.63*smooth(-.01,.23,this.sunDirection.y);this.night=1-smooth(-.22,-.07,this.sunDirection.y);
     this.sky.material.uniforms.sunPosition.value.copy(this.sunDirection).multiplyScalar(1000);this.sky.material.uniforms.nightAmount.value=1-smooth(-.21,-.015,this.sunDirection.y);
     this.sun.position.copy(this.sunDirection).multiplyScalar(85);this.sun.intensity=3.18*smooth(-.012,.192,this.sunDirection.y);this.sun.color.set('#ffa263').lerp(new THREE.Color('#fff3dd'),smooth(0,.45,this.sunDirection.y));
-    this.sun.visible=this.sunDirection.y>-.02;
-    this.moonLight.position.copy(this.moonDirection).multiplyScalar(85);this.moonLight.intensity=this.night*.24*v.illumination.fraction*smooth(-.01,.2,this.moonDirection.y);
-    this.moonLight.visible=this.night>.1&&this.moonDirection.y>0;
+    if(this.sunDirection.y<-.04){
+      this.sun.position.copy(this.moonDirection).multiplyScalar(85);
+      this.sun.color.set('#a6c4ef');
+      this.sun.intensity=this.night*.24*v.illumination.fraction*smooth(-.01,.2,this.moonDirection.y);
+    }
+    this.sun.shadow.needsUpdate=this.sun.intensity>0||!this.sun.shadow.map;
     this.moon.material.uniforms.sunlight.value.copy(this.sunDirection);this.moon.material.uniforms.visibleStrength.value=.45+.55*(1-this.day);
     this.moon.visible=this.moonDirection.y>-.015;
     this.stars.material.uniforms.night.value=this.night*.9;

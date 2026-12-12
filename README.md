@@ -9,6 +9,8 @@ Eine im Browser begehbare **interpretative Rekonstruktion des heutigen Bauzustan
 
 ## Bedienung
 
+[Vorführmodus starten](https://genaiedu.github.io/sankt-olof-3d/?kino=1) · Beide Rundflüge ohne Begleittexte ab dem 10. Mai um 05:00 Uhr. Die Steuerung blendet sich nach kurzer Zeit aus und erscheint auf Mausbewegung, Tastendruck oder Berührung wieder. Eine Vorführung überschreibt keine gespeicherten Einstellungen.
+
 Vor dem Beginn steht ein Hinweis zu Modellgenauigkeit und externen Bildern. Gleichwertige Knöpfe starten mit oder ohne externe Fotos. Die Bildfreigabe gilt nur für den Besuch und kann in der Fotostrecke jederzeit widerrufen werden; vorher erfolgen keine Wikimedia-Bildabrufe.
 
 Nach dem Start beginnen **zwei unterschiedlich choreografierte Rundflüge um 05:00 Uhr**: zuerst durch das Westportal hinein und durch das Südportal hinaus, danach umgekehrt, mit anderer Außenroute und zusätzlichem Blick durch das nördliche Schiff. Beide Flüge dauern zusammen sechs Minuten. Die Ortszeit folgt demselben Zeitgeber: genau 24 Stunden, ohne Drift zwischen Kamerafahrt und Tageslicht. Kurze einzelne Textzeilen begleiten den Flug, ohne Texttafel. Nach dem zweiten Flug stoppt die Kamera vor dem Westportal auf 1,66 m Augenhöhe, um 05:00 Uhr des Folgetages. „Zeit zum eigenen Erkunden. Die Cursortasten leiten den Weg!“ lädt zum unmittelbar aktiven Gehmodus ein; es folgt keine Dauerschleife.
@@ -75,7 +77,7 @@ Alle Wechsel zwischen Außen- und Innenbeleuchtung werden gemeinsam über etwa z
 
 Der Browser ergänzt das Blender-Grundmodell beim Laden. Der eigenständige GLB-Download enthält weiterhin den ursprünglichen Stand. Die beiden dreiminütigen Fahrten beginnen gemeinsam um 05:00 Uhr und zeigen einen Tag. Ohne gespeichertes Datum ist der 10. Mai 2026 voreingestellt. Für Schwenk und Neigung werden die Blickwinkel unabhängig vom Abstand zum Motiv interpoliert. Die Geschwindigkeit folgt an den Wegpunkten einer gemeinsamen Tangente.
 
-- `src/architecture.js` passt die Blendbögen des südlichen Glockengiebels an die Stufen an und ergänzt Gesimse, Rinnen, Fallrohre, Portale, eine Holzdecke in der Vorhalle und Ausstattungsdetails. Die Maße und Ausführungen sind gestalterische Annahmen.
+- `src/architecture.js` glättet die Fenster- und Portallaibungen, passt die Blendbögen des südlichen Glockengiebels an die Stufen an und ergänzt Gesimse, Rinnen, Fallrohre, Portale, eine Holzdecke in der Vorhalle und Ausstattungsdetails. Die Maße und Ausführungen sind gestalterische Annahmen.
 - `src/surfaces.js` stimmt die Materialwirkung aufeinander ab. Die Innenleuchten wirken innerhalb der Baukörper. Die Lichtwirkung an den beiden offenen Portalen ist angenähert.
 - `src/grounds.js` ersetzt die getrennten Gras- und Wegeflächen durch ein zusammenhängendes Gelände mit Kieswegen, Kontaktschatten, Straßen, Feldern und Höfen. `src/vegetation.js` ergänzt die Pflanzung mit lokalen Texturen und Instanzen. Die Fernbäume bestehen aus gekreuzten, ausgeschnittenen Flächen. Diese Umgebung ist eine freie Interpretation der Landschaft. Es werden keine Orts- oder Grabdaten nachgeladen.
 - `tests/flight.test.mjs` prüft die zusätzlichen Bauteile, die Stetigkeit der Bewegung und eine maximale Blickdrehung von 30 Grad pro Sekunde.

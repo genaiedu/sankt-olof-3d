@@ -1,7 +1,7 @@
 import './style.css';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -25,15 +25,21 @@ const $ = (id) => document.getElementById(id);
 const base = import.meta.env.BASE_URL;
 const asset = (name) => `${base}assets/${name}`;
 const root = document.documentElement;
+const cinema = new URLSearchParams(location.search).get('kino')==='1';
 const saved = (() => { try { return JSON.parse(localStorage.getItem('sankt-olof-view') || '{}'); } catch { return {}; } })();
 const prefs = { palette: 'graphite', theme: 'light', quality: 'auto', date:'2026-05-10', time:saved.light==='warm'?1050:840, ...saved };
+if(cinema){
+  prefs.date='2026-05-10';
+  $('cinema-hint').hidden=false;
+  document.body.classList.add('cinema');
+}
 const valid = { palette: ['graphite','atelier','slate','plum','bordeaux'], theme: ['light','dark'], quality: ['auto','high','low'] };
 for (const k of Object.keys(valid)) if (!valid[k].includes(prefs[k])) prefs[k] = valid[k][0];
 if(!/^20\d\d-\d\d-\d\d$/.test(prefs.date)||!Number.isFinite(Date.parse(prefs.date)))prefs.date='2026-05-10';
 if(!Number.isFinite(prefs.time))prefs.time=840;prefs.time=THREE.MathUtils.clamp(prefs.time,0,1439);delete prefs.flare;
 delete prefs.softness;
 const SOFTNESS_PX=.55;
-function savePrefs() { try { localStorage.setItem('sankt-olof-view',JSON.stringify(prefs)); } catch {} }
+function savePrefs() { if(cinema)return;try { localStorage.setItem('sankt-olof-view',JSON.stringify(prefs)); } catch {} }
 function applyReading() { root.dataset.palette=prefs.palette;root.dataset.theme=prefs.theme; }
 applyReading();
 for (const d of document.querySelectorAll('dialog')) {
@@ -66,6 +72,22 @@ let playing=false,skyMinute=-1,turnVelocity=0,timeElapsed=0,interiorBlend=0;
 let flightTime=0,flightPaused=true,flightStartDate=prefs.date;
 const keys=new Set();const pressedMoves=new Set();const windowLights=[],nightLights=[];let colliders=[];
 const viewport=$('viewport');const stage=document.querySelector('.stage');
+let hideTimer;
+function showControls(){
+  if(!cinema)return;
+  stage.classList.remove('unobstructed');
+  clearTimeout(hideTimer);
+  if(mode==='flight'&&!flightPaused)hideTimer=setTimeout(()=>{
+    if(mode==='flight'&&!flightPaused&&!$('time-controls').open&&!document.querySelector('dialog[open]')&&
+       !stage.querySelector('button:focus-visible,summary:focus-visible'))stage.classList.add('unobstructed');
+  },3500);
+}
+if(cinema){
+  for(const name of ['pointermove','pointerdown','keydown','focusin','fullscreenchange'])
+    document.addEventListener(name,showControls,{passive:true});
+  $('time-controls').addEventListener('toggle',showControls);
+  document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',showControls));
+}
 const move=new THREE.Vector3();const target=new THREE.Vector3();
 const stations={
   overview:{label:'Außenansicht',pos:[-26,11.4,26],look:[1,5.9,1.8],tag:'Architektur',title:'Ein auffälliger Umriss.',text:'Weiße Wände, rote Dächer und gestufte Giebel prägen den heutigen Bau. Die ältesten Teile sind Chor und Sakristei.'},
@@ -102,7 +124,7 @@ function applyLight() {
   $('light-phase').textContent=phase;viewport.dataset.solarAltitude=(values.sun.altitude*180/Math.PI).toFixed(2);viewport.dataset.sunDirection=atmosphere.sunDirection.toArray().join(',');viewport.dataset.moonDirection=atmosphere.moonDirection.toArray().join(',');viewport.dataset.moonAltitude=(values.moon.altitude*180/Math.PI).toFixed(2);viewport.dataset.clock=clockText(prefs.time);
   $('moon-info').textContent=`Mond: ${Math.round(values.illumination.fraction*100)} % beleuchtet · ${values.moon.altitude>0?'über':'unter'} dem Horizont`;
   applyInteriorLighting();
-  for(const l of nightLights){l.intensity=l.userData.strength*(1-atmosphere.day);l.visible=l.intensity>.01;}
+  for(const l of nightLights){l.intensity=l.userData.strength*(1-atmosphere.day);}
   model?.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(m.name.includes('Kerzenflamme'))m.emissiveIntensity=1.5+(1-atmosphere.day)*2;if(m.name.includes('Fensterglas')){m.emissive.set('#ffd39a');m.emissiveIntensity=(1-atmosphere.day)*.62;}}});
 }
 function setInteriorLighting(inside) { indoors=inside; }
@@ -138,7 +160,7 @@ function frameLens(){
 }
 function setMode(next) {
   if(mode==='flight'&&next!=='flight'){flightPaused=true;pauseTime();}
-  mode=next;controls.enabled=next==='orbit';clearInput();document.body.classList.toggle('tour-view',next==='flight');document.body.classList.remove('explore-view');$('free-intro').hidden=true;
+  mode=next;showControls();controls.enabled=next==='orbit';clearInput();document.body.classList.toggle('tour-view',next==='flight');document.body.classList.remove('explore-view');$('free-intro').hidden=true;
   for(const id of ['time','clock-input','date','time-play','time-speed'])$(id).disabled=next==='flight';for(const b of document.querySelectorAll('[data-sky]'))b.disabled=next==='flight';
   $('flight').textContent=next==='flight'?(flightPaused?'Flug fortsetzen':'Flug pausieren'):'Rundflug';$('flight').setAttribute('aria-pressed',String(next==='flight'&&!flightPaused));
   $('walk').hidden=next==='walk';$('orbit').hidden=next==='orbit';$('walking-tools').hidden=next!=='walk';$('touch-pad').hidden=next!=='walk'||(!matchMedia('(pointer:coarse)').matches&&innerWidth>760);
@@ -163,7 +185,7 @@ function startFlight(paused=false){
 function finishFlight(){
   flightPaused=true;setMode('walk');place='walk';document.body.classList.add('explore-view');$('view-label').textContent='Dein eigener Weg · am Westportal';$('free-intro').hidden=false;$('help').textContent='↑ / ↓ gehen · ← / → drehen';viewport.dataset.flightComplete='true';viewport.dataset.flightPaused='true';viewport.focus({preventScroll:true});savePrefs();updateMap();
 }
-$('flight').onclick=()=>{if(mode!=='flight'){startFlight();return;}flightPaused=!flightPaused;if(flightPaused)pauseTime();else startTime();$('flight').textContent=flightPaused?'Flug fortsetzen':'Flug pausieren';$('flight').setAttribute('aria-pressed',String(!flightPaused));};
+$('flight').onclick=()=>{if(mode!=='flight'){startFlight();return;}flightPaused=!flightPaused;showControls();if(flightPaused)pauseTime();else startTime();$('flight').textContent=flightPaused?'Flug fortsetzen':'Flug pausieren';$('flight').setAttribute('aria-pressed',String(!flightPaused));};
 $('explore').onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();goTo('overview');};
 function goTo(key) {
   if(!ready)return;
@@ -260,7 +282,7 @@ async function init(){
     clock=new THREE.Clock();applyQuality();applyLight();new ResizeObserver(resize).observe(viewport);window.addEventListener('resize',resize);
     new IntersectionObserver(entries=>{sceneVisible=entries[0].isIntersecting;clock.getDelta();if(!sceneVisible)pauseScene();},{threshold:0}).observe(stage);
     const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);pmrem=new THREE.PMREMGenerator(renderer);
-    const environmentPromise=new RGBELoader().loadAsync(asset('textures/daylight.hdr')).then(hdr=>{const env=pmrem.fromEquirectangular(hdr);scene.environment=env.texture;hdr.dispose();pmrem.dispose();}).catch(()=>{ /* Hemisphere and local lights remain a usable fallback. */ });
+    const environmentPromise=new HDRLoader().loadAsync(asset('textures/daylight.hdr')).then(hdr=>{const env=pmrem.fromEquirectangular(hdr);scene.environment=env.texture;hdr.dispose();pmrem.dispose();}).catch(()=>{ /* Hemisphere and local lights remain a usable fallback. */ });
     const collisionPromise=fetch(asset('collisions.json')).then(r=>{if(!r.ok)throw Error('Kollisionsdaten fehlen');return r.json();}).then(rows=>{colliders=rows.map(b=>new THREE.Box3(new THREE.Vector3(b.min[0],b.min[2],-b.max[1]),new THREE.Vector3(b.max[0],b.max[2],-b.min[1])));});
     const gltf=await loader.loadAsync(asset('sankt-olof.glb'),e=>{if(e.total){const v=Math.min(90,Math.round(e.loaded/e.total*90));$('progress').value=v;$('load-text').textContent=`Gebäude und Materialien laden … ${v} %`;}});
     model=gltf.scene;
@@ -283,5 +305,5 @@ $('date').addEventListener('change',e=>{if(/^20\d\d-\d\d-\d\d$/.test(e.target.va
 $('time-play').onclick=()=>{if(playing)pauseTime();else startTime();};
 for(const b of document.querySelectorAll('[data-sky]'))b.onclick=()=>{const events=solarEvents(prefs.date);selectTime({dawn:events.sunrise+8,day:780,sunset:events.sunset-8,night:1350}[b.dataset.sky]);};
 if(innerWidth<850)$('time-controls').open=false;
-function pauseScene(){pauseTime();clearInput();if(mode==='flight'){flightPaused=true;$('flight').textContent='Flug fortsetzen';$('flight').setAttribute('aria-pressed','false');viewport.dataset.flightPaused='true';}}
+function pauseScene(){pauseTime();clearInput();if(mode==='flight'){flightPaused=true;showControls();$('flight').textContent='Flug fortsetzen';$('flight').setAttribute('aria-pressed','false');viewport.dataset.flightPaused='true';}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pauseScene();clock?.getDelta();}});

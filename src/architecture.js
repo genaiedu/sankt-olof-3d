@@ -1,6 +1,61 @@
 import * as THREE from 'three';
 import {finish} from './surfaces.js';
 
+// The wall builder samples a pointed arch at the middle of each strip.
+// Join its two bottom corners to the exact arc at the strip boundaries.
+// Matching only the bearing faces preserves tracery, mouldings and glazing.
+export function smoothReveals(model){
+  const arches=[];
+  function opening(axis,plane,centre,r,top,extra=0){
+    const cuts=[];
+    for(const radius of [r,extra])if(radius)for(let i=-12;i<=12;i++)cuts.push(radius*i/12);
+    const sorted=[...new Set(cuts)].sort((a,b)=>a-b);
+    const a=.345*r, spring=top-1.3*r;
+    const rise=u=>Math.sqrt(Math.max(0,(r+a)**2-(Math.abs(u)+a)**2));
+    const edges=sorted.map((u,i)=>({
+      u, y:spring+rise(u),
+      adjacent:sorted.slice(Math.max(0,i-1),i+2).map(v=>spring+rise((v+u)/2))
+    }));
+    arches.push({axis,plane,centre,r,top,spring,a,edges});
+  }
+  opening('x',-10,0,.9,3.15);
+  for(const z of [-3,3])opening('x',-10,z,.65,6.8);
+  for(const z of [-6,6])for(const x of [-7,-1,5]){
+    if(x===-1&&z===6)opening('z',z,x,1,3.2);
+    else opening('z',z,x,.9,5.9);
+  }
+  for(const z of [-3,3])for(const x of [10.1,14])opening('z',z,x,.775,4.8);
+  opening('x',16,-2.1,.6,2.3);opening('z',3,18.5,.55,2.3);
+  opening('x',21,0,.55,3.5);opening('x',-4,10.3,.775,5.5);
+  opening('x',2,8,.675,5.1);opening('z',12,-1,1.05,3.5,.9);
+
+  const p=new THREE.Vector3();
+  model.updateMatrixWorld(true);
+  model.traverse(o=>{
+    if(!o.isMesh||o.userData.category!=='architecture'||!o.material.name.includes('Kalkputz · CC0'))return;
+    const {position,normal}=o.geometry.attributes;
+    const inverse=o.matrixWorld.clone().invert();
+    for(let i=0;i<position.count;i++){
+      p.fromBufferAttribute(position,i).applyMatrix4(o.matrixWorld);
+      if(p.y<1.38||p.y>6.81)continue;
+      for(const {axis,plane,centre,r,top,spring,a,edges} of arches){
+        if(p.y<spring-.002||p.y>top+.002||Math.abs(Math.abs(p[axis]-plane)-.325)>.002)continue;
+        const u=(axis==='x'?p.z:p.x)-centre;
+        if(Math.abs(u)>r+.002)continue;
+        const edge=edges.find(e=>Math.abs(u-e.u)<.002&&e.adjacent.some(h=>Math.abs(p.y-h)<.002));
+        if(!edge)continue;
+        p.y=edge.y;p.applyMatrix4(inverse);position.setXYZ(i,p.x,p.y,p.z);
+        if(normal.getY(i)<-.99){
+          const slope=-Math.sign(edge.u)*(Math.abs(edge.u)+a)/(r+a);
+          normal.setXYZ(i,axis==='z'?slope:0,-(edge.y-spring)/(r+a),axis==='x'?slope:0);
+        }
+        break;
+      }
+    }
+    position.needsUpdate=normal.needsUpdate=true;
+  });
+}
+
 // The relief on the bell gable was taller than its backing steps. Shorten
 // each little blind arch and its rim together, leaving the central louvres,
 // coping and wall mesh untouched. GLB positions are quantized in mesh space.
@@ -49,6 +104,7 @@ export class Batch {
 }
 
 export function detailChurch(model){
+  smoothReveals(model);
   seatBlindArches(model);
   const group=new THREE.Group();group.name='Maueranschlüsse, Portale und Innenausbau';
   const batch=new Batch(group);
@@ -126,7 +182,7 @@ export function detailChurch(model){
   for(const dx of [-.54,.54]){
     box(paint,6.7+dx,3.44,5.54,.105,1.83,.146);
     box(oak,6.7+dx,4.03,5.37,.11,.105,.67,0,-.52);
-    box(paint,-9.21+dx*2.8,.22,-3,.51,.44,.28);
+    box(paint,-9.21,.22,-3+dx*2.8,.51,.44,.28);
   }
   for(const [h,r,m] of [[1.32,.81,oak],[1.41,.94,gold],[1.52,.93,ivory],[2.44,.93,ivory],[4.155,1.06,gold],[4.46,1.03,oak]]){
     batch.add('Kanzelgesimse','oct',m,6.7,h,4.9,2*r,.075,2*r);

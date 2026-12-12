@@ -68,7 +68,7 @@ function treeTexture(species){
     branch(257,513,251,156,12);
     if(species===2){
       for(let j=0;j<52;j++){
-        const y=433-7.9*j,w=(.62+.38*r())*(1-j/53)*179;
+        const y=446-8.17*j,w=(.54+.46*r())*(1-j/52)**.73*209;
         for(const s of [-1,1]){
           branch(255,y-25,255+s*w,y,3);
           for(let k=0;k<6;k++)tuft(255+s*w*k/6,y-38+k*7,w*.24+4,11+r()*12,10+6*r()+k);
@@ -110,23 +110,32 @@ function treeLines(group,plan){
     const yaw=r()*Math.PI,c=new THREE.Color().setRGB(.63+r()*.44,.65+r()*.39,.62+r()*.46);
     const y=groundHeight(x,z)+h*.5-.38;
     for(const angle of [yaw,yaw+Math.PI*.5])trees[species].push([x,y,z,w,h,angle,0,0,c]);
-    if(Math.abs(x)<57&&Math.abs(z)<57)plan.shadow(x,z,w*.55,w*.55,.6);
+    if(Math.abs(x)<154&&Math.abs(z)<154)plan.grove(x,z,w*.53,w*.52);
   }
   for(let i=0;i<61;i++){
     const a=2.4*i,d=58+87*r(),cx=d*Math.cos(a),cz=d*Math.sin(a),kind=r();
     for(let j=0;j<7+5*kind;j++){
-      grow(cx+(r()-.5)*34,cz+(r()-.5)*23,7+r()*11,kind>.71?2:r()<.32?1:0);
+      grow(cx+(r()-.5)*34,cz+(r()-.5)*23,7+r()*11,kind>.87&&d>88?2:r()<.32?1:0);
     }
   }
   // Two discontinuous woodland belts leave openings onto the next ridge.
   for(let i=0;i<810;i++){
     const a=r()*tau,offset=17*Math.cos(8*a)+24*Math.cos(5*a);
     const d=152+offset+r()*85;
-    grow(d*Math.cos(a),d*Math.sin(a),8+r()*14,r()>.65?2:0);
+    grow(d*Math.cos(a),d*Math.sin(a),8+r()*14,r()>.81?2:0);
   }
   for(let i=0;i<3;i++){
     const m=finish(new THREE.MeshLambertMaterial({map:treeTexture(i),side:THREE.DoubleSide,alphaTest:.39}),'',true);
-    scatter(group,new THREE.PlaneGeometry(),m,'Feldgehölze und Waldsaum',trees[i],false);
+    const crown=scatter(group,new THREE.PlaneGeometry(),m,'Feldgehölze und Waldsaum',trees[i],false);
+    // Keep side-on tree cards softly lit instead of producing black vertical bands.
+    const prepare=m.onBeforeCompile;
+    m.onBeforeCompile=(shader,renderer)=>{
+      prepare(shader,renderer);
+      shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+        normal=normalize(normal*.36+mat3(viewMatrix)*vec3(.0,.86,.0));`);
+    };
+    m.customProgramCacheKey=()=> 'olof:woodland';
+    crown.receiveShadow=false;
   }
 }
 
