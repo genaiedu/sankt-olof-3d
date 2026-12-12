@@ -83,6 +83,7 @@ function prepareScore(){
     const audio=new Audio();
     audio.preload='auto';
     music=createScore(audio,musicButton,FLIGHT_DURATION);
+    musicButton.addEventListener('click',()=>viewport.focus({preventScroll:true}));
     audio.src=asset(musicFile);
   }
 }
@@ -92,8 +93,12 @@ function movieRunning(){
 function syncMusic(){ music?.sync(flightTime,movieRunning()); }
 let hideTimer;
 function showControls(){
-  stage.classList.remove('unobstructed');
+  stage.classList.remove('unobstructed','detail-clear');
   clearTimeout(hideTimer);
+  if(mode==='walk'&&place==='altarbild')hideTimer=setTimeout(()=>{
+    if(mode==='walk'&&place==='altarbild'&&Math.abs(camera.position.x-12.64)<.1&&Math.abs(camera.position.z)<.1&&!$('time-controls').open&&!document.querySelector('dialog[open]')&&
+       !stage.querySelector('button:focus-visible,summary:focus-visible'))stage.classList.add('detail-clear');
+  },2400);
   if(mode==='flight'&&!flightPaused)hideTimer=setTimeout(()=>{
     if(mode==='flight'&&!flightPaused&&!$('time-controls').open&&!document.querySelector('dialog[open]')&&
        !stage.querySelector('button:focus-visible,summary:focus-visible'))stage.classList.add('unobstructed');
@@ -107,13 +112,14 @@ const move=new THREE.Vector3();const target=new THREE.Vector3();
 const stations={
   overview:{label:'Außenansicht',pos:[-26,11.4,26],look:[1,5.9,1.8],tag:'Architektur',title:'Ein auffälliger Umriss.',text:'Weiße Wände, rote Dächer und gestufte Giebel prägen den heutigen Bau. Die ältesten Teile sind Chor und Sakristei.'},
   nave:{label:'Im Langhaus',pos:[-7,1.66,3],look:[12,2.4,0],tag:'Der Kirchenraum',title:'Zwei Schiffe. Ein Raum.',text:'Das im 15. Jahrhundert hinzugefügte Langhaus hat zwei Schiffe. Pfeiler tragen die Gewölbe. Ihre Bemalung ist hier ornamental angenähert; genaue Motive lassen sich in den Fotografien prüfen.'},
-  choir:{label:'Im Chor',pos:[10.9,1.66,0],look:[15,3,0],tag:'Der Hochaltar',title:'Bilder erzählen Glauben.',text:'Der spätmittelalterliche Flügelaltar zeigt die Kreuzigung und Heilige. Seine Front erscheint im Modell als fotografische Fläche. Der Chor gehört zu den ältesten erhaltenen Bauteilen.'},
+  choir:{label:'Im Chor',pos:[10.94,1.66,0],look:[15,2.34,0],tag:'Der Hochaltar',title:'Der Flügelaltar',text:'Im Mittelschrein drängen sich die Menschen unter den drei Kreuzen. Auf den beiden Seitenflügeln stehen je acht Figuren in zwei Reihen. Der Altar entstand um die Mitte des 15. Jahrhunderts.'},
+  altarbild:{label:'Die Kreuzigung',pos:[12.64,1.66,0],look:[15.04,2.67,0],tag:'Im Mittelschrein',title:'Die Kreuzigung',text:'Im Zentrum steht das Kreuz Christi. Die beiden kleineren Kreuze ragen links und rechts über die Figurengruppen hinaus. Der blaue Grund hebt die vergoldeten Bögen und die farbigen Gewänder hervor.'},
   portal:{label:'Vor dem Südportal',pos:[-1.42,1.66,16.75],look:[-1,1.78,12],tag:'Südportal',title:'Unter dem Glockengiebel',text:'Mehrere gestaffelte Spitzbögen rahmen den Eingang. Durch die offenen Türen blickt man quer durch die Vorhalle bis ins Langhaus.'},
   vorhalle:{label:'In der Vorhalle',pos:[-.67,1.66,10.26],look:[-1,1.68,6],tag:'Am Südportal',title:'Vom Kirchhof ins Langhaus',text:'Die Vorhalle verbindet den Kirchhof mit dem südlichen Schiff. Hinter dem inneren Spitzbogen öffnet sich der Blick zu den beiden Mittelpfeilern.'},
   westportal:{label:'Vor dem Westportal',pos:[-14.6,1.66,.35],look:[-10,1.74,0],tag:'Auf dem Kirchhof',title:'Das Westportal',text:'Durch das Westportal blickt man entlang der Mittelachse der Kirche. Die beiden Pfeiler teilen das Langhaus in zwei Schiffe.'},
   giebel:{label:'Am Glockengiebel',pos:[2.45,10.75,28.2],look:[-1,9.35,12.2],tag:'Südportal',title:'Die Öffnung im Giebel.',text:'Hinter dem Spitzbogen sitzen zwei Felder aus Holzlamellen. Darüber ist ein rundes Ornament zu erkennen. Die kleineren Bögen daneben sind Nischen im Mauerwerk.'},
   kanzel:{label:'An der Kanzel',...pulpitView,tag:'Am Chorbogen',title:'Die Kanzel',text:'Über den Aufgang an der Wand gelangt man in den Kanzelkorb. Zwischen den hellen Pilastern stehen vergoldete Figuren in Bogennischen. Der breite Schalldeckel darüber lenkt die Stimme ins Langhaus.'},
-  altar:{label:'Am Trinitätsaltar',pos:[-4.13,1.66,-2.76],look:[.86,1.91,0],tag:'Im Langhaus',title:'Der Gnadenstuhl.',text:'Vor dem östlichen Mittelpfeiler steht der Trinitätsaltar. Gottvater hält den gekreuzigten Christus vor sich. Die Bildfelder des Schreins zeigen Ausschnitte einer Fotografie von Hans A. Rosbach.'},
+  altar:{label:'Am Trinitätsaltar',pos:[-3.04,1.66,-.16],look:[.86,2.34,0],tag:'Im Langhaus',title:'Der Gnadenstuhl.',text:'Vor dem östlichen Mittelpfeiler steht der Trinitätsaltar. Gottvater hält den gekreuzigten Christus vor sich. Die Bildfelder des Schreins zeigen Ausschnitte einer Fotografie von Hans A. Rosbach.'},
   orgel:{label:'Vor der Orgel',...organView,tag:'Im nördlichen Schiff',title:'Die Orgel von 1970',text:'Über dem Spieltisch ragt eine Reihe von Pfeifen waagerecht in den Raum. Die Orgel stammt von Mårtensson in Lund. Torsten Leon-Nilsson entwarf die Schauseite mit den geschwungenen Seitenfeldern.'},
   spieltisch:{label:'Am Spieltisch',...deskView,tag:'An der Orgel',title:'Hände und Füße',text:'Die beiden Tastenreihen heißen Manuale. Mit den Füßen spielt man das Pedal. Die Registerzüge an den Seiten bestimmen, welche Pfeifen erklingen. Die einzelnen Tasten und Registerzüge sind im Modell beispielhaft dargestellt.'},
   font:{label:'Am Taufstein',...fontView,tag:'Am Chorbogen',title:'Der Taufstein',text:'Auf der Nordseite des Chorbogens steht eines der ältesten Stücke der Kirche. Laut Kirchenführer stammt der Taufstein vermutlich aus dem frühen 12. Jahrhundert. Die zugehörige Messingschale von 1626 ist hier nicht eingelegt.'}
@@ -175,7 +181,17 @@ function frameLens(){
   const p=camera.position;
   const wide=THREE.MathUtils.smoothstep(p.y,2.4,12);
   const portrait=1-THREE.MathUtils.smoothstep(camera.aspect,.55,1.36);
-  const target=mode==='walk'?58:mode==='orbit'?49+portrait*34:58-wide*12+portrait*(8+wide*27);
+  let target=mode==='orbit'?49+portrait*34:58-wide*12+portrait*(8+wide*27);
+  if(mode==='walk'){
+    target=58;
+    if(place==='choir'||place==='altarbild'){
+      const [x,,z]=stations[place].pos;
+      const weight=1-THREE.MathUtils.smoothstep(Math.hypot(p.x-x,p.z-z),.06,1.22);
+      const detail=place==='altarbild';
+      const fit=2*Math.atan((detail ? .59 : .755)/camera.aspect)*180/Math.PI;
+      target=THREE.MathUtils.lerp(58,THREE.MathUtils.clamp(fit,detail?43:58,120),weight);
+    }
+  }
   if(Math.abs(camera.fov-target)>.0001){camera.fov=target;camera.updateProjectionMatrix();}
 }
 function setMode(next) {
@@ -185,7 +201,7 @@ function setMode(next) {
   $('flight').textContent=next==='flight'?(flightPaused?'Flug fortsetzen':'Flug pausieren'):'Rundflug';$('flight').setAttribute('aria-pressed',String(next==='flight'&&!flightPaused));
   $('walk').hidden=next==='walk';$('orbit').hidden=next==='orbit';$('walking-tools').hidden=next!=='walk';$('touch-pad').hidden=next!=='walk'||(!matchMedia('(pointer:coarse)').matches&&innerWidth>760);
   $('help').textContent=next==='orbit'?'Ziehen zum Drehen · Scrollen zum Zoomen':'↑ / ↓: vor & zurück · ← / →: drehen · Ziehen: umsehen';
-  $('reticle').hidden=next!=='walk';
+  $('reticle').hidden=next!=='walk'||['choir','altarbild','altar'].includes(place);
   if(next==='orbit'&&document.pointerLockElement)document.exitPointerLock();
 }
 function updateFlight(dt){
@@ -223,7 +239,7 @@ function finishFlight(){
     viewport.dataset.flightComplete='true';viewport.dataset.flightPaused='true';
     return;
   }
-  setMode('walk');place='walk';document.body.classList.add('explore-view');$('view-label').textContent='Dein eigener Weg · am Westportal';$('free-intro').hidden=false;$('help').textContent='↑ / ↓ gehen · ← / → drehen';viewport.dataset.flightComplete='true';viewport.dataset.flightPaused='true';viewport.focus({preventScroll:true});savePrefs();updateMap();
+  place='walk';setMode('walk');document.body.classList.add('explore-view');$('view-label').textContent='Dein eigener Weg · am Westportal';$('free-intro').hidden=false;$('help').textContent='↑ / ↓ gehen · ← / → drehen';viewport.dataset.flightComplete='true';viewport.dataset.flightPaused='true';viewport.focus({preventScroll:true});savePrefs();updateMap();
 }
 $('flight').onclick=()=>{if(mode!=='flight'||flightTime>=FLIGHT_DURATION){startFlight();return;}flightPaused=!flightPaused;syncMusic();showControls();if(flightPaused)pauseTime();else startTime();$('flight').textContent=flightPaused?'Flug fortsetzen':'Flug pausieren';$('flight').setAttribute('aria-pressed',String(!flightPaused));};
 $('explore').onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();goTo('overview');};
@@ -322,6 +338,8 @@ function updateMap(){
 function stepWalk(dt) {
   const f=Number(keys.has('KeyW')||keys.has('ArrowUp')||pressedMoves.has('forward'))-Number(keys.has('KeyS')||keys.has('ArrowDown')||pressedMoves.has('backward'));
   const turn=Number(keys.has('KeyD')||keys.has('ArrowRight')||pressedMoves.has('right'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')||pressedMoves.has('left'));
+  if(f||turn)$('reticle').hidden=false;
+  if(f||turn)stage.classList.remove('detail-clear');
   const steering=steeringStep(yaw,turnVelocity,turn,dt);yaw=steering.yaw;turnVelocity=steering.velocity;camera.rotation.set(pitch,yaw,0,'YXZ');
   if(f){
     const speed=(keys.has('ShiftLeft')||keys.has('ShiftRight')?3.4:2.1)*dt;
@@ -352,7 +370,7 @@ function loop(){
 function startStillFilm(){
   stillFilm=photoFilm(viewport,asset,FLIGHT_DURATION);
   document.body.classList.add('still-film');
-  viewport.setAttribute('aria-label','Fotofilm mit Originalaufnahmen. Leertaste für Pause, F für Vollbild, T für Titel.');
+  viewport.setAttribute('aria-label','Fotofilm mit Originalaufnahmen. Leertaste für Pause, F für Vollbild, T für Titel, M für Musik.');
   $('loading').hidden=true;$('flight').disabled=false;
   $('status').textContent='Fotofilm · WebGL 2 ist nicht verfügbar';
   ready=true;
@@ -404,18 +422,18 @@ async function init(){
     const environmentPromise=new HDRLoader().loadAsync(asset('textures/daylight.hdr')).then(hdr=>{const env=pmrem.fromEquirectangular(hdr);scene.environment=env.texture;hdr.dispose();pmrem.dispose();}).catch(()=>{ /* Hemisphere and local lights remain a usable fallback. */ });
     const landscapePromise=fetch(asset('landscape.json')).then(r=>{if(!r.ok)throw Error('Landschaftsdaten fehlen');return r.json();});
     const collisionPromise=fetch(asset('collisions.json')).then(r=>{if(!r.ok)throw Error('Kollisionsdaten fehlen');return r.json();}).then(rows=>{colliders=fittedCollisions(rows).map(b=>new THREE.Box3(new THREE.Vector3(b.min[0],b.min[2],-b.max[1]),new THREE.Vector3(b.max[0],b.max[2],-b.min[1])));});
-    // Local details of the pulpit are independent of the optional external gallery.
+    // Local details of the altars and pulpit are independent of the optional external gallery.
     const pictureLoader=new THREE.TextureLoader();
-    const pulpitPhotos=Promise.all([1,2].map(async n=>{
+    const photoMaps=Promise.all(['kanzel-1.jpg','kanzel-2.jpg','hochaltar.webp','gnadenstuhl.webp'].map(async filename=>{
       try{
-        const map=await pictureLoader.loadAsync(asset(`textures/kanzel-${n}.jpg`));
+        const map=await pictureLoader.loadAsync(asset(`textures/${filename}`));
         map.colorSpace=THREE.SRGBColorSpace;
         map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
         return map;
       }catch{ return null; }
     }));
     const churchPromise=loader.loadAsync(asset('sankt-olof.glb'),e=>{if(e.total){const v=Math.min(90,Math.round(e.loaded/e.total*90));$('progress').value=v;$('load-text').textContent=`Gebäude und Materialien laden … ${v} %`;}});
-    const [gltf,landscape,photos]=await Promise.all([churchPromise,landscapePromise,pulpitPhotos,collisionPromise,environmentPromise]);
+    const [gltf,landscape,photos]=await Promise.all([churchPromise,landscapePromise,photoMaps,collisionPromise,environmentPromise]);
     model=gltf.scene;
     restoreMaterials(model,renderer);
     detailChurch(model,photos);

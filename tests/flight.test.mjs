@@ -110,7 +110,7 @@ test('reconstructed GLB with portals, vaults, furnishings and bell gable',async 
     model=(await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
       .parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')).scene;
   }finally{delete globalThis.self;delete globalThis.createImageBitmap;}
-  const added=detailChurch(model,[new Texture(),new Texture()]);
+  const added=detailChurch(model,Array.from({length:4},()=>new Texture()));
   model.updateMatrixWorld(true);
   const ray=new Raycaster();
   function firstHit(x,y,z,dx,dz){
@@ -172,6 +172,39 @@ test('reconstructed GLB with portals, vaults, furnishings and bell gable',async 
     }
     ray.far=3;
   });
+  await t.test('clear views of the Crucifixion and all four tiers of saints in the assembled chancel',()=>{
+    const surfaces=[];
+    model.traverseVisible(o=>{if(o.isMesh&&o.userData.category!=='landscape')surfaces.push(o);});
+    const centre=added.getObjectByName('Hochaltar · Kreuzigung');
+    const card=new Box3().setFromObject(centre);
+    assert(card.max.x-card.min.x>.06,'raised relief on the central panel');
+    const hit=(eye,point)=>{
+      ray.set(eye,point.sub(eye).normalize());ray.far=6;
+      return ray.intersectObjects(surfaces,false)[0]?.object;
+    };
+    for(const eye of [new Vector3(10.94,1.66,0),new Vector3(12.64,1.66,0),sampleFlight(123).position,sampleFlight(281).position]){
+      for(const z of [-.72,0,.72]){
+        for(const y of [2.26,2.52,2.98,3.15]){
+          assert.equal(hit(eye,new Vector3(15.05,y,z))?.name,centre.name,'unobstructed centre at '+[y,z]);
+        }
+      }
+      for(const side of ['linker','rechter'])for(const row of [1,2]){
+        const wing=added.getObjectByName('Hochaltar · '+side+' Flügel '+row);
+        const box=new Box3().setFromObject(wing);
+        assert(box.max.x-box.min.x>.32,'each wing turns towards the nave');
+        const pos=wing.geometry.attributes.position;
+        for(const u of [11,33,55,77]){
+          // Aim into a triangle, avoiding the shared vertex of six faces.
+          const index=89*24+u;
+          const point=new Vector3().fromBufferAttribute(pos,index).multiplyScalar(.5)
+            .addScaledVector(new Vector3().fromBufferAttribute(pos,index+1),.25)
+            .addScaledVector(new Vector3().fromBufferAttribute(pos,index+89),.25);
+          assert.equal(hit(eye,point)?.name,wing.name);
+        }
+      }
+    }
+    ray.far=3;
+  });
   const front=(height,offset=.13)=>firstHit(-1+offset,height,13,0,-1);
   assert(front(7.10).point.z>12.2,'the old low opening is filled');
   assert(front(7.43).point.z>12.4,'projecting sill');
@@ -183,7 +216,7 @@ test('reconstructed GLB with portals, vaults, furnishings and bell gable',async 
   const bounds=new Box3().setFromObject(panels);
   assert(bounds.max.x<1.20&&bounds.min.z<-.4&&Math.abs(bounds.min.z+bounds.max.z)<.001);
   assert(added.getObjectByName('Trinitätsaltar · Bogen des Baldachins'));
-  assert.equal(firstHit(-.82,2.7,.1,1,0).object,panels,'clear face of the retable');
+  assert.equal(firstHit(-.82,2.7,.1,1,0).object.name,'Trinitätsaltar · Gnadenstuhl','clear face of the retable');
   assert(firstHit(-.82,.74,.15,1,0).point.x<0,'altar table');
   assert(firstHit(-.82,1.30,.15,1,0).point.x>.50,'raised plinth');
   assert(firstHit(1.23,2.7,0,1,0).point.x>1.40,'clearance behind the shrine');
@@ -212,12 +245,12 @@ test('reconstructed GLB with portals, vaults, furnishings and bell gable',async 
     const hit=ray.intersectObject(model,true).find(h=>h.object.visible);
     assert.equal(hit.object.name,'Kanzel · Bildfelder','open sightline to a figure or medallion');
   }
-  const view=new Vector3(-4.13,1.66,-2.76);
+  const view=new Vector3(-3.04,1.66,-.16);
   assert(!flightBlocked(view,boxes,.24));
   for(const z of [-.18,0,.18]){
     ray.set(view,new Vector3(1.043,2.77,z).sub(view).normalize());ray.far=7;
     const hit=ray.intersectObject(model,true).find(h=>h.object.visible);
-    assert.equal(hit.object.name,panels.name,'the view of the central figure is open');
+    assert.equal(hit.object.name,'Trinitätsaltar · Gnadenstuhl','the view of the central figure is open');
   }
   await t.test('clear north aisle, accessible console and relocated font',async()=>{
     const {pointBlocked}=await import('../src/navigation.js');

@@ -38,3 +38,15 @@ const landscape=await json('../public/assets/landscape.json');assert(landscape.t
 assert(landscape.trees.every(t=>Number.isFinite(t.crownZ)&&t.radius>1));
 const source=await readFile(new URL('../blender/build_church.py',import.meta.url),'utf8');assert(!source.includes("cylinder('Treppentürmchen'"));assert(source.includes('Glockengiebel'));
 console.log(`PASS: ${raw.length} colliders, continuous portal–altar route, solid walls/furniture, ${(glb.length/1e6).toFixed(2)} MB GLB, ${document.meshes.length} meshes, ${credits.length} credited photos.`);
+
+// The AAC edit list and movie header include the final 200 ms of room for the fade.
+const score=html.match(/<meta name="film-score" content="([^"]+)"/)?.[1];
+assert(score&&score.startsWith('music/'));
+const movie=await readFile(new URL('../public/assets/'+score,import.meta.url));
+const mvhd=movie.indexOf('mvhd');
+assert(mvhd>0&&movie[mvhd+4]===0);
+assert.equal(movie.readUInt32BE(mvhd+20)/movie.readUInt32BE(mvhd+16),360);
+for(const photo of ['hochaltar.webp','gnadenstuhl.webp']){
+  const data=await readFile(new URL('../public/assets/textures/'+photo,import.meta.url));
+  assert.equal(data.toString('ascii',8,12),'WEBP');
+}

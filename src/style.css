@@ -141,3 +141,9 @@ html:has(body.tour-view)::-webkit-scrollbar{display:none}
 @media(max-width:520px){
   .tour-view .stage:has(.needs-gesture) #view-label{display:none}
 }
+
+/* Keep the small figures at the bottom of the shrine clear at rest. */
+.stage.detail-clear :is(.stage-top,.viewer-actions,.walking-tools,.minimap,.time-controls){
+  opacity:0;pointer-events:none
+}
+.stage.detail-clear .stage-top #flight-sources{pointer-events:none}

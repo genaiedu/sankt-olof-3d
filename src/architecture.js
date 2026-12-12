@@ -51,15 +51,15 @@ function removeOldDrains(model){
   });
 }
 
-export function detailChurch(model,pulpitPhotos=[]){
+export function detailChurch(model,photos=[]){
   model.updateMatrixWorld(true);
   removeOldDrains(model);
   const group=new THREE.Group();group.name='Maueranschlüsse, Portale und Innenausbau';
   const batch=new Batch(group);
   rebuildOpenings(model,group,batch);
   rebuildVaults(model,group);
-  fitChurch(model,group,batch);
-  buildPulpit(group,batch,pulpitPhotos);
+  fitChurch(model,group,batch,photos);
+  buildPulpit(group,batch,photos.slice(0,2));
   const mat=(color,kind,roughness=.86,metalness=0)=>finish(new THREE.MeshStandardMaterial({color,roughness,metalness}),kind);
   const pipe=mat('#4b4943','',.46,.48),oak=mat('#67402b','timber'),lime=mat('#e2dbca','lime'),
     stone=mat('#a39988','rock'),dark=mat('#403b32','timber'),paint=mat('#37504c','timber'),
@@ -138,16 +138,6 @@ export function detailChurch(model,pulpitPhotos=[]){
   buildOrgan(group,Batch);
   buildFont(group,Batch);
 
-  // Retable supports.
-  box(dark,15.14,1.89,0,.37,1.23,2.64);
-  box(oak,15.12,2.38,0,.36,.15,4.98);
-  box(gold,14.921,2.414,0,.057,.044,4.99);
-  box(oak,15.12,4.2,0,.38,.119,5.02);
-  for(const z of [-1.12,-.56,0,.56,1.12]){
-    box(paint,14.922,1.90,z,.052,.79,.47);
-    for(const y of [1.50,2.30])box(gold,14.888,y,z,.022,.035,.49);
-    for(const side of [-1,1])box(gold,14.888,1.9,z+.243*side,.022,.8,.026);
-  }
   // Turned rails and panel frames follow the exported pew spacing.
   for(const side of [-1,1]){
     box(oak,10,1.025,1.35*side,.21,.07,1.64);

@@ -2,6 +2,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {finish} from './surfaces.js';
 import {organBay,instrumentBounds} from './instruments.js';
+import {buildTriptych,gracePanel,altarBounds} from './altarpiece.js';
 import {archPath} from './arches.js';
 
 // The archived GLB is batched by material. Work in site coordinates, including
@@ -41,7 +42,7 @@ export function endShift(x){
 export function fittedCollisions(rows){
   const result=[];
   for(const row of rows){
-    if(['Orgelgehäuse','Taufsteinfuß','Trinitätsaltarsockel','Kanzelstütze','Kanzelkorb'].includes(row.name))continue;
+    if(['Altarmensa','Orgelgehäuse','Taufsteinfuß','Trinitätsaltarsockel','Kanzelstütze','Kanzelkorb'].includes(row.name))continue;
     let {name,min,max}=row;
     if(['Sitzbank','Banklehne','Bankwange'].includes(name)){
       const x=(min[0]+max[0])/2;
@@ -52,7 +53,7 @@ export function fittedCollisions(rows){
     if(name==='Südportal'&&Math.abs(max[2]-6.6)<.01)max=[max[0],max[1],7.54];
     result.push({name,min,max});
   }
-  result.push(...instrumentBounds(),
+  result.push(...instrumentBounds(),...altarBounds(),
     {name:'Kanzel · Aufgang',min:[6.73,-3.96,0],max:[7.575,-2.46,2.79]},
     {name:'Kanzel · Korb',min:[5.84,-5.52,.88],max:[7.575,-3.68,2.80]},
     {name:'Kanzel · Lesepult',min:[5.62,-4.58,2.8],max:[6.72,-3.72,3.24]},
@@ -96,6 +97,12 @@ function clearOriginal(model){
       });
     }
     if(o.userData.category!=='interior')return;
+    // Remove only the original high altar and its four brass rails from
+    // the material batches. The altar cloth had its own mesh.
+    if(name.startsWith('Hochaltar')||name==='Altartuch'){o.visible=false;return;}
+    if(name==='Dunkles Eichenholz'||name==='Messing'||name.startsWith('Kalkputz')){
+      edit(o,p=>p.x>13.72&&p.x<15.24&&Math.abs(p.z)<2.51&&p.y<4.2);
+    }
     // Keep the hanging light and its chain together above the aisle,
     // clear of the tall pipe front. The top still enters the vault.
     if(['Messing','Schmiedeeisen','Kerzenflamme','Kerzenwachs'].includes(name)){
@@ -249,7 +256,7 @@ function bellGable(group,batch,wall){
 
 // West-facing Trinity shrine in front of the polygonal pier at x=2.
 // All components, including the cornice, end west of the capital (x=1.30).
-function trinity(group,batch,icon){
+function trinity(group,batch,icon,portrait){
   const oak=material('#422923','timber'), red=material('#70362b','timber');
   const brass=material('#ae8548','',.52,.47),wax=material('#fff3cd');
   const brick=material('#bb8063','rock'),mortar=material('#baa996','rock'),slab=material('#cbbba2','rock');
@@ -302,14 +309,17 @@ function trinity(group,batch,icon){
     }
     panel(.614,1.653,1.808,.956,[[89,448],[185,450]],[[89,427],[185,427]]);
     panel(.627,1.852,2.101,.996,[[89,418],[185,419]],[[89,390],[185,390]]);
-    panel(1.043,2.154,3.281,.915,[[67,381],[171,382]],[[67,238],[168,234]]);
-    panel(1.043,3.281,3.81,.915,[[91,232],[178,235]],[[92,164],[179,169]]);
+    if(!portrait){
+      panel(1.043,2.154,3.281,.915,[[67,381],[171,382]],[[67,238],[168,234]]);
+      panel(1.043,3.281,3.81,.915,[[91,232],[178,235]],[[92,164],[179,169]]);
+    }
     panel(.507,3.843,3.977,1.065,[[83,150],[193,161]],[[82,131],[194,140]]);
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(triangles,3));
     geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
     part(group,'Trinitätsaltar · Bildfelder',geo,icon);
   }
+  if(portrait)gracePanel(group,portrait);
   for(const s of [-1,1]){
     box(red,1.055,2.986,.462*s,.135,1.684,.057);
     box(brass,.98,2.986,.449*s,.024,1.674,.016);
@@ -339,8 +349,9 @@ function trinity(group,batch,icon){
   }
 }
 
-export function fitChurch(model,group,batch){
+export function fitChurch(model,group,batch,photos=[]){
   const {wall,icon}=clearOriginal(model);
   bellGable(group,batch,wall);
-  trinity(group,batch,icon);
+  trinity(group,batch,icon,photos[3]);
+  buildTriptych(group,batch,photos[2]);
 }

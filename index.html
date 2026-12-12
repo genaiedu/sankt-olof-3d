@@ -2,6 +2,7 @@
 <html lang="de" data-palette="graphite" data-theme="light">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="film-score" content="music/licht-ueber-oesterlen.m4a">
   <meta name="theme-color" content="#f2f2f0">
   <meta name="description" content="Sankt Olofs kyrka in Skåne: eine im Browser begehbare, quellenkritische 3D-Rekonstruktion mit Innenraum, Fotoreferenzen und offengelegten Annahmen.">
   <title>Sankt Olof · Eine Kirche begehen</title>
@@ -32,7 +33,7 @@
       <div class="places" role="group" aria-label="Standpunkte">
         <button class="place active" data-place="overview" aria-pressed="true"><span>01</span><div><strong>Die Kirche von außen</strong><small>Giebel, Dach &amp; Friedhof</small></div><b aria-hidden="true">↗</b></button>
         <button class="place" data-place="nave" aria-pressed="false"><span>02</span><div><strong>Unter den Gewölben</strong><small>Das zweischiffige Langhaus</small></div><b aria-hidden="true">↗</b></button>
-        <button class="place" data-place="choir" aria-pressed="false"><span>03</span><div><strong>Vor dem Hochaltar</strong><small>Der ältere Chorraum</small></div><b aria-hidden="true">↗</b></button>
+        <button class="place" data-place="choir" aria-pressed="false"><span>03</span><div><strong>Vor dem Hochaltar</strong><small>Der geöffnete Flügelaltar</small></div><b aria-hidden="true">↗</b></button>
         <button class="place" data-place="font" aria-pressed="false"><span>04</span><div><strong>Am Taufstein</strong><small>Stein, Wasser &amp; Ritual</small></div><b aria-hidden="true">↗</b></button>
         <button class="place" data-place="giebel" aria-pressed="false"><span>05</span><div><strong>Am Glockengiebel</strong><small>Schallöffnung über dem Südportal</small></div><b aria-hidden="true">↗</b></button>
         <button class="place" data-place="altar" aria-pressed="false"><span>06</span><div><strong>Am Trinitätsaltar</strong><small>Der Schrein vor dem Mittelpfeiler</small></div><b aria-hidden="true">↗</b></button>
@@ -40,12 +41,13 @@
         <button class="place" data-place="vorhalle" aria-pressed="false"><span>08</span><div><strong>In der Vorhalle</strong><small>Durchgang zum Langhaus</small></div><b aria-hidden="true">↗</b></button>
         <button class="place" data-place="orgel" aria-pressed="false"><span>09</span><div><strong>Vor der Orgel</strong><small>Spieltisch und Pfeifenwerk</small></div><b aria-hidden="true">↗</b></button>
         <button class="place" data-place="spieltisch" aria-pressed="false"><span>10</span><div><strong>Am Spieltisch</strong><small>Manuale, Register und Pedal</small></div><b aria-hidden="true">↗</b></button>
+        <button class="place" data-place="altarbild" aria-pressed="false"><span>11</span><div><strong>Das Altarbild im Detail</strong><small>Die Kreuzigung im Mittelschrein</small></div><b aria-hidden="true">↗</b></button>
       </div>
       <section class="context" aria-live="polite"><span class="eyebrow" id="context-label">Architektur</span><h2 id="context-title">Ein auffälliger Umriss.</h2><p id="context-text">Weiße Wände, rote Dächer und gestufte Giebel prägen den heutigen Bau. Die ältesten Teile sind Chor und Sakristei.</p><button class="text-link" id="compare-open">Mit Fotografien vergleichen <span aria-hidden="true">↗</span></button></section>
       <a class="official" href="https://www.svenskakyrkan.se/simrishamn/st-olofs-kyrka" target="_blank" rel="noopener">Zur Kirchengemeinde &amp; ihrem 360°-Rundgang ↗</a>
     </aside>
     <section class="stage unobstructed" aria-label="Interaktive dreidimensionale Kirchenansicht">
-      <div id="viewport" tabindex="0" aria-label="3D-Ansicht. Im Film mit Leertaste pausieren, mit T die Titel umschalten und mit F zum Vollbild wechseln. Mit Ziehen umsehen. Im Gehmodus: oben und unten gehen vor und zurück, links und rechts drehen. Escape gibt die Maus frei."></div>
+      <div id="viewport" tabindex="0" aria-label="3D-Ansicht. Im Film mit Leertaste pausieren, mit M die Musik und mit T die Titel umschalten und mit F zum Vollbild wechseln. Mit Ziehen umsehen. Im Gehmodus: oben und unten gehen vor und zurück, links und rechts drehen. Escape gibt die Maus frei."></div>
       <div class="stage-top"><span class="view-label" id="view-label">Drohnenflug · Sankt Olof</span><button class="badge" id="flight-sources">Rekonstruktion · angenähert</button></div>
       <details class="time-controls" id="time-controls">
         <summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg><span>Uhrzeit &amp; Licht</span><output id="clock-label">14:00</output></summary>
@@ -101,7 +103,8 @@
   <dialog id="sources-dialog" aria-labelledby="sources-title"><div class="dialog-head"><div><span class="eyebrow">Herkunft &amp; Genauigkeit</span><h2 id="sources-title">Was zeigen wir hier?</h2></div><button class="icon-button close" aria-label="Fenster schließen">×</button></div><div class="dialog-body">
     <p class="lead">Eine begehbare Annäherung an den heutigen Kirchenraum. Fotografien belegen die Formen; sie ersetzen keine Vermessung.</p>
     <div class="evidence-grid"><section><h3>Durch Quellen belegt</h3><p>Zweischiffiges Langhaus, Treppengiebel, rote Ziegeldächer, bemalte Gewölbe sowie Altäre, Taufstein, Orgel und Kanzel. Chor und Sakristei sind die ältesten Bauteile.</p></section><section><h3>Im Modell angenähert</h3><p>Alle Maße, Wandstärken, Wölbungen, Fensterprofile und die genaue Lage der Ausstattung. Freskenranken, Bankmalerei, Kanzel, Orgel und Taufstein sind vereinfacht. Kirchhof, Bepflanzung, Wege, Felder und Höfe sind frei gestaltet. Die Grabsteine tragen keine Inschriften.</p></section></div>
-    <p>Die Altarfronten verwenden zugeschnittene Fotografien von Hans A. Rosbach unter CC BY-SA 3.0. Sie sind flächige Fotooberflächen, keine vollständig modellierten Schnitzwerke. Die Gewölbemalerei ist eine freie ornamentale Annäherung und rekonstruiert keine einzelnen Bildmotive.</p>
+    <p>Mittelschrein, Seitenflügel und Unterbau sind räumlich nachgebildet. Die Figuren erscheinen als vereinfachte Reliefs mit den Fotografien von David Castor. <a href="https://commons.wikimedia.org/wiki/File:Koret_i_Sankt_Olofs_kyrka.jpg" target="_blank" rel="noopener">Hochaltar</a> · <a href="https://commons.wikimedia.org/wiki/File:Treenigheten_i_Sankt_Olof.jpg" target="_blank" rel="noopener">Trinitätsaltar</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.de" target="_blank" rel="noopener">CC0</a>. Die Gewölbemalerei ist frei nachempfunden.</p>
+    <h3>Filmmusik</h3><p>„Sankt Olof – Licht über Österlen“ wurde mit Suno für den Rundflug erstellt. Mit M lässt sich die Musik ein- und ausschalten. Die Aufnahme wird zusammen mit der Seite bereitgestellt.</p>
     <h3>Primärquellen</h3><ul class="source-list"><li><a href="https://www.svenskakyrkan.se/simrishamn/st-olofs-kyrka" target="_blank" rel="noopener">Simrishamns församling – Kirche, Baugeschichte und offizielle 360°-Ansichten ↗</a></li><li><a href="https://www.kyrkoguiderlundsstift.se/skane_049_text.html" target="_blank" rel="noopener">Kirchenführer des Bistums Lund – Bau und Ausstattung ↗</a></li></ul>
     <p>Die Kirche gehört heute zur evangelisch-lutherischen Svenska kyrkan. Ihr mittelalterlicher Ursprung liegt vor der Reformation. Die Darstellung verbindet den heutigen Bau mit überlieferten Ausstattungsstücken; sie zeigt keinen erfundenen historischen Zeitschnitt.</p>
     <h3>Fotografien zum Vergleich</h3><p>Unter der 3D-Ansicht steht eine eigene Fotostrecke mit gemeinfreien Aufnahmen. Sie wird erst nach deiner Freigabe direkt von Wikimedia geladen. Quellen, Urheber und Rechteangaben bleiben an jedem Foto sichtbar.</p><button class="surface" id="photos-from-sources">Zur Fotostrecke</button>
