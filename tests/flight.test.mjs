@@ -136,6 +136,12 @@ test('the loaded GLB has a clear shrine, a stepped support and a short recessed 
   const pier=firstHit(2,2.7,2.12,0,-1);
   assert(pier.point.z<.60&&pier.object.material.name.startsWith('Kalkputz'),'unobstructed pier');
   assert.equal(firstHit(1.55,2.7,.98,1,0),undefined,'old panel removed');
-  assert(!flightBlocked(new Vector3(-2.85,1.66,-2.86),boxes));
+  const view=new Vector3(-4.13,1.66,-2.76);
+  assert(!flightBlocked(view,boxes,.24));
+  for(const z of [-.18,0,.18]){
+    ray.set(view,new Vector3(1.043,2.77,z).sub(view).normalize());ray.far=7;
+    const hit=ray.intersectObject(model,true).find(h=>h.object.visible);
+    assert.equal(hit.object.name,panels.name,'the view of the central figure is open');
+  }
   assert(flightBlocked(new Vector3(.1,.8,0),boxes));
 });

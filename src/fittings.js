@@ -183,11 +183,21 @@ function bellGable(group,batch,wall){
     const x=s*.302;
     const aperture=arch(x,.256,7.57,9.523,.375);eyes.push(aperture);
     tracery.push(ring(arch(x,.30,7.55,9.60,.45),aperture,11.93,12.08));
-    for(let i=0;i<19;i++){
-      const y=7.617+i*.101;
-      const u=Math.max(0,y+.045-9.148),a=.147;
-      const w=Math.sqrt(Math.max(0,(a+.256)**2-u*u))-a;
-      if(w>0)box(wood,x,y,11.997,2*w+.018,.088,.074,0,.35);
+    // Each slat terminates in the actual arch, including its curved ends.
+    // A small rake towards the outside sheds water and catches the light.
+    const a=(.375**2-.256**2)/(2*.256);
+    for(let i=0;i<20;i++){
+      const lo=7.575+i*.098,hi=Math.min(lo+.092,9.522);
+      const left=[],right=[];
+      for(let j=0;j<=4;j++){
+        const y=lo+(hi-lo)*j/4,v=Math.max(0,y-9.148);
+        const w=Math.sqrt((a+.256)**2-v*v)-a+.009;
+        left.push([x-w,y]);right.push([x+w,y]);
+      }
+      const slat=solid([...left,...right.reverse()],[],11.964,12.037);
+      const p=slat.attributes.position;
+      for(let j=0;j<p.count;j++)p.setZ(j,p.getZ(j)-.32*(p.getY(j)-lo-.046));
+      slat.computeVertexNormals();tracery.push(slat);
     }
   }
   const eye=circle(0,9.812,.243);
@@ -243,6 +253,7 @@ function trinity(group,batch,icon){
   // included a strip of church wall, vault and an unrelated pier on the left.
   // Map each tier independently to compensate for the oblique source view.
   if(icon){
+    icon.emissive.setRGB(.28,.245,.21);
     const triangles=[],uv=[];
     function panel(x,bottom,top,w,lower,upper){
       const ps=[[x,bottom,-w/2],[x,bottom,w/2],[x,top,w/2],[x,top,-w/2]];
@@ -264,8 +275,8 @@ function trinity(group,batch,icon){
   for(const s of [-1,1]){
     box(red,1.055,2.986,.462*s,.135,1.684,.057);
     box(brass,.98,2.986,.449*s,.024,1.674,.016);
-    turned(oak,.574,2.924,s*.493,.018,1.59);
-    for(const y of [2.216,3.314,3.568])turned(brass,.574,y,s*.493,.029,.048);
+    turned(oak,.606,2.924,s*.503,.014,1.59);
+    for(const y of [2.216,3.314,3.568])turned(brass,.606,y,s*.503,.024,.048);
     box(oak,.858,3.713,s*.485,.536,.209,.048);
     // Two unlit taper candles in turned brass sockets on the projecting mensa.
     for(const [y,r,h] of [[1.008,.082,.036],[1.042,.05,.038],[1.125,.022,.156],[1.203,.05,.024],[1.234,.034,.045]])
