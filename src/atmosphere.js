@@ -10,26 +10,32 @@ const noise=`float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758
 export class Atmosphere {
   constructor(scene,renderer) {
     this.scene=scene;this.renderer=renderer;this.inside=false;this.elapsed=0;this.day=1;this.sunDirection=new THREE.Vector3();this.moonDirection=new THREE.Vector3();
-    this.sky=new Sky();this.sky.scale.setScalar(1100);this.sky.name='Atmosphäre · Tag, Dämmerung, Nacht';this.sky.material.toneMapped=true;
+    this.sky=new Sky();this.sky.scale.setScalar(1100);this.sky.name='Atmosphäre · Tag, Dämmerung, Nacht';this.sky.material.toneMapped=true;this.sky.renderOrder=10;
     Object.assign(this.sky.material.uniforms,{nightAmount:{value:0},cloudTime:{value:0},hazeColor:{value:scene.fog.color}});
     this.sky.material.fragmentShader='uniform vec3 hazeColor;uniform float nightAmount;uniform float cloudTime;'+noise+this.sky.material.fragmentShader;
     this.sky.material.fragmentShader=this.sky.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );',`
-      vec3 nightSky=mix(vec3(.018,.026,.046),vec3(.0018,.004,.013),smoothstep(0.,.75,direction.y));
-      vec3 blueSky=mix(vec3(.42,.58,.72),vec3(.014,.12,.34),pow(clamp(direction.y,0.,1.),.35));
+      vec3 nightSky=mix(vec3(.026,.039,.068),vec3(.0018,.004,.013),smoothstep(0.,.75,direction.y));
+      vec3 blueSky=mix(vec3(.39,.55,.72),vec3(.038,.169,.38),pow(clamp(direction.y,0.,1.),.35));
       float twilightStrength=1.-smoothstep(.03,.26,abs(vSunDirection.y));
-      vec3 twilight=mix(vec3(.035,.055,.15),vec3(.75,.24,.09),pow(max(0.,cosTheta),3.));
+      vec3 twilight=mix(vec3(.117,.16,.265),vec3(1.13,.415,.143),pow(max(0.,cosTheta),3.));
       blueSky=mix(blueSky,twilight,twilightStrength*.78);
       retColor=mix(retColor*.5,blueSky,.82*(1.-smoothstep(.97,.9996,cosTheta)));
       retColor=mix(retColor,nightSky,nightAmount);
-      vec2 cloudP=direction.xz/max(direction.y+.16,.16)*1.4+vec2(cloudTime*.003,cloudTime*.001);
-      float clouds=smoothstep(.49,.75,fbm(cloudP))*smoothstep(.015,.18,direction.y);
-      float silver=pow(max(0.,cosTheta),18.);
-      vec3 cloudLight=mix(vec3(.29,.37,.45),vec3(.86,.88,.89),smoothstep(-.03,.25,vSunDirection.y));
-      cloudLight=mix(cloudLight,vec3(.74,.31,.12),(1.-smoothstep(0.,.15,abs(vSunDirection.y)))*.48);
-      cloudLight+=vec3(.9,.7,.4)*silver;
-      cloudLight=mix(cloudLight,vec3(.012,.017,.027),nightAmount);
-      retColor=mix(retColor,cloudLight,clouds*.86);
-      retColor=mix(hazeColor,retColor,smoothstep(-.015,.13,direction.y));
+      vec2 plane=direction.xz/max(direction.y+.078,.078);
+      vec2 cloudP=plane*1.25+vec2(cloudTime*.005,cloudTime*.001);
+      float body=fbm(cloudP), wisps=fbm(cloudP*4.74+body*.71);
+      float mass=body+.28*(wisps-.49);
+      float clouds=smoothstep(.444,.641,mass)*smoothstep(.007,.16,direction.y);
+      float silver=pow(max(0.,cosTheta),13.);
+      float edge=clamp(3.2*(mass-fbm(cloudP+vSunDirection.xz*.19))+.62,0.,1.);
+      vec3 cloudLight=mix(vec3(.29,.335,.428),vec3(1.12,1.095,1.035),edge);
+      cloudLight*=.79+.41*wisps;
+      vec3 ember=mix(vec3(.167,.146,.204),vec3(1.2,.532,.253),.12+silver*.42+edge*.43);
+      cloudLight=mix(cloudLight,ember,twilightStrength);
+      cloudLight+=vec3(.92,.615,.34)*silver*edge;
+      cloudLight=mix(cloudLight,vec3(.017,.024,.044),nightAmount);
+      retColor=mix(retColor,cloudLight,clouds*.92);
+      retColor=mix(hazeColor,retColor,smoothstep(-.018,.16,direction.y));
       gl_FragColor=vec4(retColor,1.);
     `);
     this.sky.material.uniforms.turbidity.value=3.1;this.sky.material.uniforms.rayleigh.value=2.1;this.sky.material.uniforms.mieCoefficient.value=.005;this.sky.material.uniforms.mieDirectionalG.value=.82;
@@ -50,9 +56,9 @@ export class Atmosphere {
   }
   setTime(date,minutes) {
     const v=celestial(date,minutes);this.values=v;this.sunDirection.fromArray(celestialDirection(v.sun));this.moonDirection.fromArray(celestialDirection(v.moon));
-    this.day=smooth(-.09,.20,this.sunDirection.y);this.night=1-smooth(-.22,-.07,this.sunDirection.y);
+    this.day=.37*smooth(-.164,.036,this.sunDirection.y)+.63*smooth(-.01,.23,this.sunDirection.y);this.night=1-smooth(-.22,-.07,this.sunDirection.y);
     this.sky.material.uniforms.sunPosition.value.copy(this.sunDirection).multiplyScalar(1000);this.sky.material.uniforms.nightAmount.value=1-smooth(-.21,-.015,this.sunDirection.y);
-    this.sun.position.copy(this.sunDirection).multiplyScalar(85);this.sun.intensity=3.5*smooth(-.015,.25,this.sunDirection.y);this.sun.color.setHSL(.085+.035*smooth(0,.3,this.sunDirection.y),.72-.56*smooth(0,.3,this.sunDirection.y),.78);
+    this.sun.position.copy(this.sunDirection).multiplyScalar(85);this.sun.intensity=3.18*smooth(-.012,.192,this.sunDirection.y);this.sun.color.set('#ffa263').lerp(new THREE.Color('#fff3dd'),smooth(0,.45,this.sunDirection.y));
     this.sun.visible=this.sunDirection.y>-.02;
     this.moonLight.position.copy(this.moonDirection).multiplyScalar(85);this.moonLight.intensity=this.night*.24*v.illumination.fraction*smooth(-.01,.2,this.moonDirection.y);
     this.moonLight.visible=this.night>.1&&this.moonDirection.y>0;
@@ -60,8 +66,8 @@ export class Atmosphere {
     this.moon.visible=this.moonDirection.y>-.015;
     this.stars.material.uniforms.night.value=this.night*.9;
     const axis=new THREE.Vector3(0,Math.sin(55.63489*Math.PI/180),-Math.cos(55.63489*Math.PI/180));this.stars.quaternion.setFromAxisAngle(axis,v.instant.valueOf()/86164090.5*Math.PI*2);
-    this.scene.fog.color.set('#b2c7d5').lerp(new THREE.Color('#080f20'),1-this.day);
-    if(this.sunDirection.y<.12&&this.sunDirection.y>-.18)this.scene.fog.color.lerp(new THREE.Color('#b9836c'),smooth(-.18,-.02,this.sunDirection.y)*(1-smooth(-.02,.12,this.sunDirection.y))*.55);
+    this.scene.fog.color.set('#adc1cc').lerp(new THREE.Color('#172239'),1-this.day);
+    if(this.sunDirection.y<.12&&this.sunDirection.y>-.18)this.scene.fog.color.lerp(new THREE.Color('#df9e7a'),smooth(-.18,-.02,this.sunDirection.y)*(1-smooth(-.02,.12,this.sunDirection.y))*.55);
     this.applyInterior(this.inside);
     return v;
   }
@@ -69,7 +75,7 @@ export class Atmosphere {
     this.inside=inside;const d=this.day,light=interiorLightValues(d,Number(inside));
     this.scene.environmentIntensity=light.environment;
     this.hemi.intensity=light.hemisphere;
-    this.hemi.color.set('#91b6d7').lerp(new THREE.Color('#d4e6f3'),d);this.hemi.groundColor.set('#1b2430').lerp(new THREE.Color('#6f7053'),d);
+    this.hemi.color.set('#7292bd').lerp(new THREE.Color('#d4e6f3'),d);this.hemi.groundColor.set('#1b2430').lerp(new THREE.Color('#aca081'),d);
     this.renderer.toneMappingExposure=light.exposure;
   }
   tick(dt,camera) {

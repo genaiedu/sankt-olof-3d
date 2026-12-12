@@ -14,7 +14,7 @@ test('two different flights use opposite portals without intersecting solids or 
   const doors=[[],[]];let previousDirection;
   for(let t=0;t<=FLIGHT_DURATION;t+=.025){
     const {position:p,look,leg,flight}=sampleFlight(t);assert(!flightBlocked(p,boxes),`Drone collision at ${t}: ${p.toArray()}`);assert(p.distanceTo(look)>1.5);
-    const direction=look.clone().sub(p).normalize();if(previousDirection)assert(direction.angleTo(previousDirection)/.025<1.5,'no abrupt camera spin');previousDirection=direction;
+    const direction=look.clone().sub(p).normalize();if(previousDirection)assert(direction.angleTo(previousDirection)/.025<Math.PI/6,'no abrupt camera spin');previousDirection=direction;
     const door=Math.abs(p.x+10)<.08&&Math.abs(p.z)<.7&&p.y<2.1?'west':Math.abs(p.z-12)<.08&&Math.abs(p.x+1)<.7&&p.y<2.1?'south':null;
     if(door&&doors[flight-1].at(-1)!==door)doors[flight-1].push(door);
     const caption=flightCaption(leg,t);assert(caption.text&&caption.text.length<65);assert(caption.opacity>=0&&caption.opacity<=1);
@@ -43,5 +43,36 @@ test('both complete flight curves keep clear of tree crowns including projecting
       const distance=((p.x-tree.x)/horizontal)**2+((p.z+tree.y)/horizontal)**2+((p.y-tree.crownZ)/vertical)**2;
       assert(distance>=1,`Flight intersects crown clearance at ${t.toFixed(3)} s, tree ${tree.seed}`);
     }
+  }
+});
+
+test('added mouldings, canopy supports and doors clear the camera throughout both tours',async()=>{
+  const {Group,Matrix4}=await import('three');
+  const {detailChurch}=await import('../src/architecture.js');
+  const group=detailChurch(new Group()),obstacles=[],matrix=new Matrix4();
+  for(const mesh of group.children){
+    mesh.geometry.computeBoundingBox();
+    if(!mesh.isInstancedMesh){obstacles.push(mesh.geometry.boundingBox);continue;}
+    for(let i=0;i<mesh.count;i++){
+      mesh.getMatrixAt(i,matrix);
+      obstacles.push(mesh.geometry.boundingBox.clone().applyMatrix4(matrix));
+    }
+  }
+  assert(obstacles.length>100);
+  for(let t=0;t<=360;t+=.025){
+    const p=sampleFlight(t).position;
+    assert(!flightBlocked(p,obstacles),`Added detail at ${t} s`);
+  }
+});
+
+test('camera velocity remains continuous at every waypoint',async()=>{
+  const {FLIGHT_STOPS}=await import('../src/flight.js');
+  let t=0;
+  for(const stop of FLIGHT_STOPS.slice(0,-2)){
+    t+=stop.seconds;
+    const here=sampleFlight(t).position;
+    const a=here.clone().sub(sampleFlight(t-.001).position).multiplyScalar(1000);
+    const b=sampleFlight(t+.001).position.sub(here).multiplyScalar(1000);
+    assert(a.distanceTo(b)<.01,`Change of speed at ${t} s`);
   }
 });

@@ -20,6 +20,7 @@ try{
   await page.screenshot({path:out+'/01-tag.png'});
   const position=()=>page.locator('#viewport').getAttribute('data-position');
   if(!await page.locator('#time').isVisible())await page.locator('#time-controls summary').click();
+  await page.locator('#date').fill('2026-09-22');await page.locator('#date').press('Tab');
   const firstPosition=await position();await page.getByRole('button',{name:'Untergang',exact:true}).click();
   assert.equal(await position(),firstPosition,'time controls must not orbit the camera');
   await page.screenshot({path:out+'/02-sonnenuntergang.png'});

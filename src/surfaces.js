@@ -1,0 +1,151 @@
+import * as THREE from 'three';
+
+export function seeded(seed) {
+  return () => {seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+}
+
+// A common, periodic detail map for all procedural surfaces. Red is broad
+// mottling, green is aggregate, blue is grain. Generate once, never per frame.
+let detail;
+function surfaceMap(){
+  if(detail)return detail;
+  const n=512, r=seeded(5721), bytes=new Uint8Array(n*n*4);
+  const fields=[8,16,32,64,128,256].map(size=>{
+    const v=Float32Array.from({length:size*size},r);
+    const at=(x,y)=>v[(y%size)*size+x%size];
+    return (x,y)=>{
+      const u=x*size/n,w=y*size/n,i=Math.floor(u),j=Math.floor(w);
+      let a=u-i,b=w-j;a*=a*(3-2*a);b*=b*(3-2*b);
+      return (at(i,j)*(1-a)+at(i+1,j)*a)*(1-b)+(at(i,j+1)*(1-a)+at(i+1,j+1)*a)*b;
+    };
+  });
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const i=4*(y*n+x);
+    bytes[i]=255*(.45*fields[0](x,y)+.3*fields[1](x,y)+.17*fields[2](x,y)+.08*fields[3](x,y));
+    bytes[i+1]=255*(.44*fields[3](x,y)+.34*fields[4](x,y)+.22*fields[5](x,y));
+    bytes[i+2]=255*r();bytes[i+3]=255;
+  }
+  detail=new THREE.DataTexture(bytes,n,n);
+  detail.wrapS=detail.wrapT=THREE.RepeatWrapping;
+  detail.generateMipmaps=true;detail.magFilter=THREE.LinearFilter;
+  detail.minFilter=THREE.LinearMipmapLinearFilter;detail.anisotropy=4;detail.needsUpdate=true;
+  return detail;
+}
+
+// Opaque walls cannot transmit the interior lamps. Restrict their contribution
+// to the actual nave, porch and chancel. The threshold returns still catch light.
+const lamps=THREE.ShaderChunk.lights_fragment_begin;
+const indoors=lamps.replace('PointLight pointLight;',`
+  vec3 room=vSite;
+  if ((room.x > -10.14 && room.x < 8.16 && abs(room.z)<6.13 && room.y<7.68)
+    ||(room.x > 8.0 && room.x < 21.1 && abs(room.z)<3.12 && room.y<(room.x<16.0?5.98:4.39))
+    ||(abs(room.x+1.0)<3.14 && room.z>5.95 && room.z<12.14 && room.y<7.76)) {
+  PointLight pointLight;`).replace('#pragma unroll_loop_end','#pragma unroll_loop_end\n  }');
+const outdoors=lamps.replace('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )','#if 0');
+
+const stoneUV=`
+  vec2 st=vSite.xz+vSite.y*vec2(.61,.83);
+  vec3 pat=texture2D(uGrain,st*.28).rgb-.5;
+  float large=texture2D(uGrain,st*.048).r-.5;
+`;
+const finishes={
+  lime:stoneUV+`
+    float foot=1.-smoothstep(-.05,.72+pat.r*.55,vSite.y);
+    float drip=texture2D(uGrain,vec2((vSite.x+vSite.z)*.46,vSite.y*.045)).g-.5;
+    diffuseColor.rgb*=vec3(.92,.9,.845)*(1.+large*.16+pat.r*.14+pat.g*.22+pat.b*.065+drip*.065);
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.56,.535,.46),foot*(.85+.36*pat.r));
+    diffuseColor.rgb*=.79+.21*smoothstep(.0,.13,vSite.y);
+  `,
+  clay:stoneUV+`
+    // UVs in the source sample fragments of a second, differently scaled
+    // roof. Keep the mineral variation and let the actual clay pans set scale.
+    float lum=dot(diffuseColor.rgb,vec3(.30,.59,.11));
+    diffuseColor.rgb=vec3(.438,.111,.044)*(.8+.41*smoothstep(.02,.38,lum)+.20*large+.24*pat.g+.14*pat.r+.10*pat.b);
+  `,
+  rock:stoneUV+`
+    float fleck=smoothstep(.18,.48,pat.g*.82+pat.b*.54);
+    diffuseColor.rgb*=vec3(.94,.93,.91)*(.94+pat.r*.64+pat.g*.9+pat.b*.38+large*.51);
+    diffuseColor.rgb+=vec3(.13,.12,.10)*fleck;
+    diffuseColor.rgb*=.54+.46*smoothstep(-.035,.25,vSite.y);
+  `,
+  timber:stoneUV+`
+    float growth=texture2D(uGrain,vec2((vSite.x+vSite.z)*1.17,vSite.y*.12)).g-.5;
+    diffuseColor.rgb*=1.+growth*.57+pat.b*.12+large*.15;
+  `,
+  bark:stoneUV+`
+    float furrow=texture2D(uGrain,vec2((vSite.x+vSite.z)*1.4,vSite.y*.16)).g-.5;
+    diffuseColor.rgb*=vec3(.64,.62,.56)*(.92+furrow*1.35+pat.g*.53+pat.b*.33);
+  `,
+  brick:stoneUV+`
+    diffuseColor.rgb*=vec3(.89,.80,.72)*(1.+.33*large+pat.g*.14);
+  `,
+  glass:stoneUV+`
+    float pane=texture2D(uGrain,floor(vec2(vSite.x+vSite.z,vSite.y)*2.5)*.117).r;
+    diffuseColor.rgb*=.61+.56*pane;
+    totalEmissiveRadiance*=.69+.51*pane+.1*pat.r;
+  `
+};
+export function finish(material,kind='',outside=false,uniforms={},code=''){
+  const pattern=finishes[kind]||code;
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.uGrain={value:surfaceMap()};
+    Object.assign(shader.uniforms,uniforms);
+    const vary='varying vec3 vSite;\n';
+    shader.vertexShader=vary+shader.vertexShader.replace('#include <project_vertex>',`
+      vec4 sitePoint=vec4(transformed,1.);
+      #ifdef USE_INSTANCING
+        sitePoint=instanceMatrix*sitePoint;
+      #endif
+      vSite=(modelMatrix*sitePoint).xyz;
+      #include <project_vertex>`);
+    shader.fragmentShader=vary+'uniform sampler2D uGrain;\n'+
+      Object.keys(uniforms).map(key=>'uniform '+(uniforms[key].value?.isTexture?'sampler2D':'float')+' '+key+';\n').join('')+
+      shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+pattern)
+        .replace('#include <lights_fragment_begin>',outside?outdoors:indoors);
+  };
+  material.customProgramCacheKey=()=>`olof:${kind}:${outside}`;
+  return material;
+}
+
+export function restoreMaterials(model,renderer){
+  const done=new Map();
+  model.traverse(o=>{
+    if(!o.isMesh)return;
+    const landscape=o.userData.category==='landscape';
+    o.castShadow=true;o.receiveShadow=true;
+    const original=o.material, name=original.name;
+    // The exported rectangular strips and sloping turf become a single
+    // continuous surface. Keep their source masks in landscape.json.
+    if(landscape&&/Gras ·|Kieswege/.test(name)){o.visible=false;return;}
+    const key=original.uuid+landscape;
+    if(done.has(key)){o.material=done.get(key);return;}
+    const m=original.clone();o.material=m;done.set(key,m);
+    for(const slot of ['map','normalMap','roughnessMap','metalnessMap']){
+      if(m[slot])m[slot].anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);
+    }
+    let kind='';
+    if(name.includes('Kalkputz')){
+      kind='lime';
+      if(m.normalMap)m.normalScale.set(.96,-.96);
+      else m.color.set('#aa9f8c');
+    }else if(name.includes('Dachziegel')){
+      kind='clay';
+      m.normalScale.set(.20,-.20);m.roughness=.92;
+    }else if(name.includes('Naturstein')){
+      kind='rock';m.color.set(landscape?'#78756e':'#8c8172');
+    }else if(/Eichen|Bankfassung|Bankprofile/.test(name)){
+      kind='timber';
+      if(name.includes('Lamellen'))m.color.set('#956139');
+      if(name.includes('Bankfassung'))m.color.set('#354f50');
+      if(name.includes('Bankprofile'))m.color.set('#b1ad96');
+    }else if(name.includes('Baumrinde'))kind='bark';
+    else if(name.includes('Ziegelboden'))kind='brick';
+    else if(name.includes('Fensterglas')){
+      kind='glass';m.color.set('#617574');m.roughness=.17;
+      m.transparent=true;m.opacity=.55;m.depthWrite=false;o.castShadow=false;
+    }else if(name.includes('Gewölbemalerei'))m.color.setRGB(1.37,1.31,1.23);
+    else if(name.includes('Rotfassung'))m.roughness=.9;
+    else if(name.includes('Foto')){m.emissiveMap=m.map;m.emissive.setRGB(.13,.11,.08);m.roughness=1;}
+    finish(m,kind,landscape||kind==='clay');
+  });
+}

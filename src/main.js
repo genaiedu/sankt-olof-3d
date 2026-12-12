@@ -13,6 +13,8 @@ import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { pointBlocked } from './navigation.js';
 import { Atmosphere } from './atmosphere.js';
+import { restoreMaterials } from './surfaces.js';
+import { detailChurch } from './architecture.js';
 import { Vegetation } from './vegetation.js';
 import { clockText, nextDate, solarEvents, steeringStep } from './daylight.js';
 import { sampleFlight, flightCaption, flightClock, FLIGHT_DURATION } from './flight.js';
@@ -24,13 +26,13 @@ const base = import.meta.env.BASE_URL;
 const asset = (name) => `${base}assets/${name}`;
 const root = document.documentElement;
 const saved = (() => { try { return JSON.parse(localStorage.getItem('sankt-olof-view') || '{}'); } catch { return {}; } })();
-const prefs = { palette: 'graphite', theme: 'light', quality: 'auto', date:'2026-09-22', time:saved.light==='warm'?1050:840, ...saved };
+const prefs = { palette: 'graphite', theme: 'light', quality: 'auto', date:'2026-05-10', time:saved.light==='warm'?1050:840, ...saved };
 const valid = { palette: ['graphite','atelier','slate','plum','bordeaux'], theme: ['light','dark'], quality: ['auto','high','low'] };
 for (const k of Object.keys(valid)) if (!valid[k].includes(prefs[k])) prefs[k] = valid[k][0];
-if(!/^20\d\d-\d\d-\d\d$/.test(prefs.date)||!Number.isFinite(Date.parse(prefs.date)))prefs.date='2026-09-22';
+if(!/^20\d\d-\d\d-\d\d$/.test(prefs.date)||!Number.isFinite(Date.parse(prefs.date)))prefs.date='2026-05-10';
 if(!Number.isFinite(prefs.time))prefs.time=840;prefs.time=THREE.MathUtils.clamp(prefs.time,0,1439);delete prefs.flare;
 delete prefs.softness;
-const SOFTNESS_PX=1.5;
+const SOFTNESS_PX=.55;
 function savePrefs() { try { localStorage.setItem('sankt-olof-view',JSON.stringify(prefs)); } catch {} }
 function applyReading() { root.dataset.palette=prefs.palette;root.dataset.theme=prefs.theme; }
 applyReading();
@@ -66,7 +68,7 @@ const keys=new Set();const pressedMoves=new Set();const windowLights=[],nightLig
 const viewport=$('viewport');const stage=document.querySelector('.stage');
 const move=new THREE.Vector3();const target=new THREE.Vector3();
 const stations={
-  overview:{label:'Außenansicht',pos:[-26,13,26],look:[1,5.4,0],tag:'Architektur',title:'Ein auffälliger Umriss.',text:'Weiße Wände, rote Dächer und gestufte Giebel prägen den heutigen Bau. Die ältesten Teile sind Chor und Sakristei.'},
+  overview:{label:'Außenansicht',pos:[-26,11.4,26],look:[1,5.9,1.8],tag:'Architektur',title:'Ein auffälliger Umriss.',text:'Weiße Wände, rote Dächer und gestufte Giebel prägen den heutigen Bau. Die ältesten Teile sind Chor und Sakristei.'},
   nave:{label:'Im Langhaus',pos:[-7,1.66,3],look:[12,2.4,0],tag:'Der Kirchenraum',title:'Zwei Schiffe. Ein Raum.',text:'Das im 15. Jahrhundert hinzugefügte Langhaus hat zwei Schiffe. Pfeiler tragen die Gewölbe. Ihre Bemalung ist hier ornamental angenähert; genaue Motive lassen sich in den Fotografien prüfen.'},
   choir:{label:'Im Chor',pos:[10.9,1.66,0],look:[15,3,0],tag:'Der Hochaltar',title:'Bilder erzählen Glauben.',text:'Der spätmittelalterliche Flügelaltar zeigt die Kreuzigung und Heilige. Seine Front erscheint im Modell als fotografische Fläche. Der Chor gehört zu den ältesten erhaltenen Bauteilen.'},
   font:{label:'Am Taufstein',pos:[-5.7,1.66,-3.2],look:[-7.8,1.1,-3],tag:'Die Ausstattung',title:'Ein Gefäß für einen Anfang.',text:'Der Kirchenführer datiert den Taufstein vermutlich ins frühe 12. Jahrhundert. Die Form ist im Modell vereinfacht. Die hier gewählte Position und die Raummaße sind Annäherungen.'}
@@ -83,7 +85,11 @@ function applyQuality() {
   renderer.shadowMap.enabled=true;
   if(sun){sun.shadow.mapSize.set(low?1024:3072,low?1024:3072);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}sun.shadow.needsUpdate=true;}
   if(vegetation)vegetation.setQuality(low);
-  for(const [i,l] of nightLights.entries())l.castShadow=!low&&i<2;
+  for(const [i,l] of nightLights.entries()){
+    l.castShadow=!low&&i<2;
+    // These lights and the masonry never move. Reuse the six cube faces.
+    l.shadow.autoUpdate=false;l.shadow.needsUpdate=true;
+  }
   if(ao)ao.enabled=!low;if(bloom)bloom.enabled=!low;
   resize();
 }
@@ -97,7 +103,7 @@ function applyLight() {
   $('moon-info').textContent=`Mond: ${Math.round(values.illumination.fraction*100)} % beleuchtet · ${values.moon.altitude>0?'über':'unter'} dem Horizont`;
   applyInteriorLighting();
   for(const l of nightLights){l.intensity=l.userData.strength*(1-atmosphere.day);l.visible=l.intensity>.01;}
-  model?.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(m.name.includes('Kerzenflamme'))m.emissiveIntensity=1.5+(1-atmosphere.day)*2;if(m.name.includes('Fensterglas')){m.emissive.set('#ffd5a1');m.emissiveIntensity=(1-atmosphere.day)*.48;}}});
+  model?.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(m.name.includes('Kerzenflamme'))m.emissiveIntensity=1.5+(1-atmosphere.day)*2;if(m.name.includes('Fensterglas')){m.emissive.set('#ffd39a');m.emissiveIntensity=(1-atmosphere.day)*.62;}}});
 }
 function setInteriorLighting(inside) { indoors=inside; }
 function applyInteriorLighting() {
@@ -123,6 +129,13 @@ function blocked(x,z) {
   return pointBlocked(x,z,colliders);
 }
 function setLook(look) {camera.lookAt(...look);yaw=camera.rotation.y;pitch=camera.rotation.x;}
+function frameLens(){
+  const p=camera.position;
+  const wide=THREE.MathUtils.smoothstep(p.y,2.4,12);
+  const portrait=1-THREE.MathUtils.smoothstep(camera.aspect,.55,1.36);
+  const target=mode==='walk'?58:mode==='orbit'?49+portrait*21:58-wide*12+portrait*(8+wide*11);
+  if(Math.abs(camera.fov-target)>.0001){camera.fov=target;camera.updateProjectionMatrix();}
+}
 function setMode(next) {
   if(mode==='flight'&&next!=='flight'){flightPaused=true;pauseTime();}
   mode=next;controls.enabled=next==='orbit';clearInput();document.body.classList.toggle('tour-view',next==='flight');document.body.classList.remove('explore-view');$('free-intro').hidden=true;
@@ -218,10 +231,10 @@ function loop(){
     if(Math.floor(prefs.time)!==skyMinute)applyLight();
     if(timeElapsed>3){savePrefs();timeElapsed=0;}
   }
-  if(ready){if(mode==='walk')stepWalk(dt);else if(mode==='flight')updateFlight(elapsed);else controls.update();updateMap();}
+  if(ready){if(mode==='walk')stepWalk(dt);else if(mode==='flight')updateFlight(elapsed);else controls.update();frameLens();updateMap();}
   if(ready){interiorBlend=blendInterior(interiorBlend,indoors,elapsed);applyInteriorLighting();}
   const motion=matchMedia('(prefers-reduced-motion:reduce)').matches?0:dt;
-  atmosphere?.tick(motion,camera);vegetation?.tick(motion);
+  atmosphere?.tick(motion,camera);vegetation?.tick(motion,atmosphere.day);
   if(composer)composer.render();else renderer.render(scene,camera);frameCount++;
   if(performance.now()-lastStats>1600){viewport.dataset.fps=(frameCount*1000/(performance.now()-lastStats)).toFixed(1);frameCount=0;$('status').textContent=ready?(mode==='walk'?(indoors?'Im Kirchenraum':'Auf dem Kirchhof'):'Modell bereit'):'Modell lädt';lastStats=performance.now();}
 }
@@ -231,18 +244,18 @@ async function init(){
     renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     viewport.append(renderer.domElement);renderer.domElement.setAttribute('aria-hidden','true');
     renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;$('loading').hidden=false;fail('Die Grafikverbindung wurde unterbrochen. Bitte lade die Seite neu oder wähle eine sparsame Grafikqualität.');});
-    scene=new THREE.Scene();scene.fog=new THREE.Fog('#c7d8e1',95,440);
+    scene=new THREE.Scene();scene.fog=new THREE.FogExp2('#c7d8e1',.00485);
     camera=new THREE.PerspectiveCamera(58,1,.09,1800);camera.rotation.order='YXZ';camera.position.fromArray(stations.overview.pos);camera.lookAt(...stations.overview.look);
-    composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));ao=new AlphaAwareSSAOPass(scene,camera,512,512,12);ao.kernelRadius=.6;ao.minDistance=.001;ao.maxDistance=.025;composer.addPass(ao);bloom=new UnrealBloomPass(new THREE.Vector2(512,512),.14,.65,1.3);composer.addPass(bloom);
+    composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));ao=new AlphaAwareSSAOPass(scene,camera,512,512,12);ao.kernelRadius=.46;ao.minDistance=.00065;ao.maxDistance=.018;composer.addPass(ao);bloom=new UnrealBloomPass(new THREE.Vector2(512,512),.085,.46,1.45);composer.addPass(bloom);
     soften=new ShaderPass({uniforms:{tDiffuse:{value:null},pixel:{value:new THREE.Vector2()}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D tDiffuse;uniform vec2 pixel;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv)*.40;c+=(texture2D(tDiffuse,vUv+vec2(pixel.x,0.))+texture2D(tDiffuse,vUv-vec2(pixel.x,0.))+texture2D(tDiffuse,vUv+vec2(0.,pixel.y))+texture2D(tDiffuse,vUv-vec2(0.,pixel.y)))*.10;c+=(texture2D(tDiffuse,vUv+pixel)+texture2D(tDiffuse,vUv-pixel)+texture2D(tDiffuse,vUv+vec2(pixel.x,-pixel.y))+texture2D(tDiffuse,vUv+vec2(-pixel.x,pixel.y)))*.05;gl_FragColor=c;}'});composer.addPass(soften);composer.addPass(new OutputPass());composer.addPass(new FXAAPass());
     controls=new OrbitControls(camera,renderer.domElement);controls.target.fromArray(stations.overview.look);controls.enableDamping=true;controls.dampingFactor=.08;controls.minDistance=15;controls.maxDistance=75;controls.maxPolarAngle=Math.PI*.48;controls.minPolarAngle=.1;controls.enablePan=false;
     atmosphere=new Atmosphere(scene,renderer);sun=atmosphere.sun;hemi=atmosphere.hemi;
     for(const [x,z,power] of [[-7,-5.5,55],[-1,-5.5,65],[5,-5.5,65],[-7,5.5,65],[5,5.5,65],[12,2.5,60],[12,-2.5,60]]) {
-      const p=new THREE.PointLight('#e2e9df',0,12,2);p.position.set(x,3.7,z);p.userData.strength=power;windowLights.push(p);scene.add(p);
+      const p=new THREE.PointLight('#fff1dd',0,12,2);p.position.set(x,3.7,z);p.userData.strength=power*.72;windowLights.push(p);scene.add(p);
     }
     for(const x of [-6,0,5,12]){const p=new THREE.PointLight('#f2bd79',0,11,2);p.position.set(x,3.8,0);p.userData.candle=true;windowLights.push(p);scene.add(p);}
     for(const [x,y,z,power] of [[-5,5.9,0,170],[3,5.9,0,180],[11.8,4.5,1.2,70],[-1,4.9,9,85],[18.5,3.25,0,70]]){
-      const p=new THREE.PointLight('#ffe8cb',0,20,2);p.name='Warme Innenbeleuchtung bei Nacht';p.position.set(x,y,z);p.userData.strength=power;p.shadow.mapSize.set(512,512);p.shadow.camera.near=.15;p.shadow.camera.far=20;p.shadow.normalBias=.035;p.shadow.bias=-.0001;nightLights.push(p);scene.add(p);
+      const p=new THREE.PointLight('#ffe8cb',0,20,2);p.name='Warme Innenbeleuchtung bei Nacht';p.position.set(x,y,z);p.userData.strength=power*.76;p.shadow.mapSize.set(512,512);p.shadow.camera.near=.15;p.shadow.camera.far=20;p.shadow.normalBias=.035;p.shadow.bias=-.0001;nightLights.push(p);scene.add(p);
     }
     clock=new THREE.Clock();applyQuality();applyLight();new ResizeObserver(resize).observe(viewport);window.addEventListener('resize',resize);
     new IntersectionObserver(entries=>{sceneVisible=entries[0].isIntersecting;clock.getDelta();if(!sceneVisible)pauseScene();},{threshold:0}).observe(stage);
@@ -251,9 +264,12 @@ async function init(){
     const collisionPromise=fetch(asset('collisions.json')).then(r=>{if(!r.ok)throw Error('Kollisionsdaten fehlen');return r.json();}).then(rows=>{colliders=rows.map(b=>new THREE.Box3(new THREE.Vector3(b.min[0],b.min[2],-b.max[1]),new THREE.Vector3(b.max[0],b.max[2],-b.min[1])));});
     const gltf=await loader.loadAsync(asset('sankt-olof.glb'),e=>{if(e.total){const v=Math.min(90,Math.round(e.loaded/e.total*90));$('progress').value=v;$('load-text').textContent=`Gebäude und Materialien laden … ${v} %`;}});
     model=gltf.scene;
-    model.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;o.frustumCulled=true;const mats=Array.isArray(o.material)?o.material:[o.material];for(const m of mats){for(const key of ['map','normalMap','roughnessMap','metalnessMap'])if(m[key])m[key].anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),4);if(m.name.includes('Fensterglas')){m.transparent=true;m.opacity=.42;m.depthWrite=false;}if(m.name.includes('Rotfassung'))m.roughness=.9;}});
+    restoreMaterials(model,renderer);
+    detailChurch(model);
     scene.add(model);await collisionPromise;await environmentPromise;
-    const landscape=await fetch(asset('landscape.json')).then(r=>{if(!r.ok)throw Error('Landschaftsdaten fehlen');return r.json();});vegetation=new Vegetation(scene,landscape);vegetation.setQuality(lowQuality());
+    const landscape=await fetch(asset('landscape.json')).then(r=>{if(!r.ok)throw Error('Landschaftsdaten fehlen');return r.json();});vegetation=new Vegetation(scene,landscape,model,lowQuality());
+    vegetation.setQuality(lowQuality());
+    clock.start();
     ready=true;$('walk').disabled=false;$('flight').disabled=false;$('progress').value=100;$('loading').hidden=true;startFlight(matchMedia('(prefers-reduced-motion:reduce)').matches);$('status').textContent='Modell bereit';
   }catch(e){console.error('Sankt Olof loading failed',e);fail('Die 3D-Ansicht konnte nicht geladen werden. Prüfe die Internetverbindung und ob dein Browser WebGL unterstützt.');}
   if(renderer)loop();

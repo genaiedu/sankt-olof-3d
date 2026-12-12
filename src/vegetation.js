@@ -1,59 +1,239 @@
 import * as THREE from 'three';
+import {seeded,finish} from './surfaces.js';
+import {clearView,createGrounds,groundHeight} from './grounds.js';
+import {Batch} from './architecture.js';
 
-function randomGenerator(seed) {return()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};}
-function leafTexture() {
-  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),r=randomGenerator(425);
-  x.strokeStyle='#4c5432';x.lineWidth=2.2;x.beginPath();x.moveTo(126,248);x.bezierCurveTo(117,170,142,100,121,12);x.stroke();
-  for(let j=0;j<190;j++){
-    const a=r()*Math.PI*2,d=Math.sqrt(r())*113,px=128+Math.cos(a)*d,y=128+Math.sin(a)*d,l=10+r()*11;
-    x.save();x.translate(px,y);x.rotate(a+r());x.fillStyle=`hsl(${78+r()*20} ${30+r()*21}% ${32+r()*22}%)`;
-    x.beginPath();x.moveTo(0,0);x.bezierCurveTo(l*.7,-l*.2,l*.65,-l*.8,0,-l*1.2);x.bezierCurveTo(-l*.65,-l*.8,-l*.7,-l*.2,0,0);x.fill();x.strokeStyle='#a9ac76';x.lineWidth=.6;x.beginPath();x.moveTo(0,0);x.lineTo(0,-l*1.1);x.stroke();x.restore();
-  }
-  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+const tau=Math.PI*2;
+function texture(n,draw){
+  const c=document.createElement('canvas');c.width=c.height=n;
+  draw(c.getContext('2d'));
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=2;return t;
 }
-function grassTexture() {
-  const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),r=randomGenerator(3356);
-  for(let i=0;i<22;i++){const p=20+r()*88,h=20+r()*95;x.fillStyle=`hsl(${65+r()*25} ${25+r()*20}% ${22+r()*25}%)`;x.beginPath();x.moveTo(p-1.2,128);x.quadraticCurveTo(p-6,128-h*.6,p+(r()-.5)*38,128-h);x.quadraticCurveTo(p+2,128-h*.3,p+1.3,128);x.fill();}
-  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+
+// Paint actual branching sprays instead of dots scattered inside a circle.
+// Use seed-stable color variation so the canopy holds still while orbiting.
+function leafTexture(){
+  return texture(256,c=>{
+    const r=seeded(835);c.lineCap='round';
+    function twig(x,y,a,l,depth){
+      const dx=Math.cos(a)*l,dy=Math.sin(a)*l;
+      c.strokeStyle=depth?'#605239':'#827648';c.lineWidth=.85+depth*.51;
+      c.beginPath();c.moveTo(x,y);c.lineTo(x+dx,y+dy);c.stroke();
+      for(let j=0;j<5;j++){
+        const f=.24+j*.186,sign=j%2?1:-1;
+        if(depth){twig(x+dx*f,y+dy*f,a+sign*(.39+r()*.94),l*(.32+.17*r()),depth-1);continue;}
+        const size=8+r()*10;
+        c.save();c.translate(x+dx*f,y+dy*f);c.rotate(a+sign*(.43+r()*.92));
+        c.fillStyle='hsl('+(69+r()*27)+' '+(25+r()*18)+'% '+(30+r()*26)+'%)';
+        c.beginPath();c.moveTo(0,0);c.bezierCurveTo(.29*size,-.39*size,.68*size,-.45*size,size,0);
+        c.bezierCurveTo(.71*size,.31*size,.24*size,.48*size,0,0);c.fill();
+        c.strokeStyle='rgba(232,232,174,.43)';c.lineWidth=.65;c.beginPath();c.moveTo(0,0);c.lineTo(size*.84,0);c.stroke();c.restore();
+      }
+    }
+    for(let i=0;i<5;i++)twig(123,218,-2.52+i*.48,114+r()*29,2);
+  });
 }
-export class Vegetation {
-  constructor(scene,data) {
-    this.group=new THREE.Group();this.group.name='Blattkronen und Wiesendetails · instanziert';this.wind={value:0};scene.add(this.group);
-    this.material=new THREE.MeshStandardMaterial({map:leafTexture(),roughness:.86,side:THREE.DoubleSide,alphaTest:.25});
-    const wind=this.wind;this.material.onBeforeCompile=s=>{
-      s.uniforms.leafTime=wind;s.vertexShader='uniform float leafTime;\n'+s.vertexShader;
-      s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-      #ifdef USE_INSTANCING
-      float phase=instanceMatrix[3].x*.7+instanceMatrix[3].z*.9;
-      transformed.x+=sin(leafTime*.8+phase)*.05*(position.y+.5);
-      transformed.z+=sin(leafTime*.6+phase)*.03;
-      #endif`);
+
+function grassTexture(){
+  return texture(128,c=>{
+    const r=seeded(781);
+    for(let j=0;j<46;j++){
+      const x=18+92*r(),l=20+92*r(),end=x+34*(r()-.5);
+      const gradient=c.createLinearGradient(0,128,0,128-l);
+      gradient.addColorStop(0,'#3f4925');gradient.addColorStop(1,r()<.18?'#bab16a':'#93a25d');
+      c.fillStyle=gradient;c.beginPath();c.moveTo(x-1.6,128);
+      c.quadraticCurveTo(x,128-l*.68,end,128-l);c.quadraticCurveTo(x+2,128-l*.6,x+1.6,128);c.fill();
+    }
+  });
+}
+
+// Background trees use crossed silhouettes with drawn boughs and several
+// depths of leaves. They are beyond the walkable wall and the camera path.
+function treeTexture(species){
+  return texture(512,c=>{
+    const r=seeded(127+species*321);
+    c.lineCap='round';
+    const branch=(x,y,u,v,w)=>{
+      c.strokeStyle='#493f2d';c.lineWidth=w;c.beginPath();c.moveTo(x,y);
+      c.quadraticCurveTo((x+u)*.5+(r()-.5)*17,(y+v)*.5+15,u,v);c.stroke();
     };
-    const trees=data.trees||[],perTree=1600,obj=new THREE.Object3D(),color=new THREE.Color();
-    this.leaves=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),this.material,trees.length*perTree);
-    this.leaves.castShadow=true;this.leaves.receiveShadow=true;this.leaves.name='Alpha-getestetes Zweiglaub';let i=0;
-    for(let j=0;j<perTree;j++)for(const tree of trees){
-      const r=randomGenerator((tree.seed||73)+j*743),a=r()*Math.PI*2,cost=r()*2-1,rr=Math.cbrt(r())*(tree.radius||3),s=Math.sqrt(1-cost*cost);
-      obj.position.set(tree.x+Math.cos(a)*s*rr,(tree.crownZ??tree.height-1)+cost*rr*.8,-tree.y+Math.sin(a)*s*rr);
-      obj.rotation.set((r()-.5)*1.7,r()*Math.PI*2,(r()-.5)*1.4);const size=.85+r()*.65;obj.scale.set(size,size*.9,1);obj.updateMatrix();this.leaves.setMatrixAt(i,obj.matrix);
-      color.setHSL(.20+r()*.065,.28+r()*.12,.4+r()*.15);this.leaves.setColorAt(i++,color);
+    const tuft=(x,y,w,h,light)=>{
+      for(let j=0;j<125;j++){
+        const t=r()*tau,k=Math.sqrt(r()),u=x+Math.sin(t)*k*w,v=y+Math.cos(t)*k*h;
+        const l=light+7*(y-v)/h+15*r();
+        c.fillStyle='hsl('+(species===2?108+r()*25:72+species*9+r()*16)+' '+(21+r()*19)+'% '+l+'%)';
+        c.beginPath();c.ellipse(u,v,1+r()*6,1+r()*5,r()*tau,0,tau);c.fill();
+      }
+    };
+    branch(257,513,251,156,12);
+    if(species===2){
+      for(let j=0;j<52;j++){
+        const y=433-7.9*j,w=(.62+.38*r())*(1-j/53)*179;
+        for(const s of [-1,1]){
+          branch(255,y-25,255+s*w,y,3);
+          for(let k=0;k<6;k++)tuft(255+s*w*k/6,y-38+k*7,w*.24+4,11+r()*12,10+6*r()+k);
+        }
+      }
+    }else{
+      const lobes=[];
+      for(let j=0;j<21;j++){
+        const a=tau*j/21,k=.65+r()*.35;
+        const x=253+Math.sin(a)*k*(species===1?101:163),y=202+Math.cos(a)*k*145;
+        branch(254,396-r()*116,x,y,3+5*r());
+        for(let i=0;i<5;i++){
+          const u=x+(r()-.5)*76,v=y-r()*27;
+          branch(x,y+24,u,v,1.9);lobes.push([u,v,27+r()*29,16+r()*24]);
+        }
+      }
+      for(let j=0;j<62;j++)lobes.push([255+(r()-.5)*178,90+r()*232,48,36]);
+      for(const [x,y,w,h] of lobes)tuft(x,y,w,h,15+r()*8);
+      for(const [x,y,w,h] of lobes.slice(0,101))tuft(x+9,y-9,w*.77,h*.8,20+r()*12);
     }
-    this.leafCount=i;this.group.add(this.leaves);
-    const gm=new THREE.MeshStandardMaterial({map:grassTexture(),roughness:1,side:THREE.DoubleSide,alphaTest:.4});
-    this.grass=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),gm,12500);this.grass.name='Einzelne Grasbüschel';this.grass.receiveShadow=true;const r=randomGenerator(9851);i=0;
-    const paths=[...(data.paths||[]),...(data.graveAreas||[]),...(data.exclusions||[])];
-    for(let n=0;n<30000&&i<12500;n++){
-      const x=(r()-.5)*105,y=(r()-.5)*92;
-      if((x>-12&&x<23&&y>-12&&y<8)||paths.some(p=>Math.abs(x-p.x)<p.width/2+.2&&Math.abs(y-p.y)<p.depth/2+.2))continue;
-      if((data.pathPolylines||[]).some(p=>(p.points||[]).some(q=>Math.hypot(q[0]-x,q[1]-y)<(p.width||2))))continue;
-      const h=.08+r()*.22;obj.position.set(x,h*.5-.035,-y);obj.scale.set(.22+r()*.25,h,1);obj.rotation.set(0,r()*Math.PI,0);obj.updateMatrix();this.grass.setMatrixAt(i,obj.matrix);color.setHSL(.2+r()*.05,.22,.58+r()*.22);this.grass.setColorAt(i++,color);
-    }
-    this.grassCount=i;this.grass.count=i;this.group.add(this.grass);
-    // Continue the foreground beyond the authored churchyard, without a hard edge.
-    const terrain=new THREE.PlaneGeometry(1400,1400,70,70);terrain.rotateX(-Math.PI/2);const vertices=terrain.attributes.position;
-    for(let j=0;j<vertices.count;j++){const x=vertices.getX(j),z=vertices.getZ(j),distance=Math.hypot(x,z),rise=THREE.MathUtils.smoothstep(distance,90,200);vertices.setY(j,-.42+rise*(8+7*Math.sin(x*.018)*Math.cos(z*.012)));}terrain.computeVertexNormals();
-    const ground=new THREE.Mesh(terrain,new THREE.MeshStandardMaterial({color:'#596846',roughness:1}));ground.receiveShadow=true;ground.name='Landschaftshorizont · angenähert';this.group.add(ground);
+  });
+}
+
+function scatter(group,geometry,mat,name,items,shadow){
+  const mesh=new THREE.InstancedMesh(geometry,mat,items.length);
+  const o=new THREE.Object3D();
+  items.forEach(([x,y,z,w,h,yaw,tilt,roll,color],i)=>{
+    o.position.set(x,y,z);o.rotation.set(tilt,yaw,roll,'YXZ');
+    o.scale.set(w,h,1);o.updateMatrix();mesh.setMatrixAt(i,o.matrix);mesh.setColorAt(i,color);
+  });
+  mesh.name=name;mesh.castShadow=shadow;mesh.receiveShadow=true;group.add(mesh);return mesh;
+}
+
+function treeLines(group,plan){
+  const r=seeded(8276),trees=[[],[],[]];
+  function grow(x,z,h,species){
+    if(!clearView(x,z)||Math.max(Math.abs(x),Math.abs(z))<47)return;
+    const w=h*(species===0?1.06:species===1?.83:.68)*(.85+.33*r());
+    const yaw=r()*Math.PI,c=new THREE.Color().setRGB(.63+r()*.44,.65+r()*.39,.62+r()*.46);
+    const y=groundHeight(x,z)+h*.5-.38;
+    for(const angle of [yaw,yaw+Math.PI*.5])trees[species].push([x,y,z,w,h,angle,0,0,c]);
+    if(Math.abs(x)<57&&Math.abs(z)<57)plan.shadow(x,z,w*.55,w*.55,.6);
   }
-  setQuality(low) {this.leaves.count=Math.floor(this.leafCount*(low?.32:1));this.grass.count=Math.floor(this.grassCount*(low?.24:1));this.leaves.castShadow=!low;}
-  tick(dt) {this.wind.value+=dt;}
+  for(let i=0;i<61;i++){
+    const a=2.4*i,d=58+87*r(),cx=d*Math.cos(a),cz=d*Math.sin(a),kind=r();
+    for(let j=0;j<7+5*kind;j++){
+      grow(cx+(r()-.5)*34,cz+(r()-.5)*23,7+r()*11,kind>.71?2:r()<.32?1:0);
+    }
+  }
+  // Two discontinuous woodland belts leave openings onto the next ridge.
+  for(let i=0;i<810;i++){
+    const a=r()*tau,offset=17*Math.cos(8*a)+24*Math.cos(5*a);
+    const d=152+offset+r()*85;
+    grow(d*Math.cos(a),d*Math.sin(a),8+r()*14,r()>.65?2:0);
+  }
+  for(let i=0;i<3;i++){
+    const m=finish(new THREE.MeshLambertMaterial({map:treeTexture(i),side:THREE.DoubleSide,alphaTest:.39}),'',true);
+    scatter(group,new THREE.PlaneGeometry(),m,'Feldgehölze und Waldsaum',trees[i],false);
+  }
+}
+
+function planting(group,plan,data,model){
+  const r=seeded(188),batch=new Batch(group);
+  const green=finish(new THREE.MeshLambertMaterial({}),'',true);
+  // Locate the top corners of the beds already present in the GLB instead of
+  // treating every grave (including plain slabs) as a flower bed.
+  const beds=new Set(),a=new THREE.Vector3();
+  model.traverse(o=>{
+    if(o.userData.category!=='landscape'||!o.isMesh||!o.material.name.includes('Eichenholz'))return;
+    const p=o.geometry.attributes.position;
+    for(let i=0;i<p.count;i++){
+      a.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);
+      if(Math.abs(a.y-.034)<.003)beds.add(Math.round(a.x*10)+':'+Math.round(a.z*10));
+    }
+  });
+  const ball=(x,y,z,w,h,d,color)=>batch.add('Beetpflanzen und Blüten','ball',green,x,y,z,w,h,d,0,0,0,color);
+  for(const g of data.graveAreas){
+    const x=g.x+.42,z=-g.y,d=g.depth-.22;
+    const key=Math.round((x+.675)*10)+':'+Math.round((z+d/2)*10);
+    if(!beds.has(key))continue;
+    const blooms=[0xe8c5a5,0xc3acda,0xe5d9bb,0xac5255,0xb78da1][Math.floor(r()*5)];
+    for(let j=0;j<7;j++){
+      const u=x+(r()-.5)*1.04,v=z+(r()-.5)*d*.67,h=.13+.22*r();
+      ball(u,.048+h*.35,v,.19+r()*.18,h,.22+r()*.13,r()<.45?0x455729:0x34472a);
+      if(j<4)for(let k=0;k<4;k++)ball(u+(r()-.5)*.16,.045+h*.83+r()*.06,v+(r()-.5)*.13,.061,.056,.059,blooms);
+    }
+  }
+  // Small masses of foliage beside the wall and beyond the four sides.
+  const shrubs=[];
+  for(let i=0;i<230;i++){
+    const side=i%4,t=(r()-.5)*68;
+    const x=side<2?t:side===2?-38.6-r()*3:40.1+r()*4;
+    const z=side<2?(side===0?-1:1)*(36+r()*2.9):t;
+    if(plan.isPath(x,z)||!clearView(x,z)||Math.abs(z-3)<2.8&&x<0||Math.abs(x-9)<2.5&&z>0)continue;
+    const h=.55+1.9*r();
+    shrubs.push({x,y:-z,radius:.61*h,crownZ:groundHeight(x,z)+.39*h,seed:42190+i});
+    plan.shadow(x,z,h,h,.56);
+  }
+  for(const [x,z,radius,h] of [[-19,-5,.74,.72],[-23,9,.69,.79],[15,-4.2,.82,.58],[13.7,-4.2,.64,.51],[24,11,.8,.83],[21,-16,.62,.7]]){
+    shrubs.push({x,y:-z,radius,crownZ:h*.65,seed:1043+shrubs.length});
+    plan.shadow(x,z,radius*1.7,radius*1.7,.64);
+  }
+  batch.build(false);return shrubs;
+}
+
+export class Vegetation{
+  constructor(scene,data,model,low){
+    this.group=new THREE.Group();this.group.name='Kirchhof und Kulturlandschaft';scene.add(this.group);
+    this.dusk={value:0};this.wind={value:0};
+    let grass;
+    model.traverse(o=>{if(o.isMesh&&o.material.name.includes('Gras ·'))grass=o.material;});
+    const plan=createGrounds(this.group,data,grass,this.dusk,low);
+    treeLines(this.group,plan);
+    const shrubs=planting(this.group,plan,data,model);
+    this.material=finish(new THREE.MeshLambertMaterial({map:leafTexture(),side:THREE.DoubleSide,alphaTest:.31}),'',true);
+    const wind=this.wind,shade=this.material.onBeforeCompile;
+    this.material.onBeforeCompile=(s,renderer)=>{
+      shade(s,renderer);s.uniforms.leafTime=wind;
+      s.vertexShader='uniform float leafTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        float phase=instanceMatrix[3].x*.58+instanceMatrix[3].z*.69;
+        transformed.x+=sin(leafTime*.85+phase)*.031*(position.y+.5);
+        transformed.z+=sin(leafTime*.56+phase)*.019;
+      `);
+    };
+    this.material.customProgramCacheKey=()=> 'olof:wind';
+    const foliage=[],trees=[...data.trees,...shrubs];
+    const lobes=trees.map(t=>{
+      const r=seeded(t.seed*211);
+      return Array.from({length:17},(_,j)=>{
+        const a=j*2.399+r()*.55,b=j/16*1.68-.86,w=Math.sqrt(1-b*b)*(.45+.28*r());
+        return [w*Math.cos(a),b*.8,w*Math.sin(a),.31+.14*r()];
+      });
+    });
+    const varieties=[0xf1edc7,0xc8d4be,0xd3c495,0xafbd97,0xe4dbb8,0xbdddba];
+    // Interleave all trees so reducing count never drops a whole species.
+    for(let j=0;j<920;j++)for(const [i,t] of trees.entries()){
+      const bush=i>=data.trees.length;
+      if(bush&&j%23!==0)continue;
+      const r=seeded(Math.imul(t.seed,14027)+j*11939),[cx,cy,cz,spread]=lobes[i][j%17];
+      const a=r()*tau,b=2*r()-1,k=Math.cbrt(r())*spread,w=Math.sqrt(1-b*b)*k;
+      const x=cx+w*Math.cos(a),z=cz+w*Math.sin(a),y=cy+b*k;
+      const bound=Math.max(1,Math.hypot(x,y,z)),rad=t.radius/bound;
+      const size=(.78+.61*r())*(bush?t.radius*.81:Math.min(1.09,t.radius*.39));
+      const color=new THREE.Color(varieties[t.seed%varieties.length]).multiplyScalar((bush?.7:.89)*(.86+.33*y+.33*r()));
+      foliage.push([t.x+x*rad,t.crownZ+y*rad*.8,-t.y+z*rad,size,size*.94,r()*tau,(r()-.5)*2.12,(r()-.5)*2.3,color]);
+    }
+    this.leafCount=foliage.length;
+    this.leaves=scatter(this.group,new THREE.PlaneGeometry(),this.material,'Verzweigte Laubkronen',foliage,true);
+    const r=seeded(4287),blades=[];
+    for(let j=0;j<29000&&blades.length<14000;j++){
+      const x=(r()-.5)*90,z=(r()-.5)*81;
+      if(plan.isPath(x,z)||data.exclusions.some(q=>Math.abs(x-q.x)<q.width/2&&Math.abs(z+q.y)<q.depth/2))continue;
+      if(data.graveAreas.some(q=>Math.abs(x-q.x)<q.width/2&&Math.abs(z+q.y)<q.depth/2))continue;
+      const verge=Math.abs(x-1)>35.8||Math.abs(z)>32.4;
+      const h=(.047+r()**3*.091)*(verge?2.45:1);
+      blades.push([x,groundHeight(x,z)+h*.44,z,.18+r()*.22,h,r()*Math.PI,0,0,new THREE.Color().setScalar(.65+.37*r())]);
+    }
+    const gm=finish(new THREE.MeshLambertMaterial({map:grassTexture(),side:THREE.DoubleSide,alphaTest:.32}),'',true);
+    this.grassCount=blades.length;
+    this.grass=scatter(this.group,new THREE.PlaneGeometry(),gm,'Gräser am Weg',blades,false);
+  }
+  setQuality(low){
+    this.leaves.count=Math.floor(this.leafCount*(low?.52:1));
+    this.grass.count=Math.floor(this.grassCount*(low?.31:1));
+    this.leaves.castShadow=!low;
+  }
+  tick(dt,day){this.wind.value+=dt;this.dusk.value=1-day;}
 }

@@ -11,9 +11,9 @@ export function interiorLightValues(day, interior) {
   const d = clamp(day), weight = clamp(interior);
   const mix = (outside, inside) => outside + (inside - outside) * weight;
   return {
-    environment: mix(.025 + d * .65, .025 + d * .13),
-    hemisphere: mix(.11 + d * 1.05, .12 + d * .48),
-    exposure: mix(1.02 + (1 - d) * .5, 1.18),
+    environment: mix(.053 + d * .38, .036 + d * .15),
+    hemisphere: mix(.23 + d * .71, .14 + d * .49),
+    exposure: mix(.97 + (1 - d) * .52, 1.14),
     window: d * weight
   };
 }

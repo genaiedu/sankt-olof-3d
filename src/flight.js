@@ -4,26 +4,26 @@ import {nextDate} from './daylight.js';
 // Two different three-minute flights share a continuous transition outside.
 // The first enters west/exits south; the second enters south/exits west.
 const first=[
-  [[-26,16,26],[0,5,0],12],[[5,20,34],[0,4,0],12],[[32,18,16],[3,4,0],12],
-  [[31,17,-19],[1,4,0],12],[[-3,18,-32],[0,4,0],12],[[-26,16,-19],[-1,4,0],8],
-  [[-27,8,0],[-10,2,0],6],[[-17,2.4,0],[-9.3,2,0],4],[[-12.5,1.85,0],[0,3,1],4],
-  [[-9.15,1.85,0],[-7,3,3],4],[[-9.15,1.9,3],[8,4,0],7],[[-4,2.2,3],[8,5.6,0],7],
-  [[5.8,2.15,3],[12,3,0],5],[[6,2.1,0],[14,3,0],5],[[11.3,2.1,0],[14.4,3.1,0],7],
-  [[10.4,2.2,0],[2,5,-2],3],[[6,2.2,0],[-1,4,3],3],[[6,2.2,3],[-1,2.5,4.5],5],
+  [[-29,13.4,28],[.6,6.1,1.8],12],[[4,17.4,37],[.5,6.1,2],12],[[35,21,17],[5,5,0],12],
+  [[34,18,-20],[4,5,0],12],[[-3,15.8,-35],[.5,5.6,0],12],[[-27,15,-18],[-3,5.5,0],8],
+  [[-28,7.8,0],[-9,5.6,0],6],[[-17,2.4,0],[-9.3,2.9,0],4],[[-12.5,1.85,0],[0,3,1],4],
+  [[-9.15,1.85,0],[-7,2.6,2.1],4],[[-9.15,1.9,3],[8,4,0],7],[[-4,2.2,3],[8,5.6,0],7],
+  [[5.8,2.15,3],[12,3,0],5],[[6,2.1,0],[14,3,0],5],[[11.3,2.1,0],[14.9,2.85,-.9],8],
+  [[10.4,2.2,0],[2,5,-2.8],3],[[6,2.2,0],[-1,4,3],3],[[6,2.2,3],[-1,2.5,4.5],5],
   [[-1,2.1,3],[-1,2,9],4],[[-1,1.9,5],[-1,2,10],3],[[-1,1.9,7],[-1,2,13],4],
-  [[-1,1.85,11],[-1,2,16],3],[[-1,1.85,13.5],[-1,7,19],5],[[1,8,21],[-1,6,9],8],
-  [[20,16,25],[3,5,3],0]
+  [[-1,1.85,11],[-1,2,16],3],[[-1,1.85,13.5],[4,3.1,17],7],[[1,8,21],[-.8,6.9,9],8],
+  [[20,16,25],[2,6,3],0]
 ];
 const second=[
-  [[20,16,25],[3,5,3],10],[[31,16,9],[7,5,0],12],[[23,16,-22],[10,4,0],12],
-  [[-8,16,-25],[0,5,0],12],[[-25,16,-8],[-5,4,0],10],[[-24,15,23],[-1,5,10],6],
-  [[-9,6,21],[-1,4,12],6],[[-1,2.15,18],[-1,2,11],4],[[-1,1.85,13.5],[-1,2,8],5],
+  [[20,16,25],[2,6,3],10],[[31,12,10],[9,5,0],12],[[23,19,-22],[7,5,0],12],
+  [[-8,22,-24],[0,5.5,0],12],[[-25,17,-8],[-5,6,0],10],[[-24,13.5,23],[-3,6.6,7],6],
+  [[-9,6,22],[-1,5.8,11],6],[[-1,2.15,18],[-1,2,11],4],[[-1,1.85,13.5],[-1,2,8],5],
   [[-1,1.85,11],[-1,2,6],3],[[-1,1.9,7],[-1,2.5,3],5],[[-1,1.9,5],[5,4,3],6],
   [[-1,2.1,3],[7,4,0],5],[[5.8,2.15,3],[14,3,0],5],[[6,2.1,0],[14,3,0],8],
-  [[11.3,2.1,0],[14.4,3.1,0],7],[[10.4,2.2,0],[2,5,-2],4],[[6,2.2,0],[-1,4,-3],6],
-  [[6,2.2,-3],[-1,4,-3],6],[[0,2.3,-3],[-4,5.8,0],5],[[-.5,2.3,-3],[6,4,0],4],
+  [[11.3,2.1,0],[14.8,3.1,1.1],8],[[10.4,2.2,0],[2,5,3],4],[[6,2.2,0],[-1,4,-3],6],
+  [[6,2.2,-3],[-1,4,-3],6],[[0,2.3,-3],[-3,5.8,1],6],[[-.5,2.3,-3],[6,4,0],4],
   [[6,2.2,-3],[4,5.5,3],5],[[6,2.2,3],[-6,3,3],6],[[-4,2.15,3],[-9.3,2,0],5],
-  [[-9.15,1.9,3],[-9.4,2,0],4],[[-9.15,1.85,0],[-17,2,0],4],[[-12.5,1.85,0],[-16,5,-7],6],
+  [[-9.15,1.9,3],[-11,2,0],4],[[-9.15,1.85,0],[-17,2,0],4],[[-12.5,1.85,0],[-14,3,-7],6],
   [[-19,2.3,0],[-10,5,0],6],[[-16,1.9,0],[-10,2,0],7],[[-11.5,1.66,0],[-9,1.66,0],0]
 ];
 export const FLIGHT_DURATION=360,FIRST_FLIGHT_DURATION=180;
@@ -31,14 +31,49 @@ function normalize(stops){const sum=stops.reduce((n,s)=>n+s[2],0);return stops.m
 export const SECOND_FLIGHT_START=first.length-1;
 export const FLIGHT_STOPS=[...normalize(first).slice(0,-1),...normalize(second)];
 const path=new CatmullRomCurve3(FLIGHT_STOPS.map(p=>new Vector3(...p.p)),false,'centripetal');
-const looks=new CatmullRomCurve3(FLIGHT_STOPS.map(p=>new Vector3(...p.look)),false,'centripetal');
+// Use elapsed seconds for the tangent at each knot. The centripetal curve
+// keeps its tested spatial clearance, even when two legs have different speeds.
+const times=[0], headings=[], elevations=[];
+for(const [i,stop] of FLIGHT_STOPS.entries()){
+  const d=new Vector3(...stop.look).sub(new Vector3(...stop.p));
+  const yaw=Math.atan2(d.z,d.x);
+  const last=headings[i-1]??yaw;
+  headings.push(last+Math.atan2(Math.sin(yaw-last),Math.cos(yaw-last)));
+  elevations.push(Math.atan2(d.y,Math.hypot(d.x,d.z)));
+  times.push(times[i]+stop.seconds);
+}
+const knots=FLIGHT_STOPS.length-1;
+function tangent(values,i) {
+  if(i===knots||i===0)return 0;
+  const a=(values[i]-values[i-1])/FLIGHT_STOPS[i-1].seconds;
+  const b=(values[i+1]-values[i])/FLIGHT_STOPS[i].seconds;
+  return a*b>0?2*a*b/(a+b):0;
+}
+function cubic(a,b,da,db,u){
+  return a+(b-a)*u*u*(3-2*u)+u*(1-u)*((1-u)*da-u*db);
+}
+// Equalize the actual path speed on both sides of each stop. The ratio
+// cancels the chord-length scaling used by centripetal Catmull–Rom.
+const spans=FLIGHT_STOPS.slice(0,-1).map((_,i)=>Math.sqrt(path.points[i].distanceTo(path.points[i+1])));
+function slope(i) {
+  if(!i||i===knots)return 0;
+  const a=spans[i-1]/FLIGHT_STOPS[i-1].seconds,b=spans[i]/FLIGHT_STOPS[i].seconds;
+  return 2*a*b/(a+b);
+}
 export function sampleFlight(seconds){
-  const t=MathUtils.clamp(seconds,0,FLIGHT_DURATION);let local=t,i=0;
-  while(i<FLIGHT_STOPS.length-2&&local>=FLIGHT_STOPS[i].seconds){local-=FLIGHT_STOPS[i].seconds;i++;}
-  let fraction=local/FLIGHT_STOPS[i].seconds;
-  if(i===FLIGHT_STOPS.length-2)fraction=fraction+fraction*fraction-fraction*fraction*fraction;
-  const u=t>=FLIGHT_DURATION?1:(i+fraction)/(FLIGHT_STOPS.length-1);
-  return {position:path.getPoint(u),look:looks.getPoint(u),leg:i,flight:t<FIRST_FLIGHT_DURATION?1:2,done:t>=FLIGHT_DURATION};
+  const t=MathUtils.clamp(seconds,0,FLIGHT_DURATION);
+  let i=0;
+  while(i<knots-1&&t>=times[i+1]-1e-9)i++;
+  const duration=FLIGHT_STOPS[i].seconds;
+  const u=MathUtils.clamp((t-times[i])/duration,0,1);
+  const fraction=cubic(0,1,slope(i)*duration/spans[i],slope(i+1)*duration/spans[i],u);
+  const position=path.getPoint(MathUtils.clamp((i+fraction)/knots,0,1));
+  // Interpolating aim points can whip the lens around as the target crosses
+  // the camera. Interpolate unwrapped pan and tilt angles independently.
+  const pan=values=>cubic(values[i],values[i+1],duration*tangent(values,i),duration*tangent(values,i+1),u);
+  const yaw=pan(headings),pitch=pan(elevations),r=2.5*Math.cos(pitch);
+  const look=new Vector3(r*Math.cos(yaw),2.5*Math.sin(pitch),r*Math.sin(yaw)).add(position);
+  return {position,look,leg:i,flight:t<FIRST_FLIGHT_DURATION?1:2,done:t>=FLIGHT_DURATION};
 }
 export function flightClock(date,seconds){
   const total=300+1440*MathUtils.clamp(seconds/FLIGHT_DURATION,0,1);
@@ -51,7 +86,7 @@ const s=SECOND_FLIGHT_START;
 const CAPTIONS=[
   [0,['Sankt Olof · Eine Kirche in Österlen','Stein, Licht, Erinnerung.','Ein Tag beginnt.']],
   [2,['Weiße Treppengiebel. Rote Ziegeldächer.','Ein Bau, gewachsen über Jahrhunderte.']],
-  [4,['Ihre Ursprünge reichen ins Mittelalter.','Das große Langhaus entstand im 15. Jahrhundert.']],
+  [4,['Ihre Ursprünge reichen ins Mittelalter.','Später kam das zweischiffige Langhaus hinzu.']],
   [6,['Durch das Westportal.','Von außen nach innen.']],
   [10,['Zwei Schiffe. Ein gemeinsamer Raum.','Zwei Mittelpfeiler tragen die Gewölbe.']],
   [13,['Ein niedriger Bogen öffnet den Chor.','Im Chor erzählen Bilder vom Glauben.']],
@@ -61,7 +96,7 @@ const CAPTIONS=[
   [s+3,['Sankt Olof war ein Ziel von Pilgerreisen.','Der Name erinnert an Olaf Haraldsson.']],
   [s+7,['Diesmal durch das Südportal.','Die Nacht verändert den Raum.']],
   [s+12,['Nachts leuchtet die Kirche von innen.','Bilder, Stein und warmes Licht.']],
-  [s+17,['Nun durch das andere Schiff.','Eine fotografische Annäherung, kein Aufmaß.']],
+  [s+17,['Nun durch das andere Schiff.','Über uns kreuzen sich die Gewölberippen.']],
   [s+25,['Durch das Westportal wieder hinaus.','Der Morgen kehrt zurück.']],
   [s+28,['Ein Tag ist vergangen.','Jetzt beginnt dein eigener Weg.']]
 ];

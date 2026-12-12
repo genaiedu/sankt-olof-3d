@@ -17,7 +17,7 @@ Nach dem Start beginnen **zwei unterschiedlich choreografierte Rundflüge um 05:
 
 Außen: ziehen und zoomen. Vier Standpunkte führen nach außen, ins Langhaus, zum Chor und zum Taufstein. „Frei begehen“ startet vor dem mittigen Westportal. Im Gehmodus: ↑/↓ oder W/S gehen vorwärts/rückwärts; ←/→ oder A/D drehen weich, solange die Taste gehalten wird. Loslassen stoppt die Drehung sofort. Im Bild ziehen zum Umsehen; optional „Maus koppeln“ und Escape zum Lösen. Auf Touchgeräten funktioniert das Steuerkreuz entsprechend. Standort und Blickrichtung erscheinen in einem schematischen Grundriss.
 
-„Uhrzeit & Licht“ zeigt während der Führung die gebundene Ortszeit; in der eigenen Erkundung sind Uhrzeit, Datum, Aufgang, Tag, Untergang, Nacht und unabhängiger Zeitraffer frei bedienbar. Sonnen- und Mondstände werden für Sankt Olof berechnet, einschließlich schwedischer Sommerzeit. Wolken, Sternverteilung und Belichtung sind künstlerisch gestaltet. Nachts bleibt die Kirche innen hell und warm beleuchtet; die Fenster leuchten auch in der Außenansicht. Die inszenierten Objektiv-/Blendeffekte sind vollständig entfernt. Die Weichzeichnung ist fest auf 1,5 Bildschirmpixel eingestellt; der vorübergehende Einstellregler ist entfernt. Sanfte Bildfilter, sparsame Grafik und fünf Lesepaletten in Hell/Dunkel bleiben erhalten.
+„Uhrzeit & Licht“ zeigt während der Führung die gebundene Ortszeit; in der eigenen Erkundung sind Uhrzeit, Datum, Aufgang, Tag, Untergang, Nacht und unabhängiger Zeitraffer frei bedienbar. Sonnen- und Mondstände werden für Sankt Olof berechnet, einschließlich schwedischer Sommerzeit. Wolken, Sternverteilung und Belichtung sind künstlerisch gestaltet. Nachts bleibt die Kirche innen hell und warm beleuchtet; die Fenster leuchten auch in der Außenansicht. Die inszenierten Objektiv-/Blendeffekte sind vollständig entfernt. Die leichte Weichzeichnung beträgt 0,55 Bildschirmpixel. Sanfte Bildfilter, sparsame Grafik und fünf Lesepaletten in Hell/Dunkel bleiben erhalten.
 
 Unter der 3D-Ansicht stehen **14 extern geladene Fotografien** in den Abschnitten Bau/Raum, Ausstattung und Archiv. Alle sind auf Commons als Public Domain oder CC0 ausgewiesen; drei historische Außenansichten von 1900 sind ausdrücklich als solche beschriftet. Quellen, Fotografen, Rechteverweise und Prüftag stehen im Metadatenmodul `src/photo-data.js`. Bilder erscheinen unbeschnitten und lassen sich vergrößern. Es wurden dafür keine Bilddateien heruntergeladen oder ins Repository aufgenommen. Der ältere, für die Blender-Modellherstellung dokumentierte lokale Quellenbestand bleibt davon getrennt; die Browser-Fotostrecke greift nicht mehr darauf zu.
 
@@ -40,7 +40,7 @@ npm run build
 
 ## In Blender bearbeiten und neu exportieren
 
-Blender 5.2.2 LTS wurde tatsächlich zur Geometrie- und Materialerstellung verwendet. Die gepackte `.blend`-Datei enthält die komplette Szene und zwei Autorenkameras. Die quelloffene, deterministische Szenenerzeugung steht in `blender/build_church.py`. Alle Materialkarten liegen unter `blender/textures/`.
+Blender 5.2.2 LTS wurde tatsächlich zur Geometrie- und Materialerstellung verwendet. Die gepackte `.blend`-Datei enthält das Grundmodell und zwei Autorenkameras. Die quelloffene, deterministische Szenenerzeugung steht in `blender/build_church.py`. Alle Materialkarten liegen unter `blender/textures/`.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python blender/build_church.py
@@ -49,7 +49,7 @@ npm test
 npm run build
 ```
 
-Der Blender-Export erzeugt auch die Kollisions- und Landschaftsdaten. Der rohe Export bleibt lokal und wird nicht versioniert. Meshopt und WebP reduzieren die Datei ohne Geometrievereinfachung; UVs und Materialkarten bleiben erhalten. Die Szene wird nach Material und Innen-/Außenkategorie zusammengefasst. Instanziertes Laub und Gras kommen zur Laufzeit hinzu. Die hohe Darstellung ergänzt Kontaktverschattung, Laubschatten und einen zurückhaltenden Lichtsaum; die sparsame Darstellung reduziert Laub und Gras und lässt diese Nachbearbeitung aus. Fensterbeleuchtung und Belichtung passen sich beim Betreten des Gebäudes an.
+Der Blender-Export erzeugt auch die Kollisions- und Landschaftsdaten. Der rohe Export bleibt lokal und wird nicht versioniert. Meshopt und WebP reduzieren die Datei ohne Geometrievereinfachung; UVs und Materialkarten bleiben erhalten. Die Szene wird nach Material und Innen-/Außenkategorie zusammengefasst. Die im Abschnitt „Ergänzungen für den Rundflug“ beschriebenen Details kommen zur Laufzeit hinzu. Die hohe Darstellung ergänzt Kontaktverschattung, Laubschatten und einen zurückhaltenden Lichtsaum; die sparsame Darstellung reduziert Laub und Gras und lässt diese Nachbearbeitung aus. Fensterbeleuchtung und Belichtung passen sich beim Betreten des Gebäudes an.
 
 ## Veröffentlichung
 
@@ -70,3 +70,12 @@ Die Außenroute des zweiten Rundflugs liegt höher über den Baumkronen; nach de
 Die zusätzliche Umgebungsverschattung berücksichtigt ausgeschnittene Blatt- und Grastexturen einschließlich der Windbewegung (`AlphaAwareSSAOPass`). Unsichtbare Teile der Pflanzenflächen schreiben keine falschen Tiefenwerte mehr und erzeugen keinen großflächigen dunklen Saum. `tests/alpha-ao-browser.mjs` prüft den tatsächlichen GPU-Normalen-/Tiefenpuffer mit einer ausgeschnittenen Textur und reproduziert zum Vergleich den Fehler des ursprünglichen SSAOPass. Aufruf wie bei den übrigen Browserprüfungen mit `PLAYWRIGHT_MODULE`.
 
 Alle Wechsel zwischen Außen- und Innenbeleuchtung werden gemeinsam über etwa zwei Sekunden eingeblendet: Umgebungslicht, Himmelslicht, Belichtung und die zusätzlichen Fensterlichter folgen demselben kontinuierlichen Übergang. Das gilt an West- und Südportal, bei Ein- und Ausflügen beider Touren, beim freien Gehen und beim Wechsel der Standpunkte. Ein Richtungswechsel setzt die laufende Anpassung ohne Sprung fort; die Geschwindigkeit ist unabhängig von der Bildrate. Die Innenraumerkennung schaltet dabei keinen Detailgrad um.
+
+## Ergänzungen für den Rundflug · 12. Dezember 2026
+
+Der Browser ergänzt das Blender-Grundmodell beim Laden. Der eigenständige GLB-Download enthält weiterhin den ursprünglichen Stand. Die beiden dreiminütigen Fahrten beginnen gemeinsam um 05:00 Uhr und zeigen einen Tag. Ohne gespeichertes Datum ist der 10. Mai 2026 voreingestellt. Für Schwenk und Neigung werden die Blickwinkel unabhängig vom Abstand zum Motiv interpoliert. Die Geschwindigkeit folgt an den Wegpunkten einer gemeinsamen Tangente.
+
+- `src/architecture.js` passt die Blendbögen des südlichen Glockengiebels an die Stufen an und ergänzt Gesimse, Rinnen, Fallrohre, Portale, eine Holzdecke in der Vorhalle und Ausstattungsdetails. Die Maße und Ausführungen sind gestalterische Annahmen.
+- `src/surfaces.js` stimmt die Materialwirkung aufeinander ab. Die Innenleuchten wirken innerhalb der Baukörper. Die Lichtwirkung an den beiden offenen Portalen ist angenähert.
+- `src/grounds.js` ersetzt die getrennten Gras- und Wegeflächen durch ein zusammenhängendes Gelände mit Kieswegen, Kontaktschatten, Straßen, Feldern und Höfen. `src/vegetation.js` ergänzt die Pflanzung mit lokalen Texturen und Instanzen. Die Fernbäume bestehen aus gekreuzten, ausgeschnittenen Flächen. Diese Umgebung ist eine freie Interpretation der Landschaft. Es werden keine Orts- oder Grabdaten nachgeladen.
+- `tests/flight.test.mjs` prüft die zusätzlichen Bauteile, die Stetigkeit der Bewegung und eine maximale Blickdrehung von 30 Grad pro Sekunde.
