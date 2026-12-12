@@ -10,9 +10,9 @@ try{
   const ctx=await browser.newContext({viewport:{width:1440,height:1000}}),page=await ctx.newPage();
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});page.on('response',r=>{if(r.status()>=400)badResponses.push([r.status(),r.url()]);});
   await page.route('**/*',r=>{if(!r.request().url().startsWith(new URL(base).origin)){external.push(r.request().url());return r.abort();}return r.continue();});
-  const start=async()=>{await page.locator('#start-without-photos').click();await page.waitForFunction(()=>document.querySelector('#loading').hidden,{timeout:60000});};
+  const start=async()=>{await page.waitForFunction(()=>document.querySelector('#loading').hidden,{timeout:60000});};
   await page.goto(base);await start();await page.evaluate(()=>document.fonts.ready);
-  assert.equal(await page.locator('#viewport').getAttribute('data-mode'),'flight');await page.locator('#flight').click();await page.waitForFunction(()=>document.querySelector('#viewport').dataset.flightPaused==='true');
+  assert.equal(await page.locator('#viewport').getAttribute('data-mode'),'flight');await page.mouse.move(110,140);await page.locator('#flight').click();await page.waitForFunction(()=>document.querySelector('#viewport').dataset.flightPaused==='true');
   await page.screenshot({path:out+'/00-drohnenstart.png'});await page.locator('#explore').click();
   if(!await page.locator('#time').isVisible())await page.locator('#time-controls summary').click();await page.getByRole('button',{name:'Tag',exact:true}).click();await page.locator('#time-controls summary').click();
   // A loaded model and passing controls alone do not prove that pixels render.
@@ -34,7 +34,7 @@ try{
   const autumnAltitude=Number(await page.locator('#viewport').getAttribute('data-solar-altitude'));
   await page.locator('#date').fill('2026-06-21');await page.locator('#date').press('Tab');assert(Number(await page.locator('#viewport').getAttribute('data-solar-altitude'))>autumnAltitude+8);
   await page.locator('#date').fill('2026-09-22');await page.locator('#date').press('Tab');await page.locator('#time-controls summary').click();
-  for(const place of ['nave','choir','font']){await page.locator(`[data-place=${place}]`).click();assert.equal(await page.locator('#viewport').getAttribute('data-mode'),'walk');await page.screenshot({path:out+`/innen-${place}.png`});}
+  for(const place of ['nave','choir','font','orgel','spieltisch']){await page.locator(`[data-place=${place}]`).click();assert.equal(await page.locator('#viewport').getAttribute('data-mode'),'walk');await page.screenshot({path:out+`/innen-${place}.png`});}
   await page.locator('#walk').isVisible().then(async visible=>{if(!visible)await page.locator('#orbit').click();});await page.locator('#walk').click();
   await page.locator('#viewport').focus();const a=(await position()).split(',').map(Number),oldHeading=Number(await page.locator('#viewport').getAttribute('data-heading'));
   await page.keyboard.down('ArrowRight');await page.waitForTimeout(550);await page.keyboard.up('ArrowRight');await page.waitForTimeout(60);const heading=Number(await page.locator('#viewport').getAttribute('data-heading'));assert(heading<oldHeading-.2);assert.equal(await position(),a.map(n=>n.toFixed(3)).join(','),'turning must not translate the walker');

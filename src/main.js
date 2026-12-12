@@ -28,14 +28,12 @@ const $ = (id) => document.getElementById(id);
 const base = import.meta.env.BASE_URL;
 const asset = (name) => `${base}assets/${name}`;
 const root = document.documentElement;
-const cinema = new URLSearchParams(location.search).get('kino')==='1';
+const query=new URLSearchParams(location.search);
+const cinema=query.get('kino')==='1';
+$('flight-caption').hidden=query.get('titel')==='0';
 const saved = (() => { try { return JSON.parse(localStorage.getItem('sankt-olof-view') || '{}'); } catch { return {}; } })();
 const prefs = { palette: 'graphite', theme: 'light', quality: 'auto', date:'2026-05-10', time:saved.light==='warm'?1050:840, ...saved };
-if(cinema){
-  prefs.date='2026-05-10';
-  $('cinema-hint').hidden=false;
-  document.body.classList.add('cinema');
-}
+if(cinema)prefs.date='2026-05-10';
 const valid = { palette: ['graphite','atelier','slate','plum','bordeaux'], theme: ['light','dark'], quality: ['auto','high','low'] };
 for (const k of Object.keys(valid)) if (!valid[k].includes(prefs[k])) prefs[k] = valid[k][0];
 if(!/^20\d\d-\d\d-\d\d$/.test(prefs.date)||!Number.isFinite(Date.parse(prefs.date)))prefs.date='2026-05-10';
@@ -58,12 +56,10 @@ $('photos-open').onclick=goPhotos;$('photos-jump').onclick=goPhotos;$('photos-fr
 $('back-to-church').onclick=()=>{stage.scrollIntoView({block:'start',behavior:'instant'});viewport.focus({preventScroll:true});};
 $('settings-open').onclick=() => openDialog('settings-dialog');
 for(const k of Object.keys(valid)) {$(k).value=prefs[k];$(k).addEventListener('change',()=>{prefs[k]=$(k).value;applyReading();savePrefs();if(renderer)applyQuality();if(scene)applyLight();});}
-const photographs=setupPhotos(openDialog);
-let started=false,sceneVisible=true;
-function startApp(withPhotos){
-  if(started)return;started=true;photographs.setAllowed(withPhotos);$('entry').hidden=true;$('app-content').hidden=false;document.body.classList.remove('entry-pending');window.scrollTo(0,0);viewport.focus({preventScroll:true});init();
-}
-$('start-with-photos').onclick=()=>startApp(true);$('start-without-photos').onclick=()=>startApp(false);
+// The documentary starts with local resources only. Wikimedia requests
+// remain opt-in in the gallery, including after a reload.
+setupPhotos(openDialog);
+let sceneVisible=true;
 async function goPhotos(){
   if(document.fullscreenElement)await document.exitFullscreen();
   if($('sources-dialog').open)$('sources-dialog').close();pauseScene();$('photographs').scrollIntoView({block:'start',behavior:'instant'});$('photo-toggle').focus({preventScroll:true});
@@ -77,7 +73,6 @@ const keys=new Set();const pressedMoves=new Set();const windowLights=[],nightLig
 const viewport=$('viewport');const stage=document.querySelector('.stage');
 let hideTimer;
 function showControls(){
-  if(!cinema)return;
   stage.classList.remove('unobstructed');
   clearTimeout(hideTimer);
   if(mode==='flight'&&!flightPaused)hideTimer=setTimeout(()=>{
@@ -85,12 +80,10 @@ function showControls(){
        !stage.querySelector('button:focus-visible,summary:focus-visible'))stage.classList.add('unobstructed');
   },3500);
 }
-if(cinema){
-  for(const name of ['pointermove','pointerdown','keydown','focusin','fullscreenchange'])
-    document.addEventListener(name,showControls,{passive:true});
-  $('time-controls').addEventListener('toggle',showControls);
-  document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',showControls));
-}
+for(const name of ['pointermove','pointerdown','keydown','focusin','fullscreenchange'])
+  document.addEventListener(name,showControls,{passive:true});
+$('time-controls').addEventListener('toggle',showControls);
+document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',showControls));
 const move=new THREE.Vector3();const target=new THREE.Vector3();
 const stations={
   overview:{label:'Außenansicht',pos:[-26,11.4,26],look:[1,5.9,1.8],tag:'Architektur',title:'Ein auffälliger Umriss.',text:'Weiße Wände, rote Dächer und gestufte Giebel prägen den heutigen Bau. Die ältesten Teile sind Chor und Sakristei.'},
@@ -108,8 +101,8 @@ const stations={
 };
 
 function fail(message) {
-  $('load-text').textContent=message;$('progress').hidden=true;
-  const a=document.createElement('a');a.href='https://www.svenskakyrkan.se/simrishamn/st-olofs-kyrka';a.textContent='Offizielle Fotos und 360°-Ansichten öffnen ↗';a.className='text-link';$('loading').append(a);
+  $('opening-screen').hidden=true;$('load-text').textContent=message;$('progress').hidden=true;
+  const a=document.createElement('a');a.href='https://www.svenskakyrkan.se/simrishamn/st-olofs-kyrka';a.textContent='Offizielle Fotos und 360°-Ansichten öffnen ↗';a.className='text-link';$('load-text').after(a);
   $('status').textContent='3D nicht verfügbar';
 }
 function lowQuality() { return prefs.quality==='low'||(prefs.quality==='auto'&&(matchMedia('(pointer:coarse)').matches||(navigator.deviceMemory&&navigator.deviceMemory<4))); }
@@ -151,10 +144,7 @@ function resize() {
   if(!renderer)return;
   const w=viewport.clientWidth,h=viewport.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(h,1);camera.updateProjectionMatrix();
   if(composer){composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(w,h);ao.setSize(Math.round(w*renderer.getPixelRatio()*.75),Math.round(h*renderer.getPixelRatio()*.75));if(soften)soften.uniforms.pixel.value.set(SOFTNESS_PX/Math.max(w,1),SOFTNESS_PX/Math.max(h,1));}
-  fitFlightText();
 }
-function fitFlightText(){const el=$('flight-text');el.style.fontSize='';const width=el.clientWidth;if(width&&el.scrollWidth>width)el.style.fontSize=`${Math.max(12,parseFloat(getComputedStyle(el).fontSize)*width/el.scrollWidth*.97)}px`;}
-document.fonts.ready.then(fitFlightText);
 function insideBuilding(p) {
   return (p.x>-10.2&&p.x<8.3&&Math.abs(p.z)<6.3)||(p.x>=8&&p.x<21.3&&Math.abs(p.z)<3.3)||(p.x>-4.3&&p.x<2.3&&p.z>=6&&p.z<12.4);
 }
@@ -184,7 +174,12 @@ function updateFlight(dt){
   const frame=sampleFlight(flightTime,camera.aspect);camera.position.copy(frame.position);setLook(frame.look.toArray());
   const clockFrame=flightClock(flightStartDate,flightTime);prefs.time=clockFrame.time;const dateChanged=prefs.date!==clockFrame.date;prefs.date=clockFrame.date;if(dateChanged||Math.floor(prefs.time)!==skyMinute)applyLight();
   $('view-label').textContent=`Rundflug ${frame.flight} von 2 · Sankt Olof`;
-  const caption=flightCaption(frame.leg,flightTime);if($('flight-text').textContent!==caption.text){$('flight-text').textContent=caption.text;fitFlightText();}$('flight-caption').style.opacity=flightPaused?1:caption.opacity;
+  const caption=flightCaption(frame.leg,flightTime);
+  if($('flight-text').textContent!==caption.text){
+    $('flight-title').textContent=caption.title;
+    $('flight-text').textContent=caption.text;
+  }
+  $('flight-caption').style.opacity=flightPaused?1:caption.opacity;
   const inside=insideBuilding(camera.position)&&camera.position.y<7.5;if(inside!==indoors)setInteriorLighting(inside);
   viewport.dataset.flightTime=flightTime.toFixed(3);viewport.dataset.flightLeg=String(frame.leg);viewport.dataset.flightNumber=String(frame.flight);viewport.dataset.flightPaused=String(flightPaused);
   if(frame.done)finishFlight();
@@ -214,7 +209,49 @@ function goTo(key) {
 for(const b of document.querySelectorAll('[data-place]'))b.onclick=()=>goTo(b.dataset.place);
 $('walk').onclick=()=>{if(!ready)return;place='walk';setMode('walk');camera.position.set(-15,1.66,0);setLook([-9,1.9,0]);$('view-label').textContent='Freie Begehung';viewport.focus({preventScroll:true});updateMap();};
 $('orbit').onclick=()=>goTo('overview');
-$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(stage.requestFullscreen)await stage.requestFullscreen();else stage.scrollIntoView({block:'start'});}catch{$('help').textContent='Vollbild ist hier nicht verfügbar. Die Begehung bleibt bedienbar.';}};
+// The stage always covers the visual viewport during the film. Native
+// fullscreen without a user gesture is available only in authorised browsers.
+let requestingScreen=false;
+async function enterScreen(){
+  if(!document.fullscreenEnabled||document.fullscreenElement||requestingScreen)return;
+  requestingScreen=true;
+  try{await stage.requestFullscreen({navigationUI:'hide'});}
+  catch{ /* Keep the window-filling stage and the manual control. */ }
+  finally{requestingScreen=false;}
+}
+async function automaticScreen(){
+  if(!document.fullscreenEnabled||!navigator.permissions?.query||document.hidden)return;
+  try{
+    const permission=await navigator.permissions.query({name:'fullscreen',allowWithoutGesture:true});
+    if(permission.state==='granted'&&!document.hidden&&mode==='flight'&&!flightPaused)await enterScreen();
+  }catch{ /* Unsupported permission descriptor. No permission prompt. */ }
+}
+function toggleScreen(){
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  else if(document.fullscreenEnabled)enterScreen();
+  else stage.scrollIntoView({block:'start'});
+}
+$('fullscreen').onclick=toggleScreen;
+$('opening-screen').hidden=!document.fullscreenEnabled||query.has('blick');
+$('opening-screen').onclick=enterScreen;
+document.addEventListener('fullscreenchange',()=>{
+  const active=!!document.fullscreenElement;
+  $('opening-screen').hidden=active||!document.fullscreenEnabled||query.has('blick');
+  $('fullscreen').setAttribute('aria-label',active?'Vollbild beenden':'3D-Ansicht als Vollbild');
+  $('fullscreen').title=active?'Vollbild beenden (F)':'Vollbild (F)';
+});
+viewport.addEventListener('click',()=>{
+  if(ready&&mode==='flight'&&!document.fullscreenElement)enterScreen();
+});
+document.addEventListener('keydown',e=>{
+  if(mode!=='flight'||!ready||!sceneVisible||e.repeat||e.altKey||e.ctrlKey||e.metaKey||
+     document.querySelector('dialog[open]')||e.target.closest('input,select,textarea,[contenteditable]'))return;
+  if(e.code==='KeyF')toggleScreen();
+  else if(e.code==='KeyT')$('flight-caption').hidden=!$('flight-caption').hidden;
+  else if(e.code==='Space'&&!e.target.closest('button,a,summary')){
+    e.preventDefault();$('flight').click();
+  }
+});
 $('lock-mouse').onclick=async()=>{try{if(document.pointerLockElement)document.exitPointerLock();else await viewport.requestPointerLock();}catch{$('help').textContent='Zum Umsehen im Bild ziehen.';}};
 document.addEventListener('pointerlockchange',()=>{$('lock-mouse').textContent=document.pointerLockElement?'Maus lösen (Esc)':'Maus koppeln';clearInput();});
 function clearInput(){keys.clear();pressedMoves.clear();turnVelocity=0;for(const b of document.querySelectorAll('[data-move]'))b.classList.remove('pressed');}
@@ -297,6 +334,7 @@ async function init(){
     new IntersectionObserver(entries=>{sceneVisible=entries[0].isIntersecting;clock.getDelta();if(!sceneVisible)pauseScene();},{threshold:0}).observe(stage);
     const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);pmrem=new THREE.PMREMGenerator(renderer);
     const environmentPromise=new HDRLoader().loadAsync(asset('textures/daylight.hdr')).then(hdr=>{const env=pmrem.fromEquirectangular(hdr);scene.environment=env.texture;hdr.dispose();pmrem.dispose();}).catch(()=>{ /* Hemisphere and local lights remain a usable fallback. */ });
+    const landscapePromise=fetch(asset('landscape.json')).then(r=>{if(!r.ok)throw Error('Landschaftsdaten fehlen');return r.json();});
     const collisionPromise=fetch(asset('collisions.json')).then(r=>{if(!r.ok)throw Error('Kollisionsdaten fehlen');return r.json();}).then(rows=>{colliders=fittedCollisions(rows).map(b=>new THREE.Box3(new THREE.Vector3(b.min[0],b.min[2],-b.max[1]),new THREE.Vector3(b.max[0],b.max[2],-b.min[1])));});
     // Local details of the pulpit are independent of the optional external gallery.
     const pictureLoader=new THREE.TextureLoader();
@@ -308,18 +346,23 @@ async function init(){
         return map;
       }catch{ return null; }
     }));
-    const gltf=await loader.loadAsync(asset('sankt-olof.glb'),e=>{if(e.total){const v=Math.min(90,Math.round(e.loaded/e.total*90));$('progress').value=v;$('load-text').textContent=`Gebäude und Materialien laden … ${v} %`;}});
+    const churchPromise=loader.loadAsync(asset('sankt-olof.glb'),e=>{if(e.total){const v=Math.min(90,Math.round(e.loaded/e.total*90));$('progress').value=v;$('load-text').textContent=`Gebäude und Materialien laden … ${v} %`;}});
+    const [gltf,landscape,photos]=await Promise.all([churchPromise,landscapePromise,pulpitPhotos,collisionPromise,environmentPromise]);
     model=gltf.scene;
     restoreMaterials(model,renderer);
-    detailChurch(model,await pulpitPhotos);
-    scene.add(model);await collisionPromise;await environmentPromise;
-    const landscape=await fetch(asset('landscape.json')).then(r=>{if(!r.ok)throw Error('Landschaftsdaten fehlen');return r.json();});vegetation=new Vegetation(scene,landscape,model,lowQuality());
+    detailChurch(model,photos);
+    scene.add(model);
+    vegetation=new Vegetation(scene,landscape,model,lowQuality());
     vegetation.setQuality(lowQuality());
     clock.start();
     ready=true;$('walk').disabled=false;$('flight').disabled=false;$('progress').value=100;$('loading').hidden=true;
-    const view=new URLSearchParams(location.search).get('blick');
+    const view=query.get('blick');
     if(!cinema&&Object.hasOwn(stations,view))goTo(view);
-    else startFlight(matchMedia('(prefers-reduced-motion:reduce)').matches);
+    else {
+      startFlight();
+      stage.classList.add('unobstructed');
+      automaticScreen();
+    }
     $('status').textContent='Modell bereit';
   }catch(e){console.error('Sankt Olof loading failed',e);fail('Die 3D-Ansicht konnte nicht geladen werden. Prüfe die Internetverbindung und ob dein Browser WebGL unterstützt.');}
   if(renderer)loop();
@@ -335,3 +378,12 @@ for(const b of document.querySelectorAll('[data-sky]'))b.onclick=()=>{const even
 if(innerWidth<850)$('time-controls').open=false;
 function pauseScene(){pauseTime();clearInput();if(mode==='flight'){flightPaused=true;showControls();$('flight').textContent='Flug fortsetzen';$('flight').setAttribute('aria-pressed','false');viewport.dataset.flightPaused='true';}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pauseScene();clock?.getDelta();}});
+
+// A direct link keeps its requested viewpoint. A normal visit begins at
+// the first shot, even when the previous visit ended in the photo gallery.
+if(!location.hash){
+  history.scrollRestoration='manual';
+  window.scrollTo(0,0);
+  viewport.focus({preventScroll:true});
+}
+init();

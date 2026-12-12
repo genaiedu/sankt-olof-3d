@@ -299,3 +299,23 @@ test('the night flight frames the pulpit as it reaches the eastern pier',async()
   assert(flightBlocked(new Vector3(7.11,.61,2.82),boxes),'stairs have a collider');
   assert(!flightBlocked(new Vector3(6.7,.32,4.9),boxes),'old support was removed');
 });
+
+test('explanatory titles track the camera, including both new views',()=>{
+  const keys=new Set();
+  for(let second=0;second<360;second+=.1){
+    const {leg}=sampleFlight(second);
+    const {title,text,opacity}=flightCaption(leg,second);
+    assert(title&&text&&title!==text);
+    assert(text.length<65&&title.length<30);
+    assert(opacity>=0&&opacity<=1);
+    keys.add(title);
+  }
+  assert(keys.size>=30);
+  assert.equal(flightCaption(0,0).opacity,1);
+  assert.equal(flightCaption(0,0).title,'Sankt Olof');
+  for(const [leg,name] of [[15,'Taufstein'],[SECOND_FLIGHT_START+12,'Kanzel'],[SECOND_FLIGHT_START+19,'Orgel']]){
+    const t=FLIGHT_STOPS.slice(0,leg).reduce((a,p)=>a+p.seconds,0);
+    const caption=flightCaption(leg,t);
+    assert(caption.title.includes(name)&&caption.opacity>.5);
+  }
+});

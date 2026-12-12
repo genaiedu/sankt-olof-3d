@@ -99,31 +99,57 @@ export function flightClock(date,seconds){
 export function flightBlocked(p,boxes,radius=.18){
   return boxes.some(b=>p.x>b.min.x-radius&&p.x<b.max.x+radius&&p.y>b.min.y-radius&&p.y<b.max.y+radius&&p.z>b.min.z-radius&&p.z<b.max.z+radius);
 }
+// Each cue follows a camera stop or a fraction of a leg. Re-timing a leg
+// therefore moves its title and the transitions on either side with it.
 const s=SECOND_FLIGHT_START;
 const CAPTIONS=[
-  [0,['Sankt Olof · Eine Kirche in Österlen','Stein, Licht, Erinnerung.','Ein Tag beginnt.']],
-  [2,['Weiße Treppengiebel. Rote Ziegeldächer.','Ein Bau, gewachsen über Jahrhunderte.']],
-  [4,['Ihre Ursprünge reichen ins Mittelalter.','Später kam das zweischiffige Langhaus hinzu.']],
-  [6,['Durch das Westportal.','Von außen nach innen.']],
-  [10,['Zwei Schiffe. Ein gemeinsamer Raum.','Zwei Mittelpfeiler tragen die Gewölbe.']],
-  [13,['Ein niedriger Bogen öffnet den Chor.','Im Chor erzählen Bilder vom Glauben.']],
-  [15,['Am Chorbogen steht der Taufstein.']],
-  [17,['Ein anderer Weg führt wieder hinaus.','Durch die südliche Vorhalle.']],
-  [22,['Zurück auf den Kirchhof.','Das Licht verändert den Bau.']],
-  [s,['Ein zweiter Flug. Ein anderer Blick.','Der Abend beginnt.']],
-  [s+3,['Sankt Olof war ein Ziel von Pilgerreisen.','Der Name erinnert an Olaf Haraldsson.']],
-  [s+7,['Diesmal durch das Südportal.','Die Nacht verändert den Raum.']],
-  [s+12,['Nachts leuchtet die Kirche von innen.','Bilder, Stein und warmes Licht.']],
-  [s+17,['Zurück durch das nördliche Schiff.']],
-  [s+18,['An der Westwand steht die Orgel von 1970.']],
-  [s+19,['Über uns kreuzen sich die Gewölberippen.']],
-  [s+21,['Ein letzter Blick durch das Langhaus.']],
-  [s+25,['Durch das Westportal wieder hinaus.','Der Morgen kehrt zurück.']],
-  [s+28,['Ein Tag ist vergangen.','Jetzt beginnt dein eigener Weg.']]
-];
+  [0,'Sankt Olof','Eine mittelalterliche Kirche in Österlen, Südschweden.'],
+  [.72,'Die Südseite','Der hohe Treppengiebel gehört zur Vorhalle vor dem Langhaus.'],
+  [1.50,'Die roten Dächer','Nach Osten hin wird das Dach in zwei Stufen niedriger.'],
+  [2.28,'Chor und Sakristei','Die ältesten Teile der Kirche liegen an ihrem östlichen Ende.'],
+  [3.23,'Der Kirchhof','Eine niedrige Mauer umschließt die Kirche und die Gräber.'],
+  [4,'Das Langhaus','Unter dem breiten Dach liegen zwei Kirchenschiffe nebeneinander.'],
+  [4.88,'Der Westgiebel','Über den Fenstern gliedern schmale, spitze Nischen die Fassade.'],
+  [6,'Das Westportal','Mehrere zurückgesetzte Bögen rahmen den Eingang.'],
+  [8.14,'An der Westwand','Hinter der Tür führt der Weg nach rechts ins südliche Schiff.'],
+  [10,'Zwei Kirchenschiffe','Die beiden Pfeiler in der Mitte tragen das Gewölbe.'],
+  [11,'Das Kreuzrippengewölbe','Über jedem Gewölbefeld treffen sich die Rippen im Scheitel.'],
+  [12.10,'Der Chorbogen','Ein niedriger Spitzbogen verbindet das Langhaus mit dem Chor.'],
+  [13.35,'Der Hochaltar','Der Flügelaltar zeigt in der Mitte die Kreuzigung.'],
+  [14.68,'Der Taufstein','Das Becken stammt wohl aus dem frühen 12. Jahrhundert.'],
+  [15.65,'Das südliche Schiff','Zwischen den Bankreihen geht es zurück zum Quergang.'],
+  [17.82,'Die Vorhalle','Ein eigener Raum verbindet das Langhaus mit dem Südportal.'],
+  [20,'Das Südportal','Durch die zweite Tür gelangt man hinaus auf den Kirchhof.'],
+  [22,'Der Glockengiebel','Über dem Eingang füllen Holzlamellen die spitzbogige Öffnung.'],
+  [s,'Sankt Olof am Abend','Der zweite Flug führt durch die Vorhalle zurück ins Langhaus.'],
+  [s+1,'Der Ostabschluss','Im niedrigsten Anbau hinter dem Chor liegt die Sakristei.'],
+  [s+2,'Die Nordseite','Drei hohe Fenster belichten das nördliche Schiff.'],
+  [s+3,'Ein Pilgerziel in Schonen','Namenspatron ist der norwegische König Olaf Haraldsson.'],
+  [s+4,'Die Westseite','Der Eingang sitzt mittig zwischen den beiden hohen Fenstern.'],
+  [s+5.23,'Der südliche Eingang','Das Kreuz über den Giebelstufen markiert die Vorhalle.'],
+  [s+7,'Unter dem Glockengiebel','Die gestaffelten Bögen führen tief in die weiße Mauer hinein.'],
+  [s+9,'Durch die Vorhalle','Hinter dem inneren Portal öffnet sich der Quergang.'],
+  [s+11,'Das Langhaus bei Nacht','Die Messingleuchter hängen in beiden Schiffen über den Gängen.'],
+  [s+11.91,'Die Kanzel','Der Schalldeckel über dem Korb lenkt die Stimme ins Langhaus.'],
+  [s+13.22,'Der Chor','In der Mitte der Altarschranke bleibt ein Durchgang frei.'],
+  [s+14.52,'Der Flügelaltar','Der Altarschrein entstand um die Mitte des 15. Jahrhunderts.'],
+  [s+15.78,'Blick nach Westen','Vom Chor aus sieht man, wie die Pfeiler das Langhaus teilen.'],
+  [s+17,'Das nördliche Schiff','Die bemalten Seiten der Kirchenbänke weisen zum Gang.'],
+  [s+18,'Die Orgel von 1970','Eine Reihe von Pfeifen ragt waagerecht in den Raum.'],
+  [s+19.19,'Der Trinitätsaltar','Vor dem Mittelpfeiler hält Gottvater den gekreuzigten Christus.'],
+  [s+20.13,'Die Gewölbemalerei','Die roten Ranken an den Rippen sind frei nachgezeichnet.'],
+  [s+21.64,'Zurück zum Westportal','Wir folgen den Bankreihen durch das südliche Schiff.'],
+  [s+24,'Das Westportal','Der Ausgang liegt zwischen den beiden Schiffen.'],
+  [s+26,'Morgengrauen','In Sankt Olof ist inzwischen fast ein ganzer Tag vergangen.'],
+  [s+28,'Vor der Westtür','Von hier aus kannst du die Kirche selbst erkunden.']
+].map(([mark,title,text])=>{
+  const i=Math.floor(mark);
+  return {at:times[i]+(mark-i)*FLIGHT_STOPS[i].seconds,title,text};
+});
 export function flightCaption(leg,seconds){
-  const index=CAPTIONS.findLastIndex(c=>c[0]<=leg),startLeg=CAPTIONS[index][0],nextLeg=CAPTIONS[index+1]?.[0]??FLIGHT_STOPS.length-1;
-  const start=FLIGHT_STOPS.slice(0,startLeg).reduce((n,p)=>n+p.seconds,0),end=FLIGHT_STOPS.slice(0,nextLeg).reduce((n,p)=>n+p.seconds,0),lines=CAPTIONS[index][1],duration=(end-start)/lines.length;
-  const local=MathUtils.clamp(seconds-start,0,end-start),line=Math.min(lines.length-1,Math.floor(local/duration)),phase=(local-line*duration)/duration;
-  return {text:lines[line],opacity:Math.max(0,Math.min(1,phase/.14,(1-phase)/.18))};
+  const i=CAPTIONS.findLastIndex(c=>c.at<=seconds);
+  const {at,title,text}=CAPTIONS[Math.max(0,i)];
+  const end=CAPTIONS[i+1]?.at??FLIGHT_DURATION;
+  const opacity=MathUtils.smoothstep(Math.min(i<=0?1:seconds-at,end-seconds),0,.62);
+  return {title,text,opacity};
 }
