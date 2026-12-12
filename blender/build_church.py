@@ -340,10 +340,10 @@ for zz in [3.0,6.0,8.4]:box('Eckbau · südliches Gerüstloch',(corner_x-.16,cor
 for x in [-9.4,7.5]:
     for y in [-6.25,6.25]:
         line('Fallrohr mit Knie',[(x,y,7.65),(x,y,7.25),(x,y+.12,6.95),(x,y+.12,.20)],.043,iron,8)
-# Leave the full two-metre opening into the southern porch clear.
+# Stop the exterior plinth at the porch side walls.
 box('Langhaus · Sockelzone Nord',(-1,6.28,.18),(18.6,.10,.36),plaster)
 for side in [-1,1]:
-    box('Langhaus · Sockelzone Süd',(-1+side*5.15,-6.28,.18),(8.30,.10,.36),plaster)
+    box('Langhaus · Sockelzone Süd',(-1+side*6.15,-6.28,.18),(6.30,.10,.36),plaster)
 
 masonry_rib_seen=set()
 def masonry_rib(name,points,width,depth,red=True):

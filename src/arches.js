@@ -60,7 +60,7 @@ function retired(lo,hi,size,c){
   if(close(lo.y,0)&&hi.y>=4.39&&(close(size.x,.65)||close(size.z,.65)||close(size.x,.85)))return true;
   if(close(c.z,12)&&close(size.z,.65)&&close(hi.y,6.6))return true;
   // The old 36 cm continuous south plinth ran straight across the passage.
-  if(close(c.z,6.28)&&close(hi.y,.36)&&size.x>8.2)return true;
+  if(close(c.z,6.28)&&close(hi.y,.36)&&size.x>6.2)return true;
   // West blind arches and the returns behind them.
   if(hi.x<-10.08&&lo.x>-10.33&&lo.y>7.90&&hi.y<13.0&&size.z<1.1)return true;
   // Contoured profiles on both sides, paired lights and circular tracery.
@@ -117,8 +117,8 @@ export function rebuildOpenings(model,group,batch){
     }
   });
   if(!materials.plaster)return;
-  // Outside the porch the original plinth continues up to the returns.
-  for(const s of [-1,1])batch.add('Sockel neben dem Durchgang','box',materials.plaster,-1+s*5.15,.18,6.28,8.30,.36,.10);
+  // End the exterior plinth inside each side wall of the porch.
+  for(const s of [-1,1])batch.add('Außensockel','box',materials.plaster,-1+s*6.15,.18,6.28,6.30,.36,.10);
   const wall=new Surface(),trim=new Surface(),glass=new Surface(),blind=new Surface();
   let cross,plane,half;
   function vertex(surface,u,h,d,nu,nh,nd,x=u,y=h){

@@ -60,7 +60,12 @@ function rib(point,width,depth,red,pale){
   const rows=samples(point,width===.23?96:72,!!red);
   const profile=[[-.5,-1.25],[.5,-1.25],[.5,.25],[.30,.55],[-.30,.55],[-.5,.25]];
   const across=new T.Vector3(-rows[0].tangent.z,0,rows[0].tangent.x).normalize();
-  for(const row of rows)row.down=new T.Vector3().crossVectors(row.tangent,across).normalize();
+  for(const row of rows){
+    row.down=new T.Vector3().crossVectors(row.tangent,across).normalize();
+    // Stop the sweep inside the solid wall above the choir. Continuing it
+    // around the hidden tight bend would fold the back of the profile.
+    row.embedded=Math.abs(row.p.x-8)<.2&&row.p.y>5.02;
+  }
   for(let j=0;j<profile.length;j++){
     const [u,v]=profile[j],[s,t]=profile[(j+1)%profile.length];
     const du=(s-u)*width,dv=(t-v)*depth;
@@ -73,6 +78,7 @@ function rib(point,width,depth,red,pale){
     }
     for(let i=1;i<rows.length;i++){
       const p=rows[i-1],q=rows[i];
+      if(p.embedded&&q.embedded){last=null;continue;}
       const surface=red&&((p.distance+q.distance)/2)%.68>=.024?red:pale;
       if(surface!==last)[a,b]=edge(surface,p);
       const [c,d]=edge(surface,q);

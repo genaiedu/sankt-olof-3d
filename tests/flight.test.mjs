@@ -157,6 +157,13 @@ test('reconstructed GLB with portals, vaults, furnishings and bell gable',async 
       const {normal,position}=mesh.geometry.attributes;
       assert(position.count>1000);
       for(let i=0;i<normal.count;i++)assert(Math.abs(v.fromBufferAttribute(normal,i).lengthSq()-1)<.0001);
+      const idx=mesh.geometry.index.array,a=new Vector3(),b=new Vector3(),c=new Vector3();
+      for(let i=0;i<idx.length;i+=3){
+        a.fromBufferAttribute(position,idx[i]);
+        b.fromBufferAttribute(position,idx[i+1]).sub(a);
+        c.fromBufferAttribute(position,idx[i+2]).sub(a);
+        assert(b.cross(c).dot(v.fromBufferAttribute(normal,idx[i]))>0,'no folds on '+name);
+      }
     }
     for(const x of [-7,-1,5,10,14])for(const z of x>8?[0]:[-3,3]){
       ray.set(new Vector3(x,1,z),new Vector3(0,1,0));ray.far=7;
