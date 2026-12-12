@@ -77,6 +77,18 @@ const finishes={
     diffuseColor.rgb+=vec3(.13,.12,.10)*fleck;
     diffuseColor.rgb*=.54+.46*smoothstep(-.035,.25,vSite.y);
   `,
+  cloth:stoneUV+`
+    diffuseColor.rgb*=.95+large*.14+pat.g*.28+pat.b*.16;
+  `,
+  organMetal:stoneUV+`
+    // Fine burnishing and soft window reflections along the pipe barrels.
+    // The bands follow the reflection vector as the visitor moves.
+    vec3 R=reflect(normalize(vSite-cameraPosition),inverseTransformDirection(normalize(vNormal),viewMatrix));
+    float side=pow(max(0.,dot(R,normalize(vec3(.32,.08,-1.)))),48.);
+    float nave=pow(max(0.,dot(R,normalize(vec3(.48,.12,1.)))),26.);
+    diffuseColor.rgb*=1.+pat.b*.048+pat.g*.06;
+    totalEmissiveRadiance+=vec3(.39,.43,.48)*side+vec3(.33,.26,.18)*nave;
+  `,
   timber:stoneUV+`
     float growth=texture2D(uGrain,vec2((vSite.x+vSite.z)*1.17,vSite.y*.12)).g-.5;
     diffuseColor.rgb*=1.+growth*.57+pat.b*.12+large*.15;

@@ -14,6 +14,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { pointBlocked } from './navigation.js';
 import { Atmosphere } from './atmosphere.js';
 import { restoreMaterials } from './surfaces.js';
+import { organView, deskView, fontView } from './instruments.js';
 import { pulpitView } from './pulpit.js';
 import { detailChurch } from './architecture.js';
 import { fittedCollisions } from './fittings.js';
@@ -101,7 +102,9 @@ const stations={
   giebel:{label:'Am Glockengiebel',pos:[2.45,10.75,28.2],look:[-1,9.35,12.2],tag:'Südportal',title:'Die Öffnung im Giebel.',text:'Hinter dem Spitzbogen sitzen zwei Felder aus Holzlamellen. Darüber ist ein rundes Ornament zu erkennen. Die kleineren Bögen daneben sind Nischen im Mauerwerk.'},
   kanzel:{label:'An der Kanzel',...pulpitView,tag:'Am Chorbogen',title:'Die Kanzel',text:'Über den Aufgang an der Wand gelangt man in den Kanzelkorb. Zwischen den hellen Pilastern stehen vergoldete Figuren in Bogennischen. Der breite Schalldeckel darüber lenkt die Stimme ins Langhaus.'},
   altar:{label:'Am Trinitätsaltar',pos:[-4.13,1.66,-2.76],look:[.86,1.91,0],tag:'Im Langhaus',title:'Der Gnadenstuhl.',text:'Vor dem östlichen Mittelpfeiler steht der Trinitätsaltar. Gottvater hält den gekreuzigten Christus vor sich. Die Bildfelder des Schreins zeigen Ausschnitte einer Fotografie von Hans A. Rosbach.'},
-  font:{label:'Am Taufstein',pos:[-5.7,1.66,-3.2],look:[-7.8,1.1,-3],tag:'Die Ausstattung',title:'Ein Gefäß für einen Anfang.',text:'Der Kirchenführer datiert den Taufstein vermutlich ins frühe 12. Jahrhundert. Die Form ist im Modell vereinfacht. Die hier gewählte Position und die Raummaße sind Annäherungen.'}
+  orgel:{label:'Vor der Orgel',...organView,tag:'Im nördlichen Schiff',title:'Die Orgel von 1970',text:'Über dem Spieltisch ragt eine Reihe von Pfeifen waagerecht in den Raum. Die Orgel stammt von Mårtensson in Lund. Torsten Leon-Nilsson entwarf die Schauseite mit den geschwungenen Seitenfeldern.'},
+  spieltisch:{label:'Am Spieltisch',...deskView,tag:'An der Orgel',title:'Hände und Füße',text:'Die beiden Tastenreihen heißen Manuale. Mit den Füßen spielt man das Pedal. Die Registerzüge an den Seiten bestimmen, welche Pfeifen erklingen. Die einzelnen Tasten und Registerzüge sind im Modell beispielhaft dargestellt.'},
+  font:{label:'Am Taufstein',...fontView,tag:'Am Chorbogen',title:'Der Taufstein',text:'Auf der Nordseite des Chorbogens steht eines der ältesten Stücke der Kirche. Laut Kirchenführer stammt der Taufstein vermutlich aus dem frühen 12. Jahrhundert. Die zugehörige Messingschale von 1626 ist hier nicht eingelegt.'}
 };
 
 function fail(message) {

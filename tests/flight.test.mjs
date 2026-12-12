@@ -219,6 +219,73 @@ test('reconstructed GLB with portals, vaults, furnishings and bell gable',async 
     const hit=ray.intersectObject(model,true).find(h=>h.object.visible);
     assert.equal(hit.object.name,panels.name,'the view of the central figure is open');
   }
+  await t.test('clear north aisle, accessible console and relocated font',async()=>{
+    const {pointBlocked}=await import('../src/navigation.js');
+    const {organView,deskView,fontView}=await import('../src/instruments.js');
+    const free=(x,z)=>!pointBlocked(x,z,boxes);
+    for(const {pos:[x,,z]} of [organView,deskView,fontView])assert(free(x,z));
+    for(let i=0;i<=260;i++){
+      const u=i/260;
+      assert(free(6-12.65*u,-3),'free route to the organ bench');
+      assert(free(6,-3*u),'walk past the font to the choir');
+    }
+    assert(free(-8.87,-4.6)&&free(-7.8,-1.34),'removed pew pairs leave no invisible barriers');
+    assert(!free(-8.87,4.6)&&!free(-7.28,1.34),'south pews undisturbed');
+    assert(!free(-7.70,-3)&&!free(-8.4,-3),'bench and console are solid');
+    assert(!free(6.91,-2.27)&&!free(6.91,-3),'font and candle are solid');
+    const all=[];
+    model.traverseVisible(o=>{if(o.isMesh&&o.userData.category==='interior')all.push(o);});
+    for(const z of [-1.4,-3,-4.55]){
+      ray.set(new Vector3(-9.57,.82,z),new Vector3(1,0,0));ray.far=3;
+      assert(!ray.intersectObjects(all,false).length,'no original case, font or pew in the organ bay');
+    }
+    for(const z of [-3,3])for(const sign of [-1,1]){
+      const hit=firstHit(-5.96,.5,z,0,sign);
+      assert(hit.object.material.name.startsWith('Bankmalerei'),'painted face towards the aisle');
+    }
+    const basin=added.getObjectByName('Taufstein · ausgehöhlte Kuppa');
+    function height(x){
+      ray.set(new Vector3(x,1.6,-2.27),new Vector3(0,-1,0));ray.far=2;
+      return ray.intersectObject(basin)[0].point.y;
+    }
+    assert(height(7.21)-height(6.95)>.22,'hollow bowl');
+    const time=FLIGHT_STOPS.slice(0,15).reduce((a,p)=>a+p.seconds,0);
+    const {position,look}=sampleFlight(time);
+    for(const pos of [position,new Vector3(...fontView.pos)]){
+      const rim=new Vector3(6.91,.93,-2.27);
+      ray.set(pos,rim.sub(pos).normalize());ray.far=6;
+      assert.equal(ray.intersectObject(model,true).find(h=>h.object.visible).object,basin);
+    }
+    assert(look.sub(position).angleTo(new Vector3(6.91,.93,-2.27).sub(position))<.04);
+    ray.far=3;
+  });
+  await t.test('the organ fits below the vault and the chandelier clears both views',async()=>{
+    const {organView}=await import('../src/instruments.js');
+    const organ=added.getObjectByName('Mårtensson-Orgel');
+    const bounds=new Box3().setFromObject(organ);
+    assert(bounds.min.x> -9.56&&bounds.max.x< -7.38);
+    assert(bounds.max.z< -1.12&&bounds.min.z> -5);
+    for(const z of [-3.8,-3,-2.2]){
+      ray.set(new Vector3(-9.43,5.4,z),new Vector3(0,1,0));ray.far=3;
+      const ceiling=ray.intersectObject(added.getObjectByName('Bemalte Gewölbekappen'))[0];
+      assert(ceiling.point.y>bounds.max.y+.18);
+    }
+    const time=FLIGHT_STOPS.slice(0,SECOND_FLIGHT_START+19).reduce((a,p)=>a+p.seconds,0);
+    const frames=[{position:new Vector3(...organView.pos),look:new Vector3(...organView.look)}];
+    for(let dt=-1.5;dt<=.50;dt+=.5)frames.push(sampleFlight(time+dt));
+    for(const {position,look} of frames){
+      lens.position.copy(position);lens.lookAt(look);lens.updateMatrixWorld();
+      for(const [x,y,z] of [[-8.51,6.06,-3],[-8.51,5.70,-3.69],[-8.51,5.70,-2.31],
+                            [-8.51,4.15,-3],[-8.51,1.26,-3],[-7.72,.617,-3]]){
+        const aim=new Vector3(x,y,z),screen=aim.clone().project(lens);
+        assert(Math.abs(screen.y)<.96&&Math.abs(screen.x)<.8,'full organ in frame');
+        ray.set(position,aim.sub(position).normalize());ray.far=10;
+        const hit=ray.intersectObject(model,true).find(h=>h.object.visible);
+        assert(hit?.object.parent===organ,'unobstructed organ at '+[x,y,z]+' from '+position.toArray()+' hit '+hit?.object.name);
+      }
+    }
+    ray.far=3;
+  });
   assert(flightBlocked(new Vector3(.1,.8,0),boxes));
 });
 

@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import {finish} from './surfaces.js';
+import {buildOrgan,buildFont,organBay} from './instruments.js';
 import {buildPulpit} from './pulpit.js';
-import {fitChurch} from './fittings.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {fitChurch,endShift} from './fittings.js';
 import {rebuildVaults} from './vaults.js';
 import {rebuildOpenings} from './arches.js';
 
@@ -17,7 +19,10 @@ export class Batch {
   }
   build(shadow=true){
     for(const {name,shape,mat,parts} of this.items.values()){
-      const geo=shape==='box'?new THREE.BoxGeometry():shape==='ball'?new THREE.SphereGeometry(.5,8,6):new THREE.CylinderGeometry(.5,.5,1,shape==='oct'?8:12);
+      const geo=shape==='box'?new THREE.BoxGeometry():
+        shape==='cushion'?new RoundedBoxGeometry(.422,.064,1.9,2,.027).scale(1/.422,1/.064,1/1.9):
+        shape==='ball'?new THREE.SphereGeometry(.5,8,6):
+        new THREE.CylinderGeometry(.5,.5,1,shape==='oct'?8:12);
       const mesh=new THREE.InstancedMesh(geo,mat,parts.length);
       mesh.name=name;mesh.receiveShadow=true;mesh.castShadow=shadow;
       parts.forEach(([matrix,col],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,col);});
@@ -130,8 +135,10 @@ export function detailChurch(model,pulpitPhotos=[]){
   for(let i=-2;i<=2;i++)box(dark,-1,6.14,9+i*1.03,5.62,.175,.13);
   for(const sign of [-1,1])box(oak,-1+sign*2.59,6,9,.195,.22,5.48);
 
-  // Support the organ and retable.
-  for(const dx of [-.54,.54])box(paint,-9.21,.22,-3+dx*2.8,.51,.44,.28);
+  buildOrgan(group,Batch);
+  buildFont(group,Batch);
+
+  // Retable supports.
   box(dark,15.14,1.89,0,.37,1.23,2.64);
   box(oak,15.12,2.38,0,.36,.15,4.98);
   box(gold,14.921,2.414,0,.057,.044,4.99);
@@ -146,15 +153,37 @@ export function detailChurch(model,pulpitPhotos=[]){
     box(oak,10,1.025,1.35*side,.21,.07,1.64);
     for(let i=0;i<8;i++)rod(gold,9.905,.56,side*(.66+i*.197),.027,.69,.027);
   }
+  // Panelled ends of the pews facing the chancel. Leave both aisles
+  // open and end the two outer rails inside the north and south walls.
+  const inset=mat('#76816b','timber');
+  for(const s of [-1,1])for(const offset of [1.3,4.62]){
+    const z=s*offset;
+    for(const y of [.087,1.128])box(dark,4.552,y,z,.046,.069,2.074);
+    for(const dz of [-.49,.49]){
+      box(inset,4.544,.61,z+dz,.019,.78,.826);
+      for(const y of [.215,1.005])box(ivory,4.562,y,z+dz,.026,.032,.87);
+      for(const dx of [-.42,.42])box(ivory,4.562,.61,z+dz+dx,.026,.775,.032);
+    }
+  }
+  const cloth=mat('#9e2934','cloth',.95);
   for(let row=0;row<10;row++){
     const x=-8.6+row*1.32;if(x>-2.2&&x<-.2)continue;
     for(const nave of [-3,3])for(const s of [-1,1]){
-      if(row===7&&nave*s<0)continue; // space for the Trinity altar
-      const z=nave+s*.56;
+      if(organBay(x,nave)||(row===7&&nave*s<0))continue;
+      const z=nave+s*.56,trim=nave*s<0?endShift(x):0;
+      const middle=nave+s*(1.65-trim/2);
+      batch.add('Sitzpolster','cushion',cloth,x+.006,.551,middle,.422,.064,1.90-trim,
+        0,0,0,row%3===0?0xeee9e6:0xffffff);
       for(const y of [.123,.934])box(ivory,x,y,z,.651,.036,.034);
       for(const dx of [-.318,.318])box(ivory,x+dx,.53,z,.034,.842,.034);
       box(dark,x,.066,z+s*.068,.771,.113,.156);
-      box(ivory,x-.27,1.101,nave+1.65*s,.134,.061,2.16);
+      box(ivory,x-.27,1.101,middle,.134,.061,2.16-trim);
+      box(paint,x,.984,z,.69,.038,.038);
+      for(const dx of [-.318,.318]){
+        box(paint,x+dx,.527,z-s*.021,.014,.761,.012);
+        box(ivory,x+dx,.866,z-s*.009,.058,.052,.045);
+        box(ivory,x+dx,.192,z-s*.009,.057,.091,.045);
+      }
     }
   }
   batch.build();model.add(group);return group;

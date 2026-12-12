@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {finish} from './surfaces.js';
+import {organBay,instrumentBounds} from './instruments.js';
 import {archPath} from './arches.js';
 
 // The archived GLB is batched by material. Work in site coordinates, including
@@ -28,8 +29,8 @@ function edit(mesh,select,move){
   if(move){pos.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere();}
 }
 
-const inPew=(x,y,z)=>x>.21&&x<1.07&&y<1.14&&Math.abs(z)<2.57;
-function endShift(x){
+const inPew=(x,y,z)=>y<1.14&&(organBay(x,z)||(x>.21&&x<1.07&&Math.abs(z)<2.57));
+export function endShift(x){
   if(Math.abs(x-1.96)<.43)return .60;
   if(Math.abs(x+4.64)<.43||Math.abs(x+3.32)<.43)return .44;
   return 0;
@@ -40,18 +41,18 @@ function endShift(x){
 export function fittedCollisions(rows){
   const result=[];
   for(const row of rows){
-    if(['Trinitätsaltarsockel','Kanzelstütze','Kanzelkorb'].includes(row.name))continue;
+    if(['Orgelgehäuse','Taufsteinfuß','Trinitätsaltarsockel','Kanzelstütze','Kanzelkorb'].includes(row.name))continue;
     let {name,min,max}=row;
     if(['Sitzbank','Banklehne','Bankwange'].includes(name)){
       const x=(min[0]+max[0])/2;
-      if(inPew(x,max[2],(min[1]+max[1])/2))continue;
+      if(inPew(x,max[2],-(min[1]+max[1])/2))continue;
       const shift=v=>Math.abs(v)<.5?v+Math.sign(v)*endShift(x):v;
       min=[min[0],shift(min[1]),min[2]];max=[max[0],shift(max[1]),max[2]];
     }
     if(name==='Südportal'&&Math.abs(max[2]-6.6)<.01)max=[max[0],max[1],7.54];
     result.push({name,min,max});
   }
-  result.push(
+  result.push(...instrumentBounds(),
     {name:'Kanzel · Aufgang',min:[6.73,-3.96,0],max:[7.575,-2.46,2.79]},
     {name:'Kanzel · Korb',min:[5.84,-5.52,.88],max:[7.575,-3.68,2.80]},
     {name:'Kanzel · Lesepult',min:[5.62,-4.58,2.8],max:[6.72,-3.72,3.24]},
@@ -95,16 +96,38 @@ function clearOriginal(model){
       });
     }
     if(o.userData.category!=='interior')return;
+    // Keep the hanging light and its chain together above the aisle,
+    // clear of the tall pipe front. The top still enters the vault.
+    if(['Messing','Schmiedeeisen','Kerzenflamme','Kerzenwachs'].includes(name)){
+      edit(o,null,p=>{
+        if(Math.abs(p.x+6)<.93&&Math.abs(p.z+3)<.93&&p.y>3.46){
+          p.x+=1.75;
+          if(p.y<6.95)p.y+=.56;
+          return true;
+        }
+      });
+    }
     if(name.startsWith('Trinitätsaltar')){
       materials.icon=o.material;o.visible=false;
     }else if(name.startsWith('Roter Ziegelboden'))o.visible=false;
-    else if(name==='Messing'||name==='Dunkles Eichenholz'||name.startsWith('Bank')){
+    else if(name==='Naturstein'){
+      edit(o,p=>p.x< -7.14&&p.x> -8.46&&Math.abs(p.z+3)<.66&&p.y<1.33);
+    }else if(name==='Messing'||name==='Dunkles Eichenholz'||name.startsWith('Bank')){
       edit(o,p=>(p.x>1.88&&p.x<2.15&&p.y>1.16&&p.y<4.64&&p.z>-.06&&p.z<1.56)
         ||inPew(p.x,p.y,p.z)
+        ||(name.startsWith('Bankfassung')&&p.x< -8.84&&p.z< -1.08&&p.z> -4.92&&p.y<3.86)
+        ||(name==='Messing'&&p.z< -1.21&&p.z> -4.79&&(
+          (p.x< -8.74&&p.x> -8.86&&p.y>1.99&&p.y<4.42)||
+          (Math.abs(p.x+7.8)<.53&&Math.abs(p.z+3)<.53&&Math.abs(p.y-1.28)<.02)))
         ||(p.x>5.54&&p.x<7.86&&p.z>3.74&&p.z<6.06&&(
           (name.startsWith('Bankfassung')&&p.y>1.3&&p.y<4.42)||
           (name==='Dunkles Eichenholz'&&p.y<1.61)||
           (name==='Messing'&&p.y>2.51&&p.y<2.67))),p=>{
+          // The two aisle panels of each pair were on the inner faces
+          // of the 10 cm cheeks. Place them 7 mm beyond the aisle faces.
+          if(name.startsWith('Bankmalerei')&&Math.abs(Math.abs(p.z)-3)<.70){
+            p.z+=.114*Math.sign(Math.sign(p.z)*3-p.z);return true;
+          }
           if(p.y<1.14&&Math.abs(p.z)<.5&&endShift(p.x)){
             p.z+=Math.sign(p.z)*endShift(p.x);return true;
           }

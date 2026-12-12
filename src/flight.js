@@ -4,27 +4,28 @@ import {nextDate} from './daylight.js';
 // Two different three-minute flights share a continuous transition outside.
 // The first enters west/exits south; the second enters south/exits west.
 const first=[
-  [[-29,13.4,28],[.6,6.1,1.8],12],[[4,17.4,37],[.5,6.1,2],12],[[35,21,17],[5,5,0],12],
+  [[-29,13.4,28],[.6,6.1,1.8],12],[[4,17.4,37],[.5,6.1,2],10.5],[[35,21,17],[5,5,0],12],
   [[34,18,-20],[4,5,0],12],[[-3,15.8,-35],[.5,5.6,0],12],[[-27,15,-18],[-3,5.5,0],8],
   [[-28,7.8,0],[-9,5.6,0],6],[[-17,2.4,0],[-9.3,2.9,0],4],[[-12.5,1.85,0],[0,3,1],4],
   [[-9.15,1.85,0],[-7,2.6,2.1],4],[[-9.15,1.9,3],[8,4,0],7],[[-4,2.2,3],[8,5.6,0],7],
   [[5.8,2.15,3],[12,3,0],5],[[6,2.1,0],[14,3,0],5],[[11.3,2.1,0],[14.9,2.85,-.9],8],
-  [[10.4,2.2,0],[2,5,-2.8],3],[[6,2.2,0],[-1,4,3],3],[[6,2.2,3],[-1,2.5,4.5],5],
+  [[10.4,2.2,0],[6.91,1.03,-2.27],4.5],[[6,2.2,0],[-1,4,3],3],[[6,2.2,3],[-1,2.5,4.5],5],
   [[-1,2.1,3],[-1,2,9],4],[[-1,1.9,5],[-1,2,10],3],[[-1,1.9,7],[-1,2,13],4],
   [[-1,1.85,11],[-1,2,16],3],[[-1,1.85,13.5],[4,3.1,17],7],[[1,8,21],[-.8,6.9,9],8],
   [[20,16,25],[2,6,3],0]
 ];
 const second=[
-  [[20,16,25],[2,6,3],10],[[31,12,10],[9,5,0],12],[[23,19,-22],[7,5,0],12],
-  [[-8,22,-24],[0,5.5,0],12],[[-25,17,-8],[-5,6,0],10],[[-24,13.5,23],[-3,6.6,7],6],
+  [[20,16,25],[2,6,3],10],[[31,12,10],[9,5,0],11],[[23,19,-22],[7,5,0],11],
+  [[-8,22,-24],[0,5.5,0],11],[[-25,17,-8],[-5,6,0],9],[[-24,13.5,23],[-3,6.6,7],6],
   [[-9,6,22],[-1,5.8,11],6],[[-1,2.15,18],[-1,2,11],4],[[-1,1.85,13.5],[-1,2,8],5],
   [[-1,1.85,11],[-1,2,6],3],[[-1,1.9,7],[-1,2.5,3],5],[[-1,1.9,5],[5,4,3],6],
   [[-1,2.1,3],[6.65,2.85,4.25],5],[[5.8,2.15,3],[14,3,2],5],[[6,2.1,0],[14,3,0],8],
   [[11.3,2.1,0],[14.8,3.1,1.1],8],[[10.4,2.2,0],[2,5,3],4],[[6,2.2,0],[-1,4,-3],6],
-  [[6,2.2,-3],[-1,4,-3],6],[[0,2.3,-3],[-3,5.8,1],6],[[-.5,2.3,-3],[6,4,0],4],
+  // Settle on the organ before the turn back towards the chancel.
+  [[6,2.2,-3],[-8.51,3.35,-3],7],[[-1.88,1.83,-3.03],[-8.51,2.71,-3],10],[[-.5,2.3,-3],[6,4,0],4],
   [[6,2.2,-3],[4,5.5,3],5],[[6,2.2,3],[-6,3,3],6],[[-4,2.15,3],[-9.3,2,0],5],
   [[-9.15,1.9,3],[-11,2,0],4],[[-9.15,1.85,0],[-17,2,0],4],[[-12.5,1.85,0],[-14,3,-7],6],
-  [[-19,2.3,0],[-10,5,0],6],[[-16,1.9,0],[-10,2,0],7],[[-11.5,1.66,0],[-9,1.66,0],0]
+  [[-19,2.3,0],[-10,5,0],6],[[-16,1.9,0],[-10,2,0],6],[[-11.5,1.66,0],[-9,1.66,0],0]
 ];
 export const FLIGHT_DURATION=360,FIRST_FLIGHT_DURATION=180;
 function normalize(stops){const sum=stops.reduce((n,s)=>n+s[2],0);return stops.map(([p,look,seconds])=>({p,look,seconds:seconds*180/sum}));}
@@ -106,13 +107,17 @@ const CAPTIONS=[
   [6,['Durch das Westportal.','Von außen nach innen.']],
   [10,['Zwei Schiffe. Ein gemeinsamer Raum.','Zwei Mittelpfeiler tragen die Gewölbe.']],
   [13,['Ein niedriger Bogen öffnet den Chor.','Im Chor erzählen Bilder vom Glauben.']],
+  [15,['Am Chorbogen steht der Taufstein.']],
   [17,['Ein anderer Weg führt wieder hinaus.','Durch die südliche Vorhalle.']],
   [22,['Zurück auf den Kirchhof.','Das Licht verändert den Bau.']],
   [s,['Ein zweiter Flug. Ein anderer Blick.','Der Abend beginnt.']],
   [s+3,['Sankt Olof war ein Ziel von Pilgerreisen.','Der Name erinnert an Olaf Haraldsson.']],
   [s+7,['Diesmal durch das Südportal.','Die Nacht verändert den Raum.']],
   [s+12,['Nachts leuchtet die Kirche von innen.','Bilder, Stein und warmes Licht.']],
-  [s+17,['Nun durch das andere Schiff.','Über uns kreuzen sich die Gewölberippen.']],
+  [s+17,['Zurück durch das nördliche Schiff.']],
+  [s+18,['An der Westwand steht die Orgel von 1970.']],
+  [s+19,['Über uns kreuzen sich die Gewölberippen.']],
+  [s+21,['Ein letzter Blick durch das Langhaus.']],
   [s+25,['Durch das Westportal wieder hinaus.','Der Morgen kehrt zurück.']],
   [s+28,['Ein Tag ist vergangen.','Jetzt beginnt dein eigener Weg.']]
 ];
