@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {finish} from './surfaces.js';
+import {fitChurch} from './fittings.js';
 
 // The wall builder samples a pointed arch at the middle of each strip.
 // Join its two bottom corners to the exact arc at the strip boundaries.
@@ -56,31 +57,6 @@ export function smoothReveals(model){
   });
 }
 
-// The relief on the bell gable was taller than its backing steps. Shorten
-// each little blind arch and its rim together, leaving the central louvres,
-// coping and wall mesh untouched. GLB positions are quantized in mesh space.
-export function seatBlindArches(model){
-  const point=new THREE.Vector3();
-  model.updateMatrixWorld(true);
-  model.traverse(o=>{
-    if(!o.isMesh||o.userData.category!=='architecture'||!o.material.name.includes('Kalkputz'))return;
-    const pos=o.geometry.attributes.position, inverse=o.matrixWorld.clone().invert();
-    for(let i=0;i<pos.count;i++){
-      point.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
-      const u=Math.abs(point.x+1);
-      if(point.y<7.95||point.z<12.228||point.z>12.345||u<1.293||u>2.73)continue;
-      const bay=Math.round((u-1.52)/.49);
-      if(bay<0||bay>2||Math.abs(u-1.52-bay*.49)>.221)continue;
-      // Each relief sits wholly inside the narrowest step that it touches.
-      const ceiling=[10.96,9.86,8.75][bay];
-      point.y=8+(point.y-8)*(ceiling-8)/(12.65-bay*.98-8);
-      point.applyMatrix4(inverse);
-      pos.setXYZ(i,point.x,point.y,point.z);
-    }
-    pos.needsUpdate=true;
-  });
-}
-
 // Share geometry and materials across all repeated mouldings and fittings.
 export class Batch {
   constructor(parent){this.parent=parent;this.items=new Map();this.temp=new THREE.Object3D();}
@@ -124,10 +100,10 @@ function removeOldDrains(model){
 
 export function detailChurch(model){
   smoothReveals(model);
-  seatBlindArches(model);
   removeOldDrains(model);
   const group=new THREE.Group();group.name='Maueranschlüsse, Portale und Innenausbau';
   const batch=new Batch(group);
+  fitChurch(model,group,batch);
   const mat=(color,kind,roughness=.86,metalness=0)=>finish(new THREE.MeshStandardMaterial({color,roughness,metalness}),kind);
   const pipe=mat('#4b4943','',.46,.48),oak=mat('#67402b','timber'),lime=mat('#e2dbca','lime'),
     stone=mat('#a39988','rock'),dark=mat('#403b32','timber'),paint=mat('#37504c','timber'),
@@ -228,6 +204,7 @@ export function detailChurch(model){
   for(let row=0;row<10;row++){
     const x=-8.6+row*1.32;if(x>-2.2&&x<-.2)continue;
     for(const nave of [-3,3])for(const s of [-1,1]){
+      if(row===7&&nave*s<0)continue; // space for the Trinity altar
       const z=nave+s*.56;
       for(const y of [.123,.934])box(ivory,x,y,z,.651,.036,.034);
       for(const dx of [-.318,.318])box(ivory,x+dx,.53,z,.034,.842,.034);

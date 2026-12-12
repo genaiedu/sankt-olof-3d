@@ -15,6 +15,7 @@ import { pointBlocked } from './navigation.js';
 import { Atmosphere } from './atmosphere.js';
 import { restoreMaterials } from './surfaces.js';
 import { detailChurch } from './architecture.js';
+import { fittedCollisions } from './fittings.js';
 import { Vegetation } from './vegetation.js';
 import { clockText, nextDate, solarEvents, steeringStep } from './daylight.js';
 import { sampleFlight, flightCaption, flightClock, FLIGHT_DURATION } from './flight.js';
@@ -93,6 +94,8 @@ const stations={
   overview:{label:'Außenansicht',pos:[-26,11.4,26],look:[1,5.9,1.8],tag:'Architektur',title:'Ein auffälliger Umriss.',text:'Weiße Wände, rote Dächer und gestufte Giebel prägen den heutigen Bau. Die ältesten Teile sind Chor und Sakristei.'},
   nave:{label:'Im Langhaus',pos:[-7,1.66,3],look:[12,2.4,0],tag:'Der Kirchenraum',title:'Zwei Schiffe. Ein Raum.',text:'Das im 15. Jahrhundert hinzugefügte Langhaus hat zwei Schiffe. Pfeiler tragen die Gewölbe. Ihre Bemalung ist hier ornamental angenähert; genaue Motive lassen sich in den Fotografien prüfen.'},
   choir:{label:'Im Chor',pos:[10.9,1.66,0],look:[15,3,0],tag:'Der Hochaltar',title:'Bilder erzählen Glauben.',text:'Der spätmittelalterliche Flügelaltar zeigt die Kreuzigung und Heilige. Seine Front erscheint im Modell als fotografische Fläche. Der Chor gehört zu den ältesten erhaltenen Bauteilen.'},
+  giebel:{label:'Am Glockengiebel',pos:[2.45,10.75,28.2],look:[-1,9.35,12.2],tag:'Südportal',title:'Die Öffnung im Giebel.',text:'Hinter dem Spitzbogen sitzen zwei Felder aus Holzlamellen. Darüber ist ein rundes Ornament zu erkennen. Die kleineren Bögen daneben sind Nischen im Mauerwerk.'},
+  altar:{label:'Am Trinitätsaltar',pos:[-2.85,1.66,-2.86],look:[.86,2.24,0],tag:'Im Langhaus',title:'Der Gnadenstuhl.',text:'Vor dem östlichen Mittelpfeiler steht der Trinitätsaltar. Gottvater hält den gekreuzigten Christus vor sich. Die Bildfelder des Schreins zeigen Ausschnitte einer Fotografie von Hans A. Rosbach.'},
   font:{label:'Am Taufstein',pos:[-5.7,1.66,-3.2],look:[-7.8,1.1,-3],tag:'Die Ausstattung',title:'Ein Gefäß für einen Anfang.',text:'Der Kirchenführer datiert den Taufstein vermutlich ins frühe 12. Jahrhundert. Die Form ist im Modell vereinfacht. Die hier gewählte Position und die Raummaße sind Annäherungen.'}
 };
 
@@ -189,11 +192,14 @@ $('flight').onclick=()=>{if(mode!=='flight'){startFlight();return;}flightPaused=
 $('explore').onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();goTo('overview');};
 function goTo(key) {
   if(!ready)return;
-  place=key;const s=stations[key];setMode(key==='overview'?'orbit':'walk');camera.position.fromArray(s.pos);setLook(s.look);
+  place=key;const s=stations[key];
+  const outside=key==='overview'||key==='giebel';
+  controls.minDistance=key==='giebel'?7:15;
+  setMode(outside?'orbit':'walk');camera.position.fromArray(s.pos);setLook(s.look);
   if(mode==='orbit'){controls.target.fromArray(s.look);controls.update();}
   $('view-label').textContent=s.label;$('context-label').textContent=s.tag;$('context-title').textContent=s.title;$('context-text').textContent=s.text;
   for(const b of document.querySelectorAll('[data-place]')){const active=b.dataset.place===key;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}
-  setInteriorLighting(key!=='overview');viewport.focus({preventScroll:true});updateMap();
+  setInteriorLighting(!outside);viewport.focus({preventScroll:true});updateMap();
   // On small screens standpoints live below the viewer: bring the selected view into reach.
   if(innerWidth<=760&&stage.getBoundingClientRect().bottom<120)stage.scrollIntoView({block:'start',behavior:'instant'});
 }
@@ -283,7 +289,7 @@ async function init(){
     new IntersectionObserver(entries=>{sceneVisible=entries[0].isIntersecting;clock.getDelta();if(!sceneVisible)pauseScene();},{threshold:0}).observe(stage);
     const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);pmrem=new THREE.PMREMGenerator(renderer);
     const environmentPromise=new HDRLoader().loadAsync(asset('textures/daylight.hdr')).then(hdr=>{const env=pmrem.fromEquirectangular(hdr);scene.environment=env.texture;hdr.dispose();pmrem.dispose();}).catch(()=>{ /* Hemisphere and local lights remain a usable fallback. */ });
-    const collisionPromise=fetch(asset('collisions.json')).then(r=>{if(!r.ok)throw Error('Kollisionsdaten fehlen');return r.json();}).then(rows=>{colliders=rows.map(b=>new THREE.Box3(new THREE.Vector3(b.min[0],b.min[2],-b.max[1]),new THREE.Vector3(b.max[0],b.max[2],-b.min[1])));});
+    const collisionPromise=fetch(asset('collisions.json')).then(r=>{if(!r.ok)throw Error('Kollisionsdaten fehlen');return r.json();}).then(rows=>{colliders=fittedCollisions(rows).map(b=>new THREE.Box3(new THREE.Vector3(b.min[0],b.min[2],-b.max[1]),new THREE.Vector3(b.max[0],b.max[2],-b.min[1])));});
     const gltf=await loader.loadAsync(asset('sankt-olof.glb'),e=>{if(e.total){const v=Math.min(90,Math.round(e.loaded/e.total*90));$('progress').value=v;$('load-text').textContent=`Gebäude und Materialien laden … ${v} %`;}});
     model=gltf.scene;
     restoreMaterials(model,renderer);
@@ -292,7 +298,11 @@ async function init(){
     const landscape=await fetch(asset('landscape.json')).then(r=>{if(!r.ok)throw Error('Landschaftsdaten fehlen');return r.json();});vegetation=new Vegetation(scene,landscape,model,lowQuality());
     vegetation.setQuality(lowQuality());
     clock.start();
-    ready=true;$('walk').disabled=false;$('flight').disabled=false;$('progress').value=100;$('loading').hidden=true;startFlight(matchMedia('(prefers-reduced-motion:reduce)').matches);$('status').textContent='Modell bereit';
+    ready=true;$('walk').disabled=false;$('flight').disabled=false;$('progress').value=100;$('loading').hidden=true;
+    const view=new URLSearchParams(location.search).get('blick');
+    if(!cinema&&(view==='giebel'||view==='altar'))goTo(view);
+    else startFlight(matchMedia('(prefers-reduced-motion:reduce)').matches);
+    $('status').textContent='Modell bereit';
   }catch(e){console.error('Sankt Olof loading failed',e);fail('Die 3D-Ansicht konnte nicht geladen werden. Prüfe die Internetverbindung und ob dein Browser WebGL unterstützt.');}
   if(renderer)loop();
 }

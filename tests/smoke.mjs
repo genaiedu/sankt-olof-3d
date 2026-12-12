@@ -1,9 +1,10 @@
+import {fittedCollisions} from '../src/fittings.js';
 import {readFile,stat} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {pointBlocked} from '../src/navigation.js';
 const json=async p=>JSON.parse(await readFile(new URL(p,import.meta.url),'utf8'));
 const raw=await json('../public/assets/collisions.json');
-const boxes=raw.map(b=>({min:{x:b.min[0],y:b.min[2],z:-b.max[1]},max:{x:b.max[0],y:b.max[2],z:-b.min[1]}}));
+const boxes=fittedCollisions(raw).map(b=>({min:{x:b.min[0],y:b.min[2],z:-b.max[1]},max:{x:b.max[0],y:b.max[2],z:-b.min[1]}}));
 // Open portals and the complete central route must remain traversable after Blender changes.
 for(const [name,x,z] of [['Westportal',-10,0],['Südportal',-1,12],['Vorhallentür',-1,6],['Chorbogen',8,0],['Sakristeitür',16,-2.1]])assert.equal(pointBlocked(x,z,boxes),false,name);
 for(const [a,b] of [[[-13,0],[-9.3,0]],[[-9.3,0],[-9.3,3]],[[-9.3,3],[6,3]],[[6,3],[6,0]],[[6,0],[13.5,0]],[[-1,13.5],[-1,3]]]){

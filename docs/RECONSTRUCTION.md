@@ -42,3 +42,9 @@ Beim glTF-Export wird Z-up nach Y-up umgesetzt. Die Kollisionsdaten bleiben in B
 ## Für eine präzisere nächste Fassung erforderlich
 
 Vermessener Grundriss mit Schnitten, Maßreferenzen für Öffnungen und Pfeiler, kalibrierte Fotos oder ein lizenzierter Laserscan/Photogrammetrie-Datensatz sowie freigestellte Detailaufnahmen der Ausstattungsstücke. Bis dahin bleibt die Bezeichnung „interpretative Rekonstruktion“ erforderlich.
+
+## Fotovergleich am 12. Dezember 2026
+
+Für die im Browser dargestellte Südfront wurden die [Aufnahme der Gemeinde](https://www.svenskakyrkan.se/simrishamn/st-olofs-kyrka), [eine zweite Südansicht](https://travelinskane.blogspot.com/2017/04/sankt-olofs-kyrka.html) und `02.jpg` verglichen. Als Maßstab dient die Höhe zwischen Türschwelle und Unterkante der Metallhaube unter dem Kreuz. Die Öffnung mit der Holzfüllung nimmt darin etwa ein Fünftel ein. Die neue Fensterbank, die Doppellanzette mit Rundornament und die Blendnischen folgen diesen Ansichten. Die Maße bleiben Schätzungen aus perspektivischen Bildern.
+
+Die Raumaufnahmen `06.jpg` und [`09.jpg`](https://commons.wikimedia.org/wiki/File:St_Olofs_kyrka_20090622-03.JPG) zeigen die Stellung des Trinitätsaltars von beiden Seiten. Die Höhe der beiden Sockelstufen, der Abstand zum Pfeiler und die Tiefe des Baldachins sind angenähert. Die Anpassungen in `src/fittings.js` gelten für die Webansicht des vorhandenen komprimierten Grundmodells. Beim Austausch des GLB sind die Zuordnung der Materialgruppen und die Ausschnitte der eingebetteten Textur erneut zu prüfen.

@@ -1,9 +1,10 @@
+import {fittedCollisions} from '../src/fittings.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {sampleFlight,flightBlocked,flightCaption,flightClock,FLIGHT_DURATION,FIRST_FLIGHT_DURATION,SECOND_FLIGHT_START} from '../src/flight.js';
 const raw=JSON.parse(await readFile(new URL('../public/assets/collisions.json',import.meta.url),'utf8'));
-const boxes=raw.map(b=>({min:{x:b.min[0],y:b.min[2],z:-b.max[1]},max:{x:b.max[0],y:b.max[2],z:-b.min[1]}}));
+const boxes=fittedCollisions(raw).map(b=>({min:{x:b.min[0],y:b.min[2],z:-b.max[1]},max:{x:b.max[0],y:b.max[2],z:-b.min[1]}}));
 test('chancel arch stays open below a solid wall and engaged vault console',()=>{
   assert(!flightBlocked({x:8,y:2,z:0},boxes),'walkable opening');
   assert(flightBlocked({x:8,y:5.8,z:0},boxes),'solid wall above the lower arch');
@@ -50,14 +51,16 @@ test('added mouldings, canopy supports and doors clear the camera throughout bot
   const {Group,Matrix4}=await import('three');
   const {detailChurch}=await import('../src/architecture.js');
   const group=detailChurch(new Group()),obstacles=[],matrix=new Matrix4();
-  for(const mesh of group.children){
+  group.updateMatrixWorld(true);
+  group.traverse(mesh=>{
+    if(!mesh.isMesh)return;
     mesh.geometry.computeBoundingBox();
-    if(!mesh.isInstancedMesh){obstacles.push(mesh.geometry.boundingBox);continue;}
+    if(!mesh.isInstancedMesh){obstacles.push(mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld));return;}
     for(let i=0;i<mesh.count;i++){
       mesh.getMatrixAt(i,matrix);
-      obstacles.push(mesh.geometry.boundingBox.clone().applyMatrix4(matrix));
+      obstacles.push(mesh.geometry.boundingBox.clone().applyMatrix4(matrix).applyMatrix4(mesh.matrixWorld));
     }
-  }
+  });
   assert(obstacles.length>100);
   for(let t=0;t<=360;t+=.025){
     const p=sampleFlight(t).position;
@@ -92,4 +95,47 @@ test('mobile aerial framing clears all crowns, including intermediate aspect rat
       assert((x+dx*a)**2+(y+dy*a)**2+(z+dz*a)**2>=1,`portrait clearance at ${t}`);
     }
   }
+});
+
+test('the loaded GLB has a clear shrine, a stepped support and a short recessed sound opening',async()=>{
+  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+  const {MeshoptDecoder}=await import('three/addons/libs/meshopt_decoder.module.js');
+  const {Vector3,Box3,Raycaster}=await import('three');
+  const {detailChurch}=await import('../src/architecture.js');
+  const bytes=await readFile(new URL('../public/assets/sankt-olof.glb',import.meta.url));
+  // Decode the actual Meshopt geometry. Only image decoding needs a browser.
+  globalThis.self=globalThis;
+  globalThis.createImageBitmap=async()=>({width:512,height:512,close(){}});
+  let model;
+  try{
+    model=(await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+      .parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')).scene;
+  }finally{delete globalThis.self;delete globalThis.createImageBitmap;}
+  const added=detailChurch(model);
+  model.updateMatrixWorld(true);
+  const ray=new Raycaster();
+  function firstHit(x,y,z,dx,dz){
+    ray.set(new Vector3(x,y,z),new Vector3(dx,0,dz));ray.far=3;
+    return ray.intersectObject(model,true).find(h=>h.object.visible);
+  }
+  const front=(height,offset=.13)=>firstHit(-1+offset,height,13,0,-1);
+  assert(front(7.10).point.z>12.2,'the old low opening is filled');
+  assert(front(7.43).point.z>12.4,'projecting sill');
+  assert(front(8.43).point.z<12.11,'recessed oak');
+  assert(front(10.36,.015).point.z<12.11,'pointed apex');
+  assert(front(10.49,.015).point.z>12.2,'masonry above');
+  assert(front(12.78).point.z<front(12.78,.355).point.z-.08,'top blind arch');
+  const panels=added.getObjectByName('Trinitätsaltar · Bildfelder');
+  const bounds=new Box3().setFromObject(panels);
+  assert(bounds.max.x<1.20&&bounds.min.z<-.4&&Math.abs(bounds.min.z+bounds.max.z)<.001);
+  assert(added.getObjectByName('Trinitätsaltar · Bogen des Baldachins'));
+  assert.equal(firstHit(-.82,2.7,.1,1,0).object,panels,'clear face of the retable');
+  assert(firstHit(-.82,.74,.15,1,0).point.x<0,'altar table');
+  assert(firstHit(-.82,1.30,.15,1,0).point.x>.50,'raised plinth');
+  assert(firstHit(1.23,2.7,0,1,0).point.x>1.40,'clearance behind the shrine');
+  const pier=firstHit(2,2.7,2.12,0,-1);
+  assert(pier.point.z<.60&&pier.object.material.name.startsWith('Kalkputz'),'unobstructed pier');
+  assert.equal(firstHit(1.55,2.7,.98,1,0),undefined,'old panel removed');
+  assert(!flightBlocked(new Vector3(-2.85,1.66,-2.86),boxes));
+  assert(flightBlocked(new Vector3(.1,.8,0),boxes));
 });
