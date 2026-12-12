@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {finish} from './surfaces.js';
+import {archPath} from './arches.js';
 
 // The archived GLB is batched by material. Work in site coordinates, including
 // the node transforms used by Meshopt, before adding the rebuilt fittings.
@@ -122,12 +123,8 @@ const material=(color,kind='',metalness=0,roughness=.86)=>
 
 // Pointed two-centre arch. With rise=radius this is a round-headed niche.
 function arch(cx,r,bottom,top,rise=r*1.3){
-  const a=(rise*rise-r*r)/(2*r), points=[[cx-r,bottom]];
-  for(let i=-20;i<=20;i++){
-    const u=r*i/20;
-    points.push([cx+u,top-rise+Math.sqrt(Math.max(0,(r+a)**2-(Math.abs(u)+a)**2))]);
-  }
-  return [...points,[cx+r,bottom]];
+  return archPath(cx,r,bottom,top,rise).filter((row,i,rows)=>!row.tip||!rows[i-1].tip)
+    .map(({x,y})=>[x,y]);
 }
 function solid(outline,holes,back,front){
   const poly=points=>points.map(([x,y])=>new T.Vector2(x,y));
@@ -138,8 +135,8 @@ function solid(outline,holes,back,front){
 function ring(outer,inner,back,front){
   return solid([...outer,...inner.slice().reverse()],[],back,front);
 }
-const circle=(x,y,r)=>Array.from({length:48},(_,i)=>{
-  const t=i*Math.PI/24;return [x+r*Math.cos(t),y+r*Math.sin(t)];
+const circle=(x,y,r)=>Array.from({length:72},(_,i)=>{
+  const t=i*Math.PI/36;return [x+r*Math.cos(t),y+r*Math.sin(t)];
 });
 
 function bellGable(group,batch,wall){

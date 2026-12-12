@@ -2,61 +2,8 @@ import * as THREE from 'three';
 import {finish} from './surfaces.js';
 import {buildPulpit} from './pulpit.js';
 import {fitChurch} from './fittings.js';
-
-// The wall builder samples a pointed arch at the middle of each strip.
-// Join its two bottom corners to the exact arc at the strip boundaries.
-// Matching only the bearing faces preserves tracery, mouldings and glazing.
-export function smoothReveals(model){
-  const arches=[];
-  function opening(axis,plane,centre,r,top,extra=0){
-    const cuts=[];
-    for(const radius of [r,extra])if(radius)for(let i=-12;i<=12;i++)cuts.push(radius*i/12);
-    const sorted=[...new Set(cuts)].sort((a,b)=>a-b);
-    const a=.345*r, spring=top-1.3*r;
-    const rise=u=>Math.sqrt(Math.max(0,(r+a)**2-(Math.abs(u)+a)**2));
-    const edges=sorted.map((u,i)=>({
-      u, y:spring+rise(u),
-      adjacent:sorted.slice(Math.max(0,i-1),i+2).map(v=>spring+rise((v+u)/2))
-    }));
-    arches.push({axis,plane,centre,r,top,spring,a,edges});
-  }
-  opening('x',-10,0,.9,3.15);
-  for(const z of [-3,3])opening('x',-10,z,.65,6.8);
-  for(const z of [-6,6])for(const x of [-7,-1,5]){
-    if(x===-1&&z===6)opening('z',z,x,1,3.2);
-    else opening('z',z,x,.9,5.9);
-  }
-  for(const z of [-3,3])for(const x of [10.1,14])opening('z',z,x,.775,4.8);
-  opening('x',16,-2.1,.6,2.3);opening('z',3,18.5,.55,2.3);
-  opening('x',21,0,.55,3.5);opening('x',-4,10.3,.775,5.5);
-  opening('x',2,8,.675,5.1);opening('z',12,-1,1.05,3.5,.9);
-
-  const p=new THREE.Vector3();
-  model.updateMatrixWorld(true);
-  model.traverse(o=>{
-    if(!o.isMesh||o.userData.category!=='architecture'||!o.material.name.includes('Kalkputz · CC0'))return;
-    const {position,normal}=o.geometry.attributes;
-    const inverse=o.matrixWorld.clone().invert();
-    for(let i=0;i<position.count;i++){
-      p.fromBufferAttribute(position,i).applyMatrix4(o.matrixWorld);
-      if(p.y<1.38||p.y>6.81)continue;
-      for(const {axis,plane,centre,r,top,spring,a,edges} of arches){
-        if(p.y<spring-.002||p.y>top+.002||Math.abs(Math.abs(p[axis]-plane)-.325)>.002)continue;
-        const u=(axis==='x'?p.z:p.x)-centre;
-        if(Math.abs(u)>r+.002)continue;
-        const edge=edges.find(e=>Math.abs(u-e.u)<.002&&e.adjacent.some(h=>Math.abs(p.y-h)<.002));
-        if(!edge)continue;
-        p.y=edge.y;p.applyMatrix4(inverse);position.setXYZ(i,p.x,p.y,p.z);
-        if(normal.getY(i)<-.99){
-          const slope=-Math.sign(edge.u)*(Math.abs(edge.u)+a)/(r+a);
-          normal.setXYZ(i,axis==='z'?slope:0,-(edge.y-spring)/(r+a),axis==='x'?slope:0);
-        }
-        break;
-      }
-    }
-    position.needsUpdate=normal.needsUpdate=true;
-  });
-}
+import {rebuildVaults} from './vaults.js';
+import {rebuildOpenings} from './arches.js';
 
 // Share geometry and materials across all repeated mouldings and fittings.
 export class Batch {
@@ -100,10 +47,12 @@ function removeOldDrains(model){
 }
 
 export function detailChurch(model,pulpitPhotos=[]){
-  smoothReveals(model);
+  model.updateMatrixWorld(true);
   removeOldDrains(model);
   const group=new THREE.Group();group.name='Maueranschlüsse, Portale und Innenausbau';
   const batch=new Batch(group);
+  rebuildOpenings(model,group,batch);
+  rebuildVaults(model,group);
   fitChurch(model,group,batch);
   buildPulpit(group,batch,pulpitPhotos);
   const mat=(color,kind,roughness=.86,metalness=0)=>finish(new THREE.MeshStandardMaterial({color,roughness,metalness}),kind);
@@ -155,8 +104,13 @@ export function detailChurch(model,pulpitPhotos=[]){
   // Stone thresholds, open leaves recessed along the jambs and strap hinges.
   function portal(x,z,dir,width){
     const at=(u,y,v)=>[x+Math.cos(dir)*u+Math.sin(dir)*v,y,z-Math.sin(dir)*u+Math.cos(dir)*v];
-    for(let j=0;j<3;j++){
-      box(stone,...at((j-1)*width*.36,.003,.55),width*.36-.008,.034,.53,dir);
+    // Continuous paving from the brick floor to the gravel. Even the joints
+    // are flush, with no lip or interrupted strip under the open leaves.
+    const run=.815,drop=.00328,length=Math.hypot(run,drop),w=width*.36;
+    for(let j=-1;j<=1;j++){
+      const tilt=Math.atan2(drop,run);
+      box(stone,...at(j*w,-.00136-.022*Math.cos(tilt),run/2+.022*Math.sin(tilt)),
+        w,.044,length,dir,tilt,0,j?0xf9f6f0:0xffffff);
     }
     for(const s of [-1,1]){
       const u=s*(width/2-.078);

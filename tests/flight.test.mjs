@@ -96,7 +96,7 @@ test('mobile aerial framing clears all crowns, including intermediate aspect rat
   }
 });
 
-test('the loaded GLB has a clear shrine, a stepped support and a short recessed sound opening',async()=>{
+test('reconstructed GLB with portals, vaults, furnishings and bell gable',async t=>{
   const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
   const {MeshoptDecoder}=await import('three/addons/libs/meshopt_decoder.module.js');
   const {Vector3,Box3,Raycaster,Texture}=await import('three');
@@ -117,6 +117,54 @@ test('the loaded GLB has a clear shrine, a stepped support and a short recessed 
     ray.set(new Vector3(x,y,z),new Vector3(dx,0,dz));ray.far=3;
     return ray.intersectObject(model,true).find(h=>h.object.visible);
   }
+  await t.test('clear paved thresholds across the full route, including the former 36 cm plinth',()=>{
+    const surfaces=[];
+    model.traverseVisible(o=>{if(o.isMesh&&o.userData.category!=='landscape')surfaces.push(o);});
+    for(const [x,z,axis,sign] of [[-1,6,'z',1],[-1,12,'z',1],[-10,0,'x',-1]]){
+      const cross=axis==='x'?'z':'x';
+      for(const offset of [-.67,0,.67]){
+        const p=new Vector3(x,.006,z);p[cross]+=offset;p[axis]-=sign*.86;
+        const dir=new Vector3();dir[axis]=sign;
+        ray.set(p,dir);ray.far=1.72;
+        assert(!ray.intersectObjects(surfaces,false).length,'no above-floor obstruction at '+p.toArray());
+      }
+      for(const d of [-.42,-.01,.01,.28,.33,.52,.81]){
+        const p=new Vector3(x,.48,z);p[axis]+=d*sign;
+        ray.set(p,new Vector3(0,-1,0));ray.far=.5;
+        const floor=ray.intersectObjects(surfaces,false)[0];
+        const expected=z===6||d<0?.00028:.00028-.00328*d/.815;
+        assert(floor&&Math.abs(floor.point.y-expected)<.0002,'continuous paving at '+p.toArray());
+      }
+    }
+  });
+  await t.test('the installed soffits follow both circular arcs all the way to the spring',()=>{
+    const wall=added.getObjectByName('Mauerwerk und Bogenlaibungen');
+    for(const [x,z,axis,r,top] of [[-1,6,'z',1,3.2],[-1,12,'z',1.05,3.5],[-10,0,'x',.9,3.15],
+        [8,0,'x',2.4,4.7],[16,-2.1,'x',.60,2.3],[5,6,'z',.9,5.9],[14,-3,'z',.775,4.8]]){
+      for(const f of [-.998,-.979,-.96,-.77,-.32,-.01,.05,.44,.84,.97,.99,.998]){
+        const p=new Vector3(x,top-1.3*r-.03,z);p[axis==='x'?'z':'x']+=r*f;
+        ray.set(p,new Vector3(0,1,0));ray.far=4;
+        const hit=ray.intersectObject(wall,false)[0];
+        const radius=1.345*r,dx=(Math.abs(f)+.345)*r;
+        assert(hit&&Math.abs(Math.hypot(dx,hit.point.y-top+1.3*r)-radius)<.0006,'radius at '+p.toArray());
+      }
+    }
+    ray.far=3;
+  });
+  await t.test('continuous vaulted ceilings and smoothly shaded masonry ribs',()=>{
+    for(const name of ['Bemalte Gewölbekappen','Kreuzrippen und Schildbögen','Gurtbögen und helle Fugen','Bogenprofile und Maßwerk']){
+      const mesh=added.getObjectByName(name),v=new Vector3();
+      const {normal,position}=mesh.geometry.attributes;
+      assert(position.count>1000);
+      for(let i=0;i<normal.count;i++)assert(Math.abs(v.fromBufferAttribute(normal,i).lengthSq()-1)<.0001);
+    }
+    for(const x of [-7,-1,5,10,14])for(const z of x>8?[0]:[-3,3]){
+      ray.set(new Vector3(x,1,z),new Vector3(0,1,0));ray.far=7;
+      const apex=ray.intersectObject(added.getObjectByName('Bemalte Gewölbekappen'),false)[0];
+      assert(apex&&Math.abs(apex.point.y-(x>8?6:7.3))<.001);
+    }
+    ray.far=3;
+  });
   const front=(height,offset=.13)=>firstHit(-1+offset,height,13,0,-1);
   assert(front(7.10).point.z>12.2,'the old low opening is filled');
   assert(front(7.43).point.z>12.4,'projecting sill');

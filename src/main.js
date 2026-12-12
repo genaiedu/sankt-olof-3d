@@ -95,6 +95,9 @@ const stations={
   overview:{label:'Außenansicht',pos:[-26,11.4,26],look:[1,5.9,1.8],tag:'Architektur',title:'Ein auffälliger Umriss.',text:'Weiße Wände, rote Dächer und gestufte Giebel prägen den heutigen Bau. Die ältesten Teile sind Chor und Sakristei.'},
   nave:{label:'Im Langhaus',pos:[-7,1.66,3],look:[12,2.4,0],tag:'Der Kirchenraum',title:'Zwei Schiffe. Ein Raum.',text:'Das im 15. Jahrhundert hinzugefügte Langhaus hat zwei Schiffe. Pfeiler tragen die Gewölbe. Ihre Bemalung ist hier ornamental angenähert; genaue Motive lassen sich in den Fotografien prüfen.'},
   choir:{label:'Im Chor',pos:[10.9,1.66,0],look:[15,3,0],tag:'Der Hochaltar',title:'Bilder erzählen Glauben.',text:'Der spätmittelalterliche Flügelaltar zeigt die Kreuzigung und Heilige. Seine Front erscheint im Modell als fotografische Fläche. Der Chor gehört zu den ältesten erhaltenen Bauteilen.'},
+  portal:{label:'Vor dem Südportal',pos:[-1.42,1.66,16.75],look:[-1,1.78,12],tag:'Südportal',title:'Unter dem Glockengiebel',text:'Mehrere gestaffelte Spitzbögen rahmen den Eingang. Durch die offenen Türen blickt man quer durch die Vorhalle bis ins Langhaus.'},
+  vorhalle:{label:'In der Vorhalle',pos:[-.67,1.66,10.26],look:[-1,1.68,6],tag:'Am Südportal',title:'Vom Kirchhof ins Langhaus',text:'Die Vorhalle verbindet den Kirchhof mit dem südlichen Schiff. Hinter dem inneren Spitzbogen öffnet sich der Blick zu den beiden Mittelpfeilern.'},
+  westportal:{label:'Vor dem Westportal',pos:[-14.6,1.66,.35],look:[-10,1.74,0],tag:'Auf dem Kirchhof',title:'Das Westportal',text:'Durch das Westportal blickt man entlang der Mittelachse der Kirche. Die beiden Pfeiler teilen das Langhaus in zwei Schiffe.'},
   giebel:{label:'Am Glockengiebel',pos:[2.45,10.75,28.2],look:[-1,9.35,12.2],tag:'Südportal',title:'Die Öffnung im Giebel.',text:'Hinter dem Spitzbogen sitzen zwei Felder aus Holzlamellen. Darüber ist ein rundes Ornament zu erkennen. Die kleineren Bögen daneben sind Nischen im Mauerwerk.'},
   kanzel:{label:'An der Kanzel',...pulpitView,tag:'Am Chorbogen',title:'Die Kanzel',text:'Über den Aufgang an der Wand gelangt man in den Kanzelkorb. Zwischen den hellen Pilastern stehen vergoldete Figuren in Bogennischen. Der breite Schalldeckel darüber lenkt die Stimme ins Langhaus.'},
   altar:{label:'Am Trinitätsaltar',pos:[-4.13,1.66,-2.76],look:[.86,1.91,0],tag:'Im Langhaus',title:'Der Gnadenstuhl.',text:'Vor dem östlichen Mittelpfeiler steht der Trinitätsaltar. Gottvater hält den gekreuzigten Christus vor sich. Die Bildfelder des Schreins zeigen Ausschnitte einer Fotografie von Hans A. Rosbach.'},
@@ -201,7 +204,7 @@ function goTo(key) {
   if(mode==='orbit'){controls.target.fromArray(s.look);controls.update();}
   $('view-label').textContent=s.label;$('context-label').textContent=s.tag;$('context-title').textContent=s.title;$('context-text').textContent=s.text;
   for(const b of document.querySelectorAll('[data-place]')){const active=b.dataset.place===key;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}
-  setInteriorLighting(!outside);viewport.focus({preventScroll:true});updateMap();
+  setInteriorLighting(insideBuilding(camera.position));viewport.focus({preventScroll:true});updateMap();
   // On small screens standpoints live below the viewer: bring the selected view into reach.
   if(innerWidth<=760&&stage.getBoundingClientRect().bottom<120)stage.scrollIntoView({block:'start',behavior:'instant'});
 }
@@ -312,7 +315,7 @@ async function init(){
     clock.start();
     ready=true;$('walk').disabled=false;$('flight').disabled=false;$('progress').value=100;$('loading').hidden=true;
     const view=new URLSearchParams(location.search).get('blick');
-    if(!cinema&&(view==='giebel'||view==='altar'||view==='kanzel'))goTo(view);
+    if(!cinema&&Object.hasOwn(stations,view))goTo(view);
     else startFlight(matchMedia('(prefers-reduced-motion:reduce)').matches);
     $('status').textContent='Modell bereit';
   }catch(e){console.error('Sankt Olof loading failed',e);fail('Die 3D-Ansicht konnte nicht geladen werden. Prüfe die Internetverbindung und ob dein Browser WebGL unterstützt.');}
