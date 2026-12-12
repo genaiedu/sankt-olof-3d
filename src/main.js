@@ -21,6 +21,8 @@ import { fittedCollisions } from './fittings.js';
 import { Vegetation } from './vegetation.js';
 import { clockText, nextDate, solarEvents, steeringStep } from './daylight.js';
 import { sampleFlight, flightCaption, flightClock, FLIGHT_DURATION } from './flight.js';
+import { photoFilm } from './photo-film.js';
+import { createScore } from './score.js';
 import { setupPhotos } from './photos.js';
 import { blendInterior, interiorLightValues } from './interior-lighting.js';
 
@@ -46,9 +48,9 @@ applyReading();
 for (const d of document.querySelectorAll('dialog')) {
   d.querySelector('.close').addEventListener('click', () => d.close());
   d.addEventListener('click', (e) => { if (e.target === d) { const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close(); } });
-  d.addEventListener('close', () => clearInput());
+  d.addEventListener('close', () => {clearInput();clock?.getDelta();syncMusic();});
 }
-function openDialog(id) { clearInput(); if(document.pointerLockElement)document.exitPointerLock();$(id).showModal(); }
+function openDialog(id) { clearInput(); if(document.pointerLockElement)document.exitPointerLock();$(id).showModal();syncMusic(); }
 $('sources-open').onclick=() => openDialog('sources-dialog');
 $('flight-sources').onclick=() => openDialog('sources-dialog');
 $('compare-open').onclick=goPhotos;
@@ -70,7 +72,24 @@ let ready=false,mode='orbit',place='overview',yaw=0,pitch=0,indoors=false,frameC
 let playing=false,skyMinute=-1,turnVelocity=0,timeElapsed=0,interiorBlend=0;
 let flightTime=0,flightPaused=true,flightStartDate=prefs.date;
 const keys=new Set();const pressedMoves=new Set();const windowLights=[],nightLights=[];let colliders=[];
+let stillFilm=null;
 const viewport=$('viewport');const stage=document.querySelector('.stage');
+// Sound is optional and is loaded only when a local track is supplied.
+const musicFile=document.querySelector('meta[name="film-score"]')?.content;
+const musicButton=$('score-button');
+let music;
+function prepareScore(){
+  if(musicFile&&!music){
+    const audio=new Audio();
+    audio.preload='auto';
+    music=createScore(audio,musicButton,FLIGHT_DURATION);
+    audio.src=asset(musicFile);
+  }
+}
+function movieRunning(){
+  return mode==='flight'&&!flightPaused&&sceneVisible&&!document.hidden&&!document.querySelector('dialog[open]');
+}
+function syncMusic(){ music?.sync(flightTime,movieRunning()); }
 let hideTimer;
 function showControls(){
   stage.classList.remove('unobstructed');
@@ -161,7 +180,7 @@ function frameLens(){
 }
 function setMode(next) {
   if(mode==='flight'&&next!=='flight'){flightPaused=true;pauseTime();}
-  mode=next;showControls();controls.enabled=next==='orbit';clearInput();document.body.classList.toggle('tour-view',next==='flight');document.body.classList.remove('explore-view');$('free-intro').hidden=true;
+  mode=next;musicButton.hidden=next!=='flight'||!music;showControls();if(controls)controls.enabled=next==='orbit';clearInput();document.body.classList.toggle('tour-view',next==='flight');document.body.classList.remove('explore-view');$('free-intro').hidden=true;
   for(const id of ['time','clock-input','date','time-play','time-speed'])$(id).disabled=next==='flight';for(const b of document.querySelectorAll('[data-sky]'))b.disabled=next==='flight';
   $('flight').textContent=next==='flight'?(flightPaused?'Flug fortsetzen':'Flug pausieren'):'Rundflug';$('flight').setAttribute('aria-pressed',String(next==='flight'&&!flightPaused));
   $('walk').hidden=next==='walk';$('orbit').hidden=next==='orbit';$('walking-tools').hidden=next!=='walk';$('touch-pad').hidden=next!=='walk'||(!matchMedia('(pointer:coarse)').matches&&innerWidth>760);
@@ -170,28 +189,43 @@ function setMode(next) {
   if(next==='orbit'&&document.pointerLockElement)document.exitPointerLock();
 }
 function updateFlight(dt){
-  if(!flightPaused&&!document.querySelector('dialog[open]'))flightTime=Math.min(flightTime+dt,FLIGHT_DURATION);
-  const frame=sampleFlight(flightTime,camera.aspect);camera.position.copy(frame.position);setLook(frame.look.toArray());
-  const clockFrame=flightClock(flightStartDate,flightTime);prefs.time=clockFrame.time;const dateChanged=prefs.date!==clockFrame.date;prefs.date=clockFrame.date;if(dateChanged||Math.floor(prefs.time)!==skyMinute)applyLight();
-  $('view-label').textContent=`Rundflug ${frame.flight} von 2 · Sankt Olof`;
-  const caption=flightCaption(frame.leg,flightTime);
-  if($('flight-text').textContent!==caption.text){
+  if(movieRunning())flightTime=Math.min(flightTime+dt,FLIGHT_DURATION);
+  syncMusic();
+  let caption;
+  if(stillFilm){
+    caption=stillFilm(flightTime);
+    $('view-label').textContent='Fotofilm · 3D auf diesem Gerät nicht verfügbar';
+  }else{
+    const frame=sampleFlight(flightTime,camera.aspect);camera.position.copy(frame.position);setLook(frame.look.toArray());
+    const clockFrame=flightClock(flightStartDate,flightTime);prefs.time=clockFrame.time;const dateChanged=prefs.date!==clockFrame.date;prefs.date=clockFrame.date;if(dateChanged||Math.floor(prefs.time)!==skyMinute)applyLight();
+    $('view-label').textContent=`Rundflug ${frame.flight} von 2 · Sankt Olof`;
+    caption=flightCaption(frame.leg,flightTime);
+    const inside=insideBuilding(camera.position)&&camera.position.y<7.5;if(inside!==indoors)setInteriorLighting(inside);
+    viewport.dataset.flightLeg=String(frame.leg);viewport.dataset.flightNumber=String(frame.flight);
+  }
+  if($('flight-text').textContent!==caption.text||$('flight-title').textContent!==caption.title){
     $('flight-title').textContent=caption.title;
     $('flight-text').textContent=caption.text;
   }
   $('flight-caption').style.opacity=flightPaused?1:caption.opacity;
-  const inside=insideBuilding(camera.position)&&camera.position.y<7.5;if(inside!==indoors)setInteriorLighting(inside);
-  viewport.dataset.flightTime=flightTime.toFixed(3);viewport.dataset.flightLeg=String(frame.leg);viewport.dataset.flightNumber=String(frame.flight);viewport.dataset.flightPaused=String(flightPaused);
-  if(frame.done)finishFlight();
+  viewport.dataset.flightTime=flightTime.toFixed(3);viewport.dataset.flightPaused=String(flightPaused);
+  if(flightTime>=FLIGHT_DURATION&&!flightPaused)finishFlight();
 }
 function startFlight(paused=false){
-  if(!ready)return;delete viewport.dataset.flightComplete;flightStartDate=prefs.date;prefs.time=300;applyLight();flightTime=0;flightPaused=paused;setMode('flight');$('view-label').textContent='Rundflug 1 von 2 · Sankt Olof';$('time-speed').value=String(1440/FLIGHT_DURATION);
+  if(!ready)return;prepareScore();delete viewport.dataset.flightComplete;flightStartDate=prefs.date;prefs.time=300;applyLight();flightTime=0;flightPaused=paused;setMode('flight');$('view-label').textContent='Rundflug 1 von 2 · Sankt Olof';$('time-speed').value=String(1440/FLIGHT_DURATION);
   if(paused)pauseTime();else startTime();updateFlight(0);updateMap();
 }
 function finishFlight(){
-  flightPaused=true;setMode('walk');place='walk';document.body.classList.add('explore-view');$('view-label').textContent='Dein eigener Weg · am Westportal';$('free-intro').hidden=false;$('help').textContent='↑ / ↓ gehen · ← / → drehen';viewport.dataset.flightComplete='true';viewport.dataset.flightPaused='true';viewport.focus({preventScroll:true});savePrefs();updateMap();
+  flightPaused=true;
+  if(stillFilm){
+    showControls();playing=false;musicButton.hidden=true;
+    $('flight').textContent='Film erneut starten';$('flight').setAttribute('aria-pressed','false');
+    viewport.dataset.flightComplete='true';viewport.dataset.flightPaused='true';
+    return;
+  }
+  setMode('walk');place='walk';document.body.classList.add('explore-view');$('view-label').textContent='Dein eigener Weg · am Westportal';$('free-intro').hidden=false;$('help').textContent='↑ / ↓ gehen · ← / → drehen';viewport.dataset.flightComplete='true';viewport.dataset.flightPaused='true';viewport.focus({preventScroll:true});savePrefs();updateMap();
 }
-$('flight').onclick=()=>{if(mode!=='flight'){startFlight();return;}flightPaused=!flightPaused;showControls();if(flightPaused)pauseTime();else startTime();$('flight').textContent=flightPaused?'Flug fortsetzen':'Flug pausieren';$('flight').setAttribute('aria-pressed',String(!flightPaused));};
+$('flight').onclick=()=>{if(mode!=='flight'||flightTime>=FLIGHT_DURATION){startFlight();return;}flightPaused=!flightPaused;syncMusic();showControls();if(flightPaused)pauseTime();else startTime();$('flight').textContent=flightPaused?'Flug fortsetzen':'Flug pausieren';$('flight').setAttribute('aria-pressed',String(!flightPaused));};
 $('explore').onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();goTo('overview');};
 function goTo(key) {
   if(!ready)return;
@@ -231,7 +265,7 @@ function toggleScreen(){
   else if(document.fullscreenEnabled)enterScreen();
   else stage.scrollIntoView({block:'start'});
 }
-$('fullscreen').onclick=toggleScreen;
+$('fullscreen').onclick=()=>{music?.unlock();toggleScreen();};
 $('opening-screen').hidden=!document.fullscreenEnabled||query.has('blick');
 $('opening-screen').onclick=enterScreen;
 document.addEventListener('fullscreenchange',()=>{
@@ -241,12 +275,16 @@ document.addEventListener('fullscreenchange',()=>{
   $('fullscreen').title=active?'Vollbild beenden (F)':'Vollbild (F)';
 });
 viewport.addEventListener('click',()=>{
-  if(ready&&mode==='flight'&&!document.fullscreenElement)enterScreen();
+  if(ready&&mode==='flight'){
+    music?.unlock();
+    if(!document.fullscreenElement)enterScreen();
+  }
 });
 document.addEventListener('keydown',e=>{
   if(mode!=='flight'||!ready||!sceneVisible||e.repeat||e.altKey||e.ctrlKey||e.metaKey||
      document.querySelector('dialog[open]')||e.target.closest('input,select,textarea,[contenteditable]'))return;
-  if(e.code==='KeyF')toggleScreen();
+  if(e.code==='KeyF'){music?.unlock();toggleScreen();}
+  else if(e.code==='KeyM')music?.toggle();
   else if(e.code==='KeyT')$('flight-caption').hidden=!$('flight-caption').hidden;
   else if(e.code==='Space'&&!e.target.closest('button,a,summary')){
     e.preventDefault();$('flight').click();
@@ -297,7 +335,7 @@ function stepWalk(dt) {
 }
 function loop(){
   requestAnimationFrame(loop);if(!renderer||document.hidden||!sceneVisible)return;
-  const elapsed=Math.min(clock.getDelta(),.25),dt=Math.min(elapsed,.05);
+  const delta=clock.getDelta(),elapsed=mode==='flight'&&frameCount>0?delta:Math.min(delta,.25),dt=Math.min(elapsed,.05);
   if(playing&&mode!=='flight'&&ready&&!document.querySelector('dialog[open]')){
     prefs.time+=elapsed*Number($('time-speed').value);timeElapsed+=elapsed;
     if(prefs.time>=1440){prefs.time-=1440;prefs.date=nextDate(prefs.date);}
@@ -311,12 +349,42 @@ function loop(){
   if(composer)composer.render();else renderer.render(scene,camera);frameCount++;
   if(performance.now()-lastStats>1600){viewport.dataset.fps=(frameCount*1000/(performance.now()-lastStats)).toFixed(1);frameCount=0;$('status').textContent=ready?(mode==='walk'?(indoors?'Im Kirchenraum':'Auf dem Kirchhof'):'Modell bereit'):'Modell lädt';lastStats=performance.now();}
 }
+function startStillFilm(){
+  stillFilm=photoFilm(viewport,asset,FLIGHT_DURATION);
+  document.body.classList.add('still-film');
+  viewport.setAttribute('aria-label','Fotofilm mit Originalaufnahmen. Leertaste für Pause, F für Vollbild, T für Titel.');
+  $('loading').hidden=true;$('flight').disabled=false;
+  $('status').textContent='Fotofilm · WebGL 2 ist nicht verfügbar';
+  ready=true;
+  clock=new THREE.Clock();
+  startFlight();
+  stage.classList.add('unobstructed');
+  automaticScreen();
+  function tick(){
+    requestAnimationFrame(tick);
+    const elapsed=clock.getDelta();
+    if(movieRunning())updateFlight(elapsed);
+  }
+  tick();
+}
 async function init(){
   try{
-    renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+    const canvas=document.createElement('canvas');
+    const context=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
+    if(!context){
+      if(Object.hasOwn(stations,query.get('blick'))&&!cinema){
+        fail('Diese 3D-Ansicht benötigt WebGL 2. Alternativ kannst du die Kirche im Fotofilm ansehen.');
+        const link=document.createElement('a');
+        link.href='./';link.textContent='Zum Fotofilm';link.className='text-link';
+        $('load-text').after(link,document.createElement('br'));
+        return;
+      }
+      return startStillFilm();
+    }
+    renderer=new THREE.WebGLRenderer({canvas,context,antialias:true,alpha:false,powerPreference:'high-performance'});
     renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     viewport.append(renderer.domElement);renderer.domElement.setAttribute('aria-hidden','true');
-    renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;$('loading').hidden=false;fail('Die Grafikverbindung wurde unterbrochen. Bitte lade die Seite neu oder wähle eine sparsame Grafikqualität.');});
+    renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;pauseScene();$('loading').hidden=false;fail('Die Grafikverbindung wurde unterbrochen. Bitte lade die Seite neu oder wähle eine sparsame Grafikqualität.');});
     scene=new THREE.Scene();scene.fog=new THREE.FogExp2('#c7d8e1',.00485);
     camera=new THREE.PerspectiveCamera(58,1,.09,1800);camera.rotation.order='YXZ';camera.position.fromArray(stations.overview.pos);camera.lookAt(...stations.overview.look);
     composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));ao=new AlphaAwareSSAOPass(scene,camera,512,512,12);ao.kernelRadius=.46;ao.minDistance=.00065;ao.maxDistance=.018;composer.addPass(ao);bloom=new UnrealBloomPass(new THREE.Vector2(512,512),.085,.46,1.45);composer.addPass(bloom);
@@ -331,7 +399,7 @@ async function init(){
       const p=new THREE.PointLight('#ffe8cb',0,20,2);p.name='Warme Innenbeleuchtung bei Nacht';p.position.set(x,y,z);p.userData.strength=power*.76;p.shadow.mapSize.set(512,512);p.shadow.camera.near=.15;p.shadow.camera.far=20;p.shadow.normalBias=.035;p.shadow.bias=-.0001;nightLights.push(p);scene.add(p);
     }
     clock=new THREE.Clock();applyQuality();applyLight();new ResizeObserver(resize).observe(viewport);window.addEventListener('resize',resize);
-    new IntersectionObserver(entries=>{sceneVisible=entries[0].isIntersecting;clock.getDelta();if(!sceneVisible)pauseScene();},{threshold:0}).observe(stage);
+
     const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);pmrem=new THREE.PMREMGenerator(renderer);
     const environmentPromise=new HDRLoader().loadAsync(asset('textures/daylight.hdr')).then(hdr=>{const env=pmrem.fromEquirectangular(hdr);scene.environment=env.texture;hdr.dispose();pmrem.dispose();}).catch(()=>{ /* Hemisphere and local lights remain a usable fallback. */ });
     const landscapePromise=fetch(asset('landscape.json')).then(r=>{if(!r.ok)throw Error('Landschaftsdaten fehlen');return r.json();});
@@ -367,7 +435,7 @@ async function init(){
   }catch(e){console.error('Sankt Olof loading failed',e);fail('Die 3D-Ansicht konnte nicht geladen werden. Prüfe die Internetverbindung und ob dein Browser WebGL unterstützt.');}
   if(renderer)loop();
 }
-function pauseTime(){playing=false;$('time-play').setAttribute('aria-pressed','false');$('time-play').textContent='Zeitraffer starten';savePrefs();}
+function pauseTime(){music?.sync(flightTime,false);playing=false;$('time-play').setAttribute('aria-pressed','false');$('time-play').textContent='Zeitraffer starten';if(!stillFilm)savePrefs();}
 function startTime(){playing=true;$('time-play').setAttribute('aria-pressed','true');$('time-play').textContent='Zeitraffer pausieren';}
 function selectTime(value){pauseTime();prefs.time=THREE.MathUtils.clamp(value,0,1439);applyLight();savePrefs();}
 $('time').addEventListener('input',e=>selectTime(Number(e.target.value)));
@@ -376,7 +444,7 @@ $('date').addEventListener('change',e=>{if(/^20\d\d-\d\d-\d\d$/.test(e.target.va
 $('time-play').onclick=()=>{if(playing)pauseTime();else startTime();};
 for(const b of document.querySelectorAll('[data-sky]'))b.onclick=()=>{const events=solarEvents(prefs.date);selectTime({dawn:events.sunrise+8,day:780,sunset:events.sunset-8,night:1350}[b.dataset.sky]);};
 if(innerWidth<850)$('time-controls').open=false;
-function pauseScene(){pauseTime();clearInput();if(mode==='flight'){flightPaused=true;showControls();$('flight').textContent='Flug fortsetzen';$('flight').setAttribute('aria-pressed','false');viewport.dataset.flightPaused='true';}}
+function pauseScene(){pauseTime();clearInput();if(mode==='flight'&&flightTime<FLIGHT_DURATION){flightPaused=true;showControls();$('flight').textContent='Flug fortsetzen';$('flight').setAttribute('aria-pressed','false');viewport.dataset.flightPaused='true';}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pauseScene();clock?.getDelta();}});
 
 // A direct link keeps its requested viewpoint. A normal visit begins at
@@ -386,4 +454,9 @@ if(!location.hash){
   window.scrollTo(0,0);
   viewport.focus({preventScroll:true});
 }
+new IntersectionObserver(entries=>{
+  sceneVisible=entries[0].isIntersecting;
+  clock?.getDelta();
+  if(!sceneVisible&&ready)pauseScene();
+},{threshold:0}).observe(stage);
 init();

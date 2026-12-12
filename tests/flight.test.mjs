@@ -319,3 +319,42 @@ test('explanatory titles track the camera, including both new views',()=>{
     assert(caption.title.includes(name)&&caption.opacity>.5);
   }
 });
+
+import {createScore} from '../src/score.js';
+import {photoFrame,shots} from '../src/photo-film.js';
+
+test('devices without WebGL use a timed film with local photo sources',async()=>{
+  const files=new Set();
+  for(let t=0;t<=FLIGHT_DURATION;t+=.25){
+    const shot=photoFrame(t,FLIGHT_DURATION);
+    assert(shot.title&&shot.text&&shot.at>=0&&shot.at<shots.length);
+    assert(shot.progress>=0&&shot.progress<=1);
+    files.add(shot.file);
+  }
+  assert(files.size>=14);
+  for(const name of files){
+    const data=await readFile(new URL('../public/assets/'+name,import.meta.url));
+    assert(data[0]===255&&data[1]===216);
+  }
+});
+
+test('a blocked score starts at the current shot, follows pauses and ends with the camera',async()=>{
+  const button={label:{},classList:{toggle(){}},querySelector(){return this.label;},setAttribute(name,val){this[name]=val;}};
+  const audio={paused:true,readyState:2,currentTime:0,attempts:0,addEventListener(){},
+    async play(){if(this.attempts++===0)throw new DOMException('Gesture required','NotAllowedError');this.paused=false;},
+    pause(){this.paused=true;}};
+  const score=createScore(audio,button,FLIGHT_DURATION);
+  score.sync(0,true);
+  await new Promise(resolve=>setImmediate(resolve));
+  score.sync(16,true);assert.equal(audio.attempts,1);
+  assert.equal(button.label.textContent,'Musik an');
+  score.unlock();await Promise.resolve();
+  assert.equal(audio.currentTime,16);assert.equal(audio.paused,false);
+  score.sync(21,true);assert.equal(audio.currentTime,21);
+  score.sync(21,false);assert.equal(audio.paused,true);
+  score.sync(21,true);await Promise.resolve();assert.equal(audio.paused,false);
+  score.toggle();score.sync(84,true);assert.equal(audio.paused,true);
+  score.toggle();await Promise.resolve();assert.equal(audio.currentTime,84);
+  score.sync(FLIGHT_DURATION,true);assert.equal(audio.paused,true);
+  score.sync(0,true);await Promise.resolve();assert.equal(audio.currentTime,0);
+});
