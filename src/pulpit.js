@@ -4,6 +4,7 @@ import {finish} from './surfaces.js';
 
 // Local +u points right when viewed from the nave, +d out from the panel.
 // The open side faces the stairs along the east wall. All heights are estimates.
+export const pulpitView={pos:[1.82,1.66,3.31],look:[6.71,3.01,4.27]};
 const X=6.76,Z=4.60,step=Math.PI/4,west=-2*step;
 const point=(a,u,y,d)=>new T.Vector3(X+Math.cos(a)*u+Math.sin(a)*d,y,Z-Math.sin(a)*u+Math.cos(a)*d);
 const paint=(color,metalness=0,roughness=.76)=>finish(new T.MeshStandardMaterial({color,roughness,metalness}));
@@ -46,12 +47,14 @@ export function buildPulpit(parent,batch,photos=[]){
   // Leave the photos intact. Map the four corners of each carved field
   // separately so neither the wall nor adjacent pilasters enter the frame.
   const surfaces=photos.map(map=>map&&finish(new T.MeshStandardMaterial({
-    map,roughness:.81,emissiveMap:map,emissive:new T.Color(.12,.105,.08)
+    map,vertexColors:true,roughness:.81,emissiveMap:map,emissive:new T.Color(.12,.105,.08)
   })));
-  function relief(a,image,corners,u,y,d,w,h,depth=0){
+  function relief(a,image,corners,u,y,d,w,h,depth=0,gain=1){
     const mat=surfaces[image];
     if(!mat)return;
     const g=new T.PlaneGeometry(w,h,12,16),{position:p,uv}=g.attributes;
+    // Balance the dark niche on the oblique, shaded side of the source photo.
+    g.setAttribute('color',new T.BufferAttribute(new Float32Array(p.count*3).fill(gain),3));
     for(let i=0;i<p.count;i++){
       const s=uv.getX(i),t=uv.getY(i);
       const mix=j=>(1-s)*corners[j]+s*corners[j+2];
@@ -138,7 +141,7 @@ export function buildPulpit(parent,batch,photos=[]){
     trim(a,bone,0,2.075,.802,.455,.762,.025);
     trim(a,slate,0,2.075,.817,.402,.735,.012);
     const [image,uv]=saints[i+1];
-    relief(a,image,uv,0,2.075,.824,.399,.734,.039);
+    relief(a,image,uv,0,2.075,.824,.399,.734,.039,i===-1?1.64:1);
     for(const s of [-1,1]){
       trim(a,ochre,s*.224,2.075,.813,.05,.779,.059);
       trim(a,gold,s*.208,2.075,.843,.031,.759,.033);

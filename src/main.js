@@ -14,6 +14,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { pointBlocked } from './navigation.js';
 import { Atmosphere } from './atmosphere.js';
 import { restoreMaterials } from './surfaces.js';
+import { pulpitView } from './pulpit.js';
 import { detailChurch } from './architecture.js';
 import { fittedCollisions } from './fittings.js';
 import { Vegetation } from './vegetation.js';
@@ -95,7 +96,7 @@ const stations={
   nave:{label:'Im Langhaus',pos:[-7,1.66,3],look:[12,2.4,0],tag:'Der Kirchenraum',title:'Zwei Schiffe. Ein Raum.',text:'Das im 15. Jahrhundert hinzugefügte Langhaus hat zwei Schiffe. Pfeiler tragen die Gewölbe. Ihre Bemalung ist hier ornamental angenähert; genaue Motive lassen sich in den Fotografien prüfen.'},
   choir:{label:'Im Chor',pos:[10.9,1.66,0],look:[15,3,0],tag:'Der Hochaltar',title:'Bilder erzählen Glauben.',text:'Der spätmittelalterliche Flügelaltar zeigt die Kreuzigung und Heilige. Seine Front erscheint im Modell als fotografische Fläche. Der Chor gehört zu den ältesten erhaltenen Bauteilen.'},
   giebel:{label:'Am Glockengiebel',pos:[2.45,10.75,28.2],look:[-1,9.35,12.2],tag:'Südportal',title:'Die Öffnung im Giebel.',text:'Hinter dem Spitzbogen sitzen zwei Felder aus Holzlamellen. Darüber ist ein rundes Ornament zu erkennen. Die kleineren Bögen daneben sind Nischen im Mauerwerk.'},
-  kanzel:{label:'An der Kanzel',pos:[2.06,1.66,2.81],look:[6.71,2.78,4.23],tag:'Am Chorbogen',title:'Die Kanzel',text:'Über den Aufgang an der Wand gelangt man in den Kanzelkorb. Zwischen den hellen Pilastern stehen vergoldete Figuren in Bogennischen. Der breite Schalldeckel darüber lenkt die Stimme ins Langhaus.'},
+  kanzel:{label:'An der Kanzel',...pulpitView,tag:'Am Chorbogen',title:'Die Kanzel',text:'Über den Aufgang an der Wand gelangt man in den Kanzelkorb. Zwischen den hellen Pilastern stehen vergoldete Figuren in Bogennischen. Der breite Schalldeckel darüber lenkt die Stimme ins Langhaus.'},
   altar:{label:'Am Trinitätsaltar',pos:[-4.13,1.66,-2.76],look:[.86,1.91,0],tag:'Im Langhaus',title:'Der Gnadenstuhl.',text:'Vor dem östlichen Mittelpfeiler steht der Trinitätsaltar. Gottvater hält den gekreuzigten Christus vor sich. Die Bildfelder des Schreins zeigen Ausschnitte einer Fotografie von Hans A. Rosbach.'},
   font:{label:'Am Taufstein',pos:[-5.7,1.66,-3.2],look:[-7.8,1.1,-3],tag:'Die Ausstattung',title:'Ein Gefäß für einen Anfang.',text:'Der Kirchenführer datiert den Taufstein vermutlich ins frühe 12. Jahrhundert. Die Form ist im Modell vereinfacht. Die hier gewählte Position und die Raummaße sind Annäherungen.'}
 };

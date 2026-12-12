@@ -139,7 +139,18 @@ test('the loaded GLB has a clear shrine, a stepped support and a short recessed 
   assert(firstHit(5.2,.54,4.6,1,0).point.x<6.7,'pendant');
   assert(firstHit(5.2,3.65,4.6,1,0).point.x>7.5,'open air below the sounding board');
   assert(firstHit(5.2,4.55,4.6,1,0).point.x<5.9,'projecting canopy');
-  const visitor=new Vector3(2.06,1.66,2.81);
+  const {pulpitView}=await import('../src/pulpit.js');
+  const {PerspectiveCamera}=await import('three');
+  const visitor=new Vector3(...pulpitView.pos);
+  const lens=new PerspectiveCamera(58,1.57,.09,1800);
+  lens.position.copy(visitor);lens.lookAt(...pulpitView.look);lens.updateMatrixWorld();
+  for(const [x,z] of [[6.154,3.994],[5.903,4.6],[6.76,3.743]]){
+    const finial=new Vector3(x,5.345,z);
+    assert(finial.clone().project(lens).y<.91,'keep the crest below the top edge');
+    ray.set(visitor,finial.sub(visitor).normalize());ray.far=7;
+    const hit=ray.intersectObject(model,true).find(h=>h.object.visible);
+    assert(hit.object.name.startsWith('Kanzel'),'chandelier clears the finials');
+  }
   assert(!flightBlocked(visitor,boxes,.24));
   for(const [x,y,z] of [[6.16,2.1,4],[5.93,2.1,4.6],[6.1,4.895,3.94]]){
     ray.set(visitor,new Vector3(x,y,z).sub(visitor).normalize());ray.far=7;
