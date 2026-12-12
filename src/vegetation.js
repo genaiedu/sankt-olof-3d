@@ -183,12 +183,41 @@ function planting(group,plan,data,model){
   batch.build(false);return shrubs;
 }
 
+// The original bare branch skeleton sometimes sticks out high above the
+// foliage. Taper only the outer forks into the same crown envelope used for
+// the leaf cards. This keeps the trunk bases and collision positions fixed.
+function fitBranches(model,trees){
+  const p=new THREE.Vector3();
+  model.traverse(o=>{
+    if(!o.isMesh||!o.material.name.includes('Baumrinde'))return;
+    const pos=o.geometry.attributes.position,inv=o.matrixWorld.clone().invert();
+    for(let i=0;i<pos.count;i++){
+      p.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
+      let nearest,dist=Infinity;
+      for(const tree of trees){
+        const d=(p.x-tree.x)**2+(p.z+tree.y)**2;
+        if(d<dist){dist=d;nearest=tree;}
+      }
+      const {x,y,radius,crownZ}=nearest;
+      const dy=p.y-crownZ;
+      if(dy<-radius*.63)continue;
+      const rho=Math.sqrt(dist+(dy/.81)**2)/radius;
+      if(rho<.56)continue;
+      const f=(.56+.21*Math.tanh((rho-.56)/.21))/rho;
+      p.set(x+(p.x-x)*f,crownZ+dy*f,-y+(p.z+y)*f).applyMatrix4(inv);
+      pos.setXYZ(i,p.x,p.y,p.z);
+    }
+    pos.needsUpdate=true;
+  });
+}
+
 export class Vegetation{
   constructor(scene,data,model,low){
     this.group=new THREE.Group();this.group.name='Kirchhof und Kulturlandschaft';scene.add(this.group);
     this.dusk={value:0};this.wind={value:0};
     let grass;
     model.traverse(o=>{if(o.isMesh&&o.material.name.includes('Gras ·'))grass=o.material;});
+    fitBranches(model,data.trees);
     const plan=createGrounds(this.group,data,grass,this.dusk,low);
     treeLines(this.group,plan);
     const shrubs=planting(this.group,plan,data,model);
@@ -222,7 +251,7 @@ export class Vegetation{
       const bound=Math.max(1,Math.hypot(x,y,z)),rad=t.radius/bound;
       const size=(.78+.61*r())*(bush?t.radius*.81:Math.min(1.09,t.radius*.39));
       const color=new THREE.Color(varieties[t.seed%varieties.length]).multiplyScalar((bush?.7:.89)*(.86+.33*y+.33*r()));
-      foliage.push([t.x+x*rad,t.crownZ+y*rad*.8,-t.y+z*rad,size,size*.94,r()*tau,(r()-.5)*2.12,(r()-.5)*2.3,color]);
+      foliage.push([t.x+x*rad,t.crownZ+y*rad*(.74+.09*Math.sin(t.seed)),-t.y+z*rad,size,size*.94,r()*tau,(r()-.5)*2.12,(r()-.5)*2.3,color]);
     }
     this.leafCount=foliage.length;
     this.leaves=scatter(this.group,new THREE.PlaneGeometry(),this.material,'Verzweigte Laubkronen',foliage,true);

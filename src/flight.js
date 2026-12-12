@@ -60,7 +60,7 @@ function slope(i) {
   const a=spans[i-1]/FLIGHT_STOPS[i-1].seconds,b=spans[i]/FLIGHT_STOPS[i].seconds;
   return 2*a*b/(a+b);
 }
-export function sampleFlight(seconds){
+export function sampleFlight(seconds,aspect=16/9){
   const t=MathUtils.clamp(seconds,0,FLIGHT_DURATION);
   let i=0;
   while(i<knots-1&&t>=times[i+1]-1e-9)i++;
@@ -73,6 +73,19 @@ export function sampleFlight(seconds){
   const pan=values=>cubic(values[i],values[i+1],duration*tangent(values,i),duration*tangent(values,i+1),u);
   const yaw=pan(headings),pitch=pan(elevations),r=2.5*Math.cos(pitch);
   const look=new Vector3(r*Math.cos(yaw),2.5*Math.sin(pitch),r*Math.sin(yaw)).add(position);
+  // Use more working distance on tall screens. Fade the offset away well
+  // before the doors so the aisles and all interior marks stay identical.
+  const aerial=1-MathUtils.smoothstep(t,56,73)
+    +MathUtils.smoothstep(t,170,187)*(1-MathUtils.smoothstep(t,216,234));
+  const narrow=1-MathUtils.smoothstep(aspect,.44,1.18);
+  const pullback=narrow*aerial;
+  if(pullback>0){
+    const view=look.clone().sub(position).normalize();
+    const centre=new Vector3(3.9,5.9,1.5);
+    position.addScaledVector(position.clone().sub(new Vector3(3.9,1,1.5)),.60*pullback);
+    view.lerp(centre.sub(position).normalize(),.79*pullback).normalize();
+    look.copy(position).addScaledVector(view,2.5);
+  }
   return {position,look,leg:i,flight:t<FIRST_FLIGHT_DURATION?1:2,done:t>=FLIGHT_DURATION};
 }
 export function flightClock(date,seconds){

@@ -76,3 +76,20 @@ test('camera velocity remains continuous at every waypoint',async()=>{
     assert(a.distanceTo(b)<.01,`Change of speed at ${t} s`);
   }
 });
+
+test('mobile aerial framing clears all crowns, including intermediate aspect ratios',async()=>{
+  const {trees}=JSON.parse(await readFile(new URL('../public/assets/landscape.json',import.meta.url),'utf8'));
+  for(let t=0;t<=360;t+=.025){
+    const wide=sampleFlight(t).position,phone=sampleFlight(t,.4).position;
+    if(wide.equals(phone))continue;
+    assert(wide.y>7,'the route through the building stays unchanged');
+    // Minimize the ellipsoidal distance along the entire pullback segment.
+    for(const tree of trees){
+      const h=tree.radius+2,v=tree.radius*.8+2;
+      const x=(wide.x-tree.x)/h,y=(wide.y-tree.crownZ)/v,z=(wide.z+tree.y)/h;
+      const dx=(phone.x-wide.x)/h,dy=(phone.y-wide.y)/v,dz=(phone.z-wide.z)/h;
+      const a=Math.max(0,Math.min(1,-(x*dx+y*dy+z*dz)/(dx*dx+dy*dy+dz*dz)));
+      assert((x+dx*a)**2+(y+dy*a)**2+(z+dz*a)**2>=1,`portrait clearance at ${t}`);
+    }
+  }
+});

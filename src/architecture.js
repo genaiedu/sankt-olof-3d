@@ -103,9 +103,29 @@ export class Batch {
   }
 }
 
+// Both older north downpipes partly protruded through the plaster. Remove
+// just their tubes from the combined ironwork before fitting the new runs.
+function removeOldDrains(model){
+  const point=new THREE.Vector3();
+  model.traverse(o=>{
+    if(!o.isMesh||o.userData.category!=='architecture'||o.material.name!=='Schmiedeeisen')return;
+    const g=o.geometry,idx=g.index.array,kept=[];
+    const drain=i=>{
+      point.fromBufferAttribute(g.attributes.position,i).applyMatrix4(o.matrixWorld);
+      const {x,y,z}=point;
+      return (Math.abs(x+9.4)<.05||Math.abs(x-7.5)<.05)&&(y<.24||y>6.89)&&y<7.68&&y>.17&&Math.abs(z+6.31)<.112;
+    };
+    for(let i=0;i<idx.length;i+=3){
+      if(!drain(idx[i])||!drain(idx[i+1])||!drain(idx[i+2]))kept.push(idx[i],idx[i+1],idx[i+2]);
+    }
+    g.setIndex(kept);
+  });
+}
+
 export function detailChurch(model){
   smoothReveals(model);
   seatBlindArches(model);
+  removeOldDrains(model);
   const group=new THREE.Group();group.name='Maueranschlüsse, Portale und Innenausbau';
   const batch=new Batch(group);
   const mat=(color,kind,roughness=.86,metalness=0)=>finish(new THREE.MeshStandardMaterial({color,roughness,metalness}),kind);

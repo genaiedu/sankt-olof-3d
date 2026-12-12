@@ -155,7 +155,7 @@ function frameLens(){
   const p=camera.position;
   const wide=THREE.MathUtils.smoothstep(p.y,2.4,12);
   const portrait=1-THREE.MathUtils.smoothstep(camera.aspect,.55,1.36);
-  const target=mode==='walk'?58:mode==='orbit'?49+portrait*21:58-wide*12+portrait*(8+wide*11);
+  const target=mode==='walk'?58:mode==='orbit'?49+portrait*34:58-wide*12+portrait*(8+wide*27);
   if(Math.abs(camera.fov-target)>.0001){camera.fov=target;camera.updateProjectionMatrix();}
 }
 function setMode(next) {
@@ -170,7 +170,7 @@ function setMode(next) {
 }
 function updateFlight(dt){
   if(!flightPaused&&!document.querySelector('dialog[open]'))flightTime=Math.min(flightTime+dt,FLIGHT_DURATION);
-  const frame=sampleFlight(flightTime);camera.position.copy(frame.position);setLook(frame.look.toArray());
+  const frame=sampleFlight(flightTime,camera.aspect);camera.position.copy(frame.position);setLook(frame.look.toArray());
   const clockFrame=flightClock(flightStartDate,flightTime);prefs.time=clockFrame.time;const dateChanged=prefs.date!==clockFrame.date;prefs.date=clockFrame.date;if(dateChanged||Math.floor(prefs.time)!==skyMinute)applyLight();
   $('view-label').textContent=`Rundflug ${frame.flight} von 2 · Sankt Olof`;
   const caption=flightCaption(frame.leg,flightTime);if($('flight-text').textContent!==caption.text){$('flight-text').textContent=caption.text;fitFlightText();}$('flight-caption').style.opacity=flightPaused?1:caption.opacity;

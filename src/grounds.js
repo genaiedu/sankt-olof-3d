@@ -9,7 +9,7 @@ const paths=[
   [2.28,[-49,3],[-36,3],[-33,3],[-31,0],[-13,0],[-10,0]],
   [1.73,[-31,-25],[-31,25]], [1.72,[-31,15],[-13,15],[-8,9]],
   [1.7,[-31,-13],[-12,-13],[-10,-8]], [1.68,[-16.5,15],[-16.5,25]],
-  [1.84,[9,46],[9,25],[9,9.2]], [1.7,[17,-25],[17,-5.7]],
+  [1.84,[9,46],[9,25],[9,9.2]], [1.7,[17,-25],[17,-12],[16.1,-8.5],[16.1,-5.7]],
   [1.95,[28,-45],[28,25]],[1.74,[-31,-25],[28,-25]],
   [1.73,[-31,25],[28,25]],[2.46,[-1,14.4],[-1,12]],
   [1.23,[18.5,5.9],[18.5,3.2]], [1.5,[23,-4],[28,-4],[31,-6.9]],
@@ -54,7 +54,8 @@ function yardPlan(data,low){
   const n=low?1024:2048;
   const path=mask(n,112,'black'),ao=mask(n/2,112,'white');
   const ring=data.pathPolylines[0].points.slice(0,-1).map(([x,y])=>[x,-y]);
-  const loop=[...ring,ring[0],ring[1]];
+  // Leave the small tree at (18, -7) in turf, clear of the junction.
+  const loop=[...ring.map(([x,z])=>[x,(x===19||x===10)&&z<0?z+.29:z]),ring[0],ring[1]];
   // Paint all shoulders first. A later branch cannot cut its outline
   // through an earlier stretch of gravel at a junction.
   for(const [extra,color] of [[.27,'#262626'],[.11,'#626262'],[0,'#c7c7c7'],[-.13,'white']]){
