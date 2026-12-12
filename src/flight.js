@@ -19,7 +19,7 @@ const second=[
   [[-8,22,-24],[0,5.5,0],12],[[-25,17,-8],[-5,6,0],10],[[-24,13.5,23],[-3,6.6,7],6],
   [[-9,6,22],[-1,5.8,11],6],[[-1,2.15,18],[-1,2,11],4],[[-1,1.85,13.5],[-1,2,8],5],
   [[-1,1.85,11],[-1,2,6],3],[[-1,1.9,7],[-1,2.5,3],5],[[-1,1.9,5],[5,4,3],6],
-  [[-1,2.1,3],[7,4,0],5],[[5.8,2.15,3],[14,3,0],5],[[6,2.1,0],[14,3,0],8],
+  [[-1,2.1,3],[6.65,2.85,4.25],5],[[5.8,2.15,3],[14,3,2],5],[[6,2.1,0],[14,3,0],8],
   [[11.3,2.1,0],[14.8,3.1,1.1],8],[[10.4,2.2,0],[2,5,3],4],[[6,2.2,0],[-1,4,-3],6],
   [[6,2.2,-3],[-1,4,-3],6],[[0,2.3,-3],[-3,5.8,1],6],[[-.5,2.3,-3],[6,4,0],4],
   [[6,2.2,-3],[4,5.5,3],5],[[6,2.2,3],[-6,3,3],6],[[-4,2.15,3],[-9.3,2,0],5],
@@ -71,7 +71,10 @@ export function sampleFlight(seconds,aspect=16/9){
   // Interpolating aim points can whip the lens around as the target crosses
   // the camera. Interpolate unwrapped pan and tilt angles independently.
   const pan=values=>cubic(values[i],values[i+1],duration*tangent(values,i),duration*tangent(values,i+1),u);
-  const yaw=pan(headings),pitch=pan(elevations),r=2.5*Math.cos(pitch);
+  // Gently track the pulpit on the night approach, with zero angular
+  // velocity from this offset at both ends of the aisle.
+  const glance=i===SECOND_FLIGHT_START+12?Math.sin(Math.PI*u)**2:0;
+  const yaw=pan(headings)+.239*glance,pitch=pan(elevations)+.052*glance,r=2.5*Math.cos(pitch);
   const look=new Vector3(r*Math.cos(yaw),2.5*Math.sin(pitch),r*Math.sin(yaw)).add(position);
   // Use more working distance on tall screens. Fade the offset away well
   // before the doors so the aisles and all interior marks stay identical.

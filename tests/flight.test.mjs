@@ -2,7 +2,7 @@ import {fittedCollisions} from '../src/fittings.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {sampleFlight,flightBlocked,flightCaption,flightClock,FLIGHT_DURATION,FIRST_FLIGHT_DURATION,SECOND_FLIGHT_START} from '../src/flight.js';
+import {FLIGHT_STOPS,sampleFlight,flightBlocked,flightCaption,flightClock,FLIGHT_DURATION,FIRST_FLIGHT_DURATION,SECOND_FLIGHT_START} from '../src/flight.js';
 const raw=JSON.parse(await readFile(new URL('../public/assets/collisions.json',import.meta.url),'utf8'));
 const boxes=fittedCollisions(raw).map(b=>({min:{x:b.min[0],y:b.min[2],z:-b.max[1]},max:{x:b.max[0],y:b.max[2],z:-b.min[1]}}));
 test('chancel arch stays open below a solid wall and engaged vault console',()=>{
@@ -69,7 +69,6 @@ test('added mouldings, canopy supports and doors clear the camera throughout bot
 });
 
 test('camera velocity remains continuous at every waypoint',async()=>{
-  const {FLIGHT_STOPS}=await import('../src/flight.js');
   let t=0;
   for(const stop of FLIGHT_STOPS.slice(0,-2)){
     t+=stop.seconds;
@@ -100,7 +99,7 @@ test('mobile aerial framing clears all crowns, including intermediate aspect rat
 test('the loaded GLB has a clear shrine, a stepped support and a short recessed sound opening',async()=>{
   const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
   const {MeshoptDecoder}=await import('three/addons/libs/meshopt_decoder.module.js');
-  const {Vector3,Box3,Raycaster}=await import('three');
+  const {Vector3,Box3,Raycaster,Texture}=await import('three');
   const {detailChurch}=await import('../src/architecture.js');
   const bytes=await readFile(new URL('../public/assets/sankt-olof.glb',import.meta.url));
   // Decode the actual Meshopt geometry. Only image decoding needs a browser.
@@ -111,7 +110,7 @@ test('the loaded GLB has a clear shrine, a stepped support and a short recessed 
     model=(await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
       .parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')).scene;
   }finally{delete globalThis.self;delete globalThis.createImageBitmap;}
-  const added=detailChurch(model);
+  const added=detailChurch(model,[new Texture(),new Texture()]);
   model.updateMatrixWorld(true);
   const ray=new Raycaster();
   function firstHit(x,y,z,dx,dz){
@@ -136,6 +135,17 @@ test('the loaded GLB has a clear shrine, a stepped support and a short recessed 
   const pier=firstHit(2,2.7,2.12,0,-1);
   assert(pier.point.z<.60&&pier.object.material.name.startsWith('Kalkputz'),'unobstructed pier');
   assert.equal(firstHit(1.55,2.7,.98,1,0),undefined,'old panel removed');
+  assert(firstHit(5.2,.35,4.6,1,0).point.x>7.5,'no post below the bowl');
+  assert(firstHit(5.2,.54,4.6,1,0).point.x<6.7,'pendant');
+  assert(firstHit(5.2,3.65,4.6,1,0).point.x>7.5,'open air below the sounding board');
+  assert(firstHit(5.2,4.55,4.6,1,0).point.x<5.9,'projecting canopy');
+  const visitor=new Vector3(2.06,1.66,2.81);
+  assert(!flightBlocked(visitor,boxes,.24));
+  for(const [x,y,z] of [[6.16,2.1,4],[5.93,2.1,4.6],[6.1,4.895,3.94]]){
+    ray.set(visitor,new Vector3(x,y,z).sub(visitor).normalize());ray.far=7;
+    const hit=ray.intersectObject(model,true).find(h=>h.object.visible);
+    assert.equal(hit.object.name,'Kanzel · Bildfelder','open sightline to a figure or medallion');
+  }
   const view=new Vector3(-4.13,1.66,-2.76);
   assert(!flightBlocked(view,boxes,.24));
   for(const z of [-.18,0,.18]){
@@ -144,4 +154,15 @@ test('the loaded GLB has a clear shrine, a stepped support and a short recessed 
     assert.equal(hit.object.name,panels.name,'the view of the central figure is open');
   }
   assert(flightBlocked(new Vector3(.1,.8,0),boxes));
+});
+
+test('the night flight frames the pulpit as it reaches the eastern pier',async()=>{
+  const {Vector3}=await import('three');
+  const leg=SECOND_FLIGHT_START+12;
+  const t=FLIGHT_STOPS.slice(0,leg).reduce((a,p)=>a+p.seconds,0)+FLIGHT_STOPS[leg].seconds/2;
+  const {position,look}=sampleFlight(t);
+  const towards=look.sub(position);
+  assert(towards.angleTo(new Vector3(6.7,2.72,4.36).sub(position))<.055);
+  assert(flightBlocked(new Vector3(7.11,.61,2.82),boxes),'stairs have a collider');
+  assert(!flightBlocked(new Vector3(6.7,.32,4.9),boxes),'old support was removed');
 });

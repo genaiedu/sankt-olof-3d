@@ -39,7 +39,7 @@ function endShift(x){
 export function fittedCollisions(rows){
   const result=[];
   for(const row of rows){
-    if(row.name==='Trinitätsaltarsockel')continue;
+    if(['Trinitätsaltarsockel','Kanzelstütze','Kanzelkorb'].includes(row.name))continue;
     let {name,min,max}=row;
     if(['Sitzbank','Banklehne','Bankwange'].includes(name)){
       const x=(min[0]+max[0])/2;
@@ -51,6 +51,10 @@ export function fittedCollisions(rows){
     result.push({name,min,max});
   }
   result.push(
+    {name:'Kanzel · Aufgang',min:[6.73,-3.96,0],max:[7.575,-2.46,2.79]},
+    {name:'Kanzel · Korb',min:[5.84,-5.52,.88],max:[7.575,-3.68,2.80]},
+    {name:'Kanzel · Lesepult',min:[5.62,-4.58,2.8],max:[6.72,-3.72,3.24]},
+    {name:'Kanzel · Schalldeckel',min:[5.75,-5.60,4.14],max:[7.575,-3.60,5.36]},
     {name:'Trinitätsaltar · Mensa',min:[-.18,-.84,0],max:[1.21,.84,.99]},
     {name:'Trinitätsaltar · Aufbau',min:[.51,-.78,.99],max:[1.21,.78,1.59]},
     {name:'Trinitätsaltar · Schrein',min:[.47,-.59,1.59],max:[1.20,.59,4.23]});
@@ -95,7 +99,11 @@ function clearOriginal(model){
     }else if(name.startsWith('Roter Ziegelboden'))o.visible=false;
     else if(name==='Messing'||name==='Dunkles Eichenholz'||name.startsWith('Bank')){
       edit(o,p=>(p.x>1.88&&p.x<2.15&&p.y>1.16&&p.y<4.64&&p.z>-.06&&p.z<1.56)
-        ||inPew(p.x,p.y,p.z),p=>{
+        ||inPew(p.x,p.y,p.z)
+        ||(p.x>5.54&&p.x<7.86&&p.z>3.74&&p.z<6.06&&(
+          (name.startsWith('Bankfassung')&&p.y>1.3&&p.y<4.42)||
+          (name==='Dunkles Eichenholz'&&p.y<1.61)||
+          (name==='Messing'&&p.y>2.51&&p.y<2.67))),p=>{
           if(p.y<1.14&&Math.abs(p.z)<.5&&endShift(p.x)){
             p.z+=Math.sign(p.z)*endShift(p.x);return true;
           }
@@ -178,7 +186,7 @@ function bellGable(group,batch,wall){
   box(sill,0,7.398,12.431,1.83,.07,.07);
   part(g,'Rücklage der Schallöffnung',solid(arch(0,.68,7.54,10.45),[],11.868,11.937),shadow);
   const tracery=[ring(arch(0,.664,7.54,10.43),arch(0,.606,7.54,10.356),11.928,12.062)];
-  const eyes=[];
+  const eyes=[],slats=[];
   for(const s of [-1,1]){
     const x=s*.302;
     const aperture=arch(x,.256,7.57,9.523,.375);eyes.push(aperture);
@@ -187,7 +195,7 @@ function bellGable(group,batch,wall){
     // A small rake towards the outside sheds water and catches the light.
     const a=(.375**2-.256**2)/(2*.256);
     for(let i=0;i<20;i++){
-      const lo=7.575+i*.098,hi=Math.min(lo+.092,9.522);
+      const lo=7.575+i*.098,hi=Math.min(lo+.081,9.522);
       const left=[],right=[];
       for(let j=0;j<=4;j++){
         const y=lo+(hi-lo)*j/4,v=Math.max(0,y-9.148);
@@ -197,9 +205,19 @@ function bellGable(group,batch,wall){
       const slat=solid([...left,...right.reverse()],[],11.964,12.037);
       const p=slat.attributes.position;
       for(let j=0;j<p.count;j++)p.setZ(j,p.getZ(j)-.32*(p.getY(j)-lo-.046));
-      slat.computeVertexNormals();tracery.push(slat);
+      slat.computeVertexNormals();slats.push(slat);
     }
   }
+  // The upper return of each louvre is sheltered by the one above it.
+  // Bake that local shade into the slat material even in diffuse light.
+  const slatMaterial=finish(new T.MeshStandardMaterial({color:'#a76a37',roughness:.82}),'louvre',true,{},`
+    float h=(vSite.y-7.575)/.098;
+    float detail=1.-smoothstep(.26,.65,fwidth(h));
+    float edgeLight=1.13-.70*smoothstep(.04,.82,fract(h));
+    float fibre=texture2D(uGrain,vec2(vSite.x*.35,vSite.y*1.6)).g;
+    diffuseColor.rgb*=mix(.72,edgeLight,detail)*(.87+.26*fibre);
+  `);
+  part(g,'Eichenlamellen',mergeGeometries(slats),slatMaterial);
   const eye=circle(0,9.812,.243);
   tracery.push(solid(circle(0,9.812,.306),[eye],11.94,12.086));
   part(g,'Rundornament und Doppellanzette',mergeGeometries(tracery),wood);

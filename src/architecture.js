@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {finish} from './surfaces.js';
+import {buildPulpit} from './pulpit.js';
 import {fitChurch} from './fittings.js';
 
 // The wall builder samples a pointed arch at the middle of each strip.
@@ -98,12 +99,13 @@ function removeOldDrains(model){
   });
 }
 
-export function detailChurch(model){
+export function detailChurch(model,pulpitPhotos=[]){
   smoothReveals(model);
   removeOldDrains(model);
   const group=new THREE.Group();group.name='Maueranschlüsse, Portale und Innenausbau';
   const batch=new Batch(group);
   fitChurch(model,group,batch);
+  buildPulpit(group,batch,pulpitPhotos);
   const mat=(color,kind,roughness=.86,metalness=0)=>finish(new THREE.MeshStandardMaterial({color,roughness,metalness}),kind);
   const pipe=mat('#4b4943','',.46,.48),oak=mat('#67402b','timber'),lime=mat('#e2dbca','lime'),
     stone=mat('#a39988','rock'),dark=mat('#403b32','timber'),paint=mat('#37504c','timber'),
@@ -174,19 +176,8 @@ export function detailChurch(model){
   for(let i=-2;i<=2;i++)box(dark,-1,6.14,9+i*1.03,5.62,.175,.13);
   for(const sign of [-1,1])box(oak,-1+sign*2.59,6,9,.195,.22,5.48);
 
-  // The canopy, organ and retable need visible load paths to the floor or wall.
-  for(const dx of [-.54,.54]){
-    box(paint,6.7+dx,3.44,5.54,.105,1.83,.146);
-    box(oak,6.7+dx,4.03,5.37,.11,.105,.67,0,-.52);
-    box(paint,-9.21,.22,-3+dx*2.8,.51,.44,.28);
-  }
-  for(const [h,r,m] of [[1.32,.81,oak],[1.41,.94,gold],[1.52,.93,ivory],[2.44,.93,ivory],[4.155,1.06,gold],[4.46,1.03,oak]]){
-    batch.add('Kanzelgesimse','oct',m,6.7,h,4.9,2*r,.075,2*r);
-  }
-  for(let i=0;i<8;i++){
-    const a=i*Math.PI/4;
-    rod(gold,6.7+.9*Math.cos(a),1.99,4.9+.9*Math.sin(a),.045,.93,.045);
-  }
+  // Support the organ and retable.
+  for(const dx of [-.54,.54])box(paint,-9.21,.22,-3+dx*2.8,.51,.44,.28);
   box(dark,15.14,1.89,0,.37,1.23,2.64);
   box(oak,15.12,2.38,0,.36,.15,4.98);
   box(gold,14.921,2.414,0,.057,.044,4.99);
