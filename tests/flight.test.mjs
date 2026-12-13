@@ -9,7 +9,7 @@ import {fittedCollisions} from '../src/fittings.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {FLIGHT_STOPS,flightRoute,sampleFlight,flightBlocked,flightCaption,flightClock,FLIGHT_DURATION,FIRST_FLIGHT_DURATION,SECOND_FLIGHT_START} from '../src/flight.js';
+import {FLIGHT_STOPS,flightRoute,sampleFlight,flightBlocked,flightCaption,flightClock,FLIGHT_DURATION,FIRST_FLIGHT_DURATION,SECOND_FLIGHT_START,ROOF_START,THIRD_FLIGHT_START} from '../src/flight.js';
 const raw=JSON.parse(await readFile(new URL('../public/assets/collisions.json',import.meta.url),'utf8'));
 const boxes=fittedCollisions(raw).map(b=>({min:{x:b.min[0],y:b.min[2],z:-b.max[1]},max:{x:b.max[0],y:b.max[2],z:-b.min[1]}}));
 test('chancel arch stays open below a solid wall and engaged vault console',()=>{
@@ -18,8 +18,8 @@ test('chancel arch stays open below a solid wall and engaged vault console',()=>
   assert(raw.some(b=>b.name==='Chorbogen · wandgebundene Gewölbekonsole'));
   for(const x of [-4,2])assert(flightBlocked({x,y:2,z:0},boxes),'both central piers remain');
 });
-test('two different flights use opposite portals without intersecting solids or spinning abruptly',()=>{
-  const doors=[[],[]];let previousDirection;
+test('three flights use opposite portals and cross the roofs without collisions or abrupt spins',()=>{
+  const doors=[[],[],[]];let previousDirection;
   for(let t=0;t<=FLIGHT_DURATION;t+=.025){
     const {position:p,look,leg,flight}=sampleFlight(t);assert(!flightBlocked(p,boxes),`Drone collision at ${t}: ${p.toArray()}`);assert(p.distanceTo(look)>1.5);
     const direction=look.clone().sub(p).normalize();if(previousDirection)assert(direction.angleTo(previousDirection)/.025<Math.PI/6,'no abrupt camera spin');previousDirection=direction;
@@ -27,15 +27,19 @@ test('two different flights use opposite portals without intersecting solids or 
     if(door&&doors[flight-1].at(-1)!==door)doors[flight-1].push(door);
     const caption=flightCaption(leg,t);assert(caption.text&&caption.text.length<65);assert(caption.opacity>=0&&caption.opacity<=1);
   }
-  assert.deepEqual(doors,[['west','south'],['south','west']]);
+  assert.deepEqual(doors,[['west','south'],['south','west'],[]]);
   assert(sampleFlight(FIRST_FLIGHT_DURATION-.001).position.distanceTo(sampleFlight(FIRST_FLIGHT_DURATION+.001).position)<.02);
   assert.equal(sampleFlight(FIRST_FLIGHT_DURATION).leg,SECOND_FLIGHT_START);
+  assert.equal(ROOF_START,360);
+  assert.equal(sampleFlight(ROOF_START).flight,3);
+  assert.equal(sampleFlight(ROOF_START).leg,THIRD_FLIGHT_START);
+  assert(sampleFlight(ROOF_START-.001).position.distanceTo(sampleFlight(ROOF_START+.001).position)<.01);
   const end=sampleFlight(FLIGHT_DURATION);assert(end.done);for(const [i,n] of [-11.5,1.66,0].entries())assert(Math.abs(end.position.toArray()[i]-n)<1e-8);for(const [i,n] of [-9,1.66,0].entries())assert(Math.abs(end.look.toArray()[i]-n)<1e-8);
   assert(end.position.distanceTo(sampleFlight(FLIGHT_DURATION-.025).position)<.001,'camera decelerates to visitor eye height');
 });
-test('exactly 24 hours pass during both flights, ending at 05:00 the next day',()=>{
+test('exactly 24 hours pass during all three flights, ending at 05:00 the next day',()=>{
   assert.deepEqual(flightClock('2026-12-31',0),{date:'2026-12-31',time:300});
-  assert.deepEqual(flightClock('2026-12-31',FIRST_FLIGHT_DURATION),{date:'2026-12-31',time:1020});
+  assert.deepEqual(flightClock('2026-12-31',FIRST_FLIGHT_DURATION),{date:'2026-12-31',time:780});
   assert.deepEqual(flightClock('2026-12-31',FLIGHT_DURATION),{date:'2027-01-01',time:300});
   assert.deepEqual(flightClock('2026-12-31',FLIGHT_DURATION+10),{date:'2027-01-01',time:300});
 });
@@ -61,7 +65,7 @@ test('the south porch tree has continuous, renderable wood from the turf into th
   assert(heights.every((y,i)=>!i||y-heights[i-1]<.25),'gap along the trunk');
 });
 
-test('both complete flight curves keep clear of tree crowns including projecting leaves',async()=>{
+test('all three flight curves keep clear of tree crowns including projecting leaves',async()=>{
   const {trees}=JSON.parse(await readFile(new URL('../public/assets/landscape.json',import.meta.url),'utf8'));
   trees.push(porchTree);
   // Leaves extend beyond the crown's sampling ellipsoid. Add two metres for
@@ -76,7 +80,7 @@ test('both complete flight curves keep clear of tree crowns including projecting
   }
 });
 
-test('added mouldings, canopy supports and doors clear the camera throughout both tours',async()=>{
+test('added mouldings, canopy supports and doors clear the camera throughout all tours',async()=>{
   const {Group,Matrix4}=await import('three');
   const {detailChurch}=await import('../src/architecture.js');
   const group=detailChurch(new Group()),obstacles=[],matrix=new Matrix4();
@@ -91,7 +95,7 @@ test('added mouldings, canopy supports and doors clear the camera throughout bot
     }
   });
   assert(obstacles.length>100);
-  for(let t=0;t<=360;t+=.025){
+  for(let t=0;t<=FLIGHT_DURATION;t+=.025){
     const p=sampleFlight(t).position;
     assert(!flightBlocked(p,obstacles),`Added detail at ${t} s`);
   }
@@ -111,7 +115,7 @@ test('camera velocity remains continuous at every waypoint',async()=>{
 test('mobile aerial framing clears all crowns, including intermediate aspect ratios',async()=>{
   const {trees}=JSON.parse(await readFile(new URL('../public/assets/landscape.json',import.meta.url),'utf8'));
   trees.push(porchTree);
-  for(let t=0;t<=360;t+=.025){
+  for(let t=0;t<=FLIGHT_DURATION;t+=.025){
     const wide=sampleFlight(t).position,phone=sampleFlight(t,.4).position;
     if(wide.equals(phone))continue;
     assert(wide.y>7,'the route through the building stays unchanged');
@@ -143,6 +147,21 @@ test('reconstructed GLB with portals, vaults, furnishings and bell gable',async 
   const added=detailChurch(model,Array.from({length:4},()=>new Texture()));
   model.updateMatrixWorld(true);
   const ray=new Raycaster();
+  await t.test('the third flight really passes over each roof, clearing tiles, steps and cross',()=>{
+    for(const aspect of [16/9,.4]){
+      const seen=new Set();
+      for(const t of [374.28,380.4,386.52,396,415.36,436.28,440,445,447,450.36,451,494.48,502.92,509.80]){
+        const {position:p}=sampleFlight(t,aspect);
+        if(p.x < -11 || p.x>22 || p.z < -7 || p.z>13)continue;
+        ray.set(new Vector3(p.x,60,p.z),new Vector3(0,-1,0));ray.far=60;
+        const top=ray.intersectObject(model,true).find(h=>h.object.visible);
+        if(!top||top.point.y<5)continue;
+        assert(p.y>top.point.y+1.5,'roof clearance at '+t+' s');
+        seen.add(p.z>6.3?'porch':p.x<8?'nave':p.x<16?'choir':'sacristy');
+      }
+      assert.deepEqual([...seen].sort(),['choir','nave','porch','sacristy']);
+    }
+  });
   function firstHit(x,y,z,dx,dz){
     ray.set(new Vector3(x,y,z),new Vector3(dx,0,dz));ray.far=3;
     return ray.intersectObject(model,true).find(h=>h.object.visible);
@@ -504,7 +523,7 @@ test('the night flight frames the pulpit as it reaches the eastern pier',async()
 
 test('explanatory titles track the camera, including both new views',()=>{
   const keys=new Set();
-  for(let second=0;second<360;second+=.1){
+  for(let second=0;second<FLIGHT_DURATION;second+=.1){
     const {leg}=sampleFlight(second);
     const {title,text,opacity}=flightCaption(leg,second);
     assert(title&&text&&title!==text);
@@ -512,7 +531,7 @@ test('explanatory titles track the camera, including both new views',()=>{
     assert(opacity>=0&&opacity<=1);
     keys.add(title);
   }
-  assert(keys.size>=30);
+  assert(keys.size>=47);
   assert.equal(flightCaption(0,0).opacity,1);
   assert.equal(flightCaption(0,0).title,'Sankt Olof');
   for(const [leg,name] of [[15,'Taufstein'],[SECOND_FLIGHT_START+12,'Kanzel'],[SECOND_FLIGHT_START+19,'Orgel']]){
@@ -561,6 +580,40 @@ test('a blocked score starts at the current shot, follows pauses and ends with t
   score.sync(0,true);await Promise.resolve();assert.equal(audio.currentTime,0);
 });
 
+test('measured musical accents stay attached to landmarks with and without photographs',()=>{
+  for(const shots of [[],matches]){
+    const route=flightRoute(shots);
+    for(const [t,i] of [[17.28,1],[28.16,2],[66.88,6],[108.92,13],[138.08,16],
+      [187.28,25],[219.4,29],[292.08,41],[333.8,47],[357.4,52],
+      [374.28,55],[400.36,59],[436.28,63],[450.36,65],[494.48,70],[531.72,75]]){
+      const f=route(t);
+      assert.equal(f.leg,i);
+      assert(f.position.distanceTo(new Vector3(...FLIGHT_STOPS[i].p))<1e-6);
+    }
+    assert.equal(route(180).flight,2);
+    assert.equal(route(360).flight,3);
+    assert.equal(route(540).done,true);
+  }
+});
+
+test('music clock pulls the camera gently without blocking it during loading, mute or a seek',async()=>{
+  const audio={paused:true,readyState:4,currentTime:0,addEventListener(){},
+    async play(){this.paused=false;},pause(){this.paused=true;}};
+  const button={classList:{toggle(){}},querySelector:()=>({}),setAttribute(){}};
+  const score=createScore(audio,button,FLIGHT_DURATION);
+  score.sync(390,true);await Promise.resolve();
+  assert.equal(audio.currentTime,390);
+  const target=390.02;
+  audio.currentTime=target+.08;
+  assert(score.advance(390,.02)>target&&score.advance(390,.02)<target+.001);
+  audio.currentTime=target-.08;
+  assert(score.advance(390,.02)<target&&score.advance(390,.02)>target-.001);
+  audio.seeking=true;assert.equal(score.advance(390,.02),target);
+  audio.seeking=false;audio.readyState=1;assert.equal(score.advance(390,.02),target);
+  audio.readyState=4;score.toggle();assert.equal(score.advance(390,.02),target);
+  score.sync(510,true);score.toggle();await Promise.resolve();assert.equal(audio.currentTime,510);
+});
+
 test('five registered photographs share the lens and keep a fixed centre through each dissolve',async()=>{
   const {Vector3}=await import('three');
   assert.equal(matches.length,5);
@@ -597,7 +650,7 @@ test('titles cover the new holds and the transition to the Trinity altar',async(
   const cam=new PerspectiveCamera(58,16/9,.09,1800);
   for(const [name,point,minTime] of [['Der Taufstein',[6.91,1,-2.27],4],['Der Flügelaltar',[15,2.77,0],7],['Der Trinitätsaltar',[1.04,2.85,0],4]]){
     let shown=0,miss=0;
-    for(let i=0;i<3600;i++){
+    for(let i=0;i<FLIGHT_DURATION*10;i++){
       const t=i*.1,frame=sampleFlight(t),caption=flightCaption(frame.leg,t);
       if(caption.title!==name||caption.opacity<.5)continue;
       cam.position.copy(frame.position);cam.lookAt(frame.look);cam.updateMatrixWorld();

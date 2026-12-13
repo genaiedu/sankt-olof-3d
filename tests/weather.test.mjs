@@ -72,7 +72,7 @@ test('outdoor precipitation skips the occupied spaces and needs only one draw',(
   tick(.1,presets.nebel,1,false);assert(!mesh.visible);
 });
 test('undated captions stay neutral about light and roof colour',()=>{
-  assert.equal(FLIGHT_DURATION,360);
+  assert.equal(FLIGHT_DURATION,540);
   for(let t=0;t<FLIGHT_DURATION;t++){
     const {leg}=sampleFlight(t);
     const {title,text}=flightCaption(leg,t,1);

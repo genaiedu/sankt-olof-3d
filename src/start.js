@@ -11,7 +11,7 @@ export function startOptions(query,stations,webgl){
   const cinema=query.get('kino')==='1',place=query.get('blick');
   if(!webgl){
     $('film-title').textContent='Sankt Olof in Fotografien';
-    form.querySelector('.film-intro').textContent='Dieses Gerät unterstützt kein WebGL 2. Du kannst einen sechsminütigen Fotofilm mit 18 lokalen Aufnahmen ansehen. Wetter und Festschmuck benötigen die 3D-Ansicht.';
+    form.querySelector('.film-intro').textContent='Dieses Gerät unterstützt kein WebGL 2. Du kannst einen neunminütigen Fotofilm mit 18 lokalen Aufnahmen ansehen. Wetter und Festschmuck benötigen die 3D-Ansicht.';
     for(const node of form.querySelectorAll('label,.film-pair,.film-date-tools,.film-data'))node.hidden=true;
     date.required=time.required=false;
     local.textContent='Lokalen Fotofilm starten';online.hidden=true;
@@ -52,7 +52,7 @@ export function startOptions(query,stations,webgl){
     const {label,candles}=festival(date.value);
     const occasion=$('film-occasion');
     occasion.hidden=!label;
-    occasion.textContent=label+(candles?' · '+candles+(candles===1?' Kerze am Kranz':' Kerzen am Kranz'):'');
+    occasion.textContent=label+(candles?' · '+candles+(candles===1?' von 4 Kerzen brennt':' von 4 Kerzen brennen'):'');
     const sample=weather.value==='auto',now=swedishNow(),future=date.value>now.date;
     const usesService=sample&&!future;
     $('film-source').textContent=!sample?'Deine Wetterwahl gilt für den ganzen Film.':future?

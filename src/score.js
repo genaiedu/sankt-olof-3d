@@ -1,4 +1,5 @@
-// The camera owns the timeline. A rejected play() must never block the film.
+// A local cue sheet keeps the film independent of autoplay, buffering and
+// mute. While audio plays, gently phase-lock the camera to its media clock.
 export function createScore(audio,button,length) {
   let enabled=true, blocked=false, failed=false, running=false, time=0, attempt=0, pending=false;
   const label=button.querySelector('span');
@@ -12,9 +13,18 @@ export function createScore(audio,button,length) {
     button.classList.toggle('needs-gesture',blocked&&enabled);
     button.disabled=failed;
   }
+  function advance(seconds,dt) {
+    const next=seconds+dt;
+    if(!running||!enabled||blocked||failed||pending||audio.paused||audio.seeking||audio.readyState<3)return next;
+    // Ignore time quantization and correct small deviations over many frames.
+    // Large discontinuities (seek, stalled audio) are resolved by align().
+    const drift=audio.currentTime-next;
+    if(!Number.isFinite(drift)||Math.abs(drift)<.012||Math.abs(drift)>.16)return next;
+    return next+Math.max(-.035*dt,Math.min(.035*dt,drift*(1-Math.exp(-dt*2))));
+  }
   function align(force=false) {
     if(audio.readyState<1||audio.seeking||time>=length)return;
-    if(force||Math.abs(audio.currentTime-time)>.32)audio.currentTime=time;
+    if(force||Math.abs(audio.currentTime-time)>.16)audio.currentTime=time;
   }
   function stop(){
     ++attempt;pending=false;
@@ -62,5 +72,5 @@ export function createScore(audio,button,length) {
   audio.addEventListener('error',()=>{failed=true;stop();paint();});
   button.onclick=toggle;
   paint();
-  return {sync,unlock,toggle};
+  return {sync,unlock,toggle,advance};
 }

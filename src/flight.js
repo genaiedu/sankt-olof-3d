@@ -3,50 +3,117 @@ import {CatmullRomCurve3,Vector3,MathUtils} from 'three';
 import {festival} from './church-year.js';
 import {sunPosition,lightPhase,localInstant,localMinutes,localDate} from './daylight.js';
 
-// Two different three-minute flights share a continuous transition outside.
-// The first enters west/exits south; the second enters south/exits west.
-const match=(index,duration)=>[matches[index].camera,matches[index].aim,duration];
+// Absolute cue sheet in seconds of the finished mix. Landmarks use phrase
+// changes, with measured beats between them (the tempo breathes). Keep the
+// three chapter boundaries exact. No network or audio analysis at playback.
+export const FIRST_FLIGHT_DURATION=180,ROOF_START=360,FLIGHT_DURATION=540;
+const match=(at,index)=>[at,matches[index].camera,matches[index].aim];
 const first=[
-  match(0,18),[[-3,18.3,39],[.5,6.1,2],10],[[35,21,17],[5,5,0],10],
-  [[34,18,-20],[4,5,0],10],[[-3,15.8,-35],[.5,5.6,0],10],[[-27,15,-18],[-3,5.5,0],8],
-  [[-28,7.8,0],[-9,6.64,0],6],[[-17,2.4,0],[-9.3,2.9,0],4],[[-12.5,1.85,0],[0,3,1],4],
-  [[-9.15,1.85,0],[-7,2.6,2.1],4],[[-9.15,1.9,3],[8,4,0],6],match(1,11),
-  [[5.8,2.15,3],[12,3,0],6.5],match(2,7.5),[[11.23,2.1,0],[15,2.62,0],12.4],
-  [[10.4,2.2,0],[6.91,1.03,-2.27],6],[[6,2.2,0],[-1,4,3],3.5],[[6,2.2,3],[-1,2.5,4.5],5],
-  [[-1,2.1,3],[-1,2,9],4],[[-1,1.9,5],[-1,2,10],3],[[-1,1.9,7],[-1,2,13],4],
-  [[-1,1.85,11],[-1,2,16],3],[[-1,1.85,13.5],[4,3.1,17],10.7],match(3,9),
-  [[20,16,22.4],[2,6,3],0]
+  match(0,0), // Opening panorama
+  [17.28,[-3,18.3,39],[0.5,6.1,2]], // Southern sweep
+  [28.16,[35,21,17],[5,5,0]], // East end
+  [37.74,[34,18,-20],[4,5,0]],
+  [51,[-3,15.8,-35],[0.5,5.6,0]], // Northern sweep
+  [59.11,[-27,15,-18],[-3,5.5,0]],
+  [66.88,[-28,7.8,0],[-9,6.64,0]], // West gable
+  [73.43,[-17,2.4,0],[-9.3,2.9,0]],
+  [77.36,[-12.5,1.85,0],[0,3,1]], // West entrance
+  [82.19,[-9.15,1.85,0],[-7,2.6,2.1]],
+  [85.66,[-9.15,1.9,3],[8,4,0]],
+  match(92.72,1),
+  [103.47,[5.8,2.15,3],[12,3,0]],
+  match(108.92,2), // High altar
+  [117.95,[11.23,2.1,0],[15,2.62,0]],
+  [130.4,[10.4,2.2,0],[6.91,1.03,-2.27]],
+  [138.08,[6,2.2,0],[-1,4,3]], // Return along the aisle
+  [141.03,[6,2.2,3],[-1,2.5,4.5]],
+  [145.43,[-1,2.1,3],[-1,2,9]],
+  [149.84,[-1,1.9,5],[-1,2,10]],
+  [152.49,[-1,1.9,7],[-1,2,13]],
+  [156.91,[-1,1.85,11],[-1,2,16]],
+  [159.57,[-1,1.85,13.5],[4,3.1,17]], // Through the porch
+  match(169.38,3)
 ];
 const second=[
-  [[20,16,22.4],[2,6,3],8],[[31,12,10],[9,5,0],9],[[23,19,-22],[7,5,0],9],
-  [[-8,22,-24],[0,5.5,0],9],[[-25,17,-8],[-5,6,0],8],[[-24,13.5,23],[-3,6.6,7],6],
-  [[-9,6,22],[-1,5.8,11],6],[[-1,2.15,18],[-1,2,11],4],[[-1,1.85,13.5],[-1,2,8],5],
-  [[-1,1.85,11],[-1,2,6],3],[[-1,1.9,7],[-1,2.5,3],5],[[-1,1.9,5],[5,4,3],8],
-  match(4,8),[[5.8,2.15,3],[14,3,2],5],[[6,2.1,0],[14,3,0],8],
-  [[11.4,2.03,0],[15,2.68,0],12.6],[[10.4,2.2,0],[4.3,4.4,4.6],4],[[6,2.2,0],[-1,4,-3],6],
-  [[6,2.2,-3],[-8.51,3.35,-3],7],[[-1.88,1.83,-3.03],[-8.51,2.71,-3],11.8],[[-2.23,1.93,-1.27],[1,2.66,0],6.2],
-  [[6,2.2,-3],[4,6.8,3],6],[[6,2.2,3],[-6,3,3],6],[[-4,2.15,3],[-9.3,2.5,0],5],
-  [[-9.15,1.9,3],[-11,2,0],4],[[-9.15,1.85,0],[-17,2,0],4],[[-12.5,1.85,0],[-14,3,-7],6.5],
-  [[-19,2.3,0],[-10,5,0],4],[[-16,1.9,0],[-10,2,0],4],[[-11.5,1.66,0],[-9,1.66,0],0]
+  [180,[20,16,22.4],[2,6,3]],
+  [187.28,[31,12,10],[9,5,0]], // East facade
+  [196.29,[23,19,-22],[7,5,0]],
+  [205.09,[-8,22,-24],[0,5.5,0]],
+  [212.2,[-25,17,-8],[-5,6,0]],
+  [219.4,[-24,13.5,23],[-3,6.6,7]], // Bell gable
+  [226.61,[-9,6,22],[-1,5.8,11]],
+  [232.01,[-1,2.15,18],[-1,2,11]],
+  [236.54,[-1,1.85,13.5],[-1,2,8]],
+  [240.98,[-1,1.85,11],[-1,2,6]],
+  [244.56,[-1,1.9,7],[-1,2.5,3]],
+  [249.18,[-1,1.9,5],[5,4,3]],
+  match(257.36,4), // Pulpit
+  [264.58,[5.8,2.15,3],[14,3,2]],
+  [269.02,[6,2.1,0],[14,3,0]],
+  [277.01,[11.4,2.03,0],[15,2.68,0]], // Altarpiece
+  [288.52,[10.4,2.2,0],[4.3,4.4,4.6]],
+  [292.08,[6,2.2,0],[-1,4,-3]], // Turn into the north aisle
+  [298.4,[6,2.2,-3],[-8.51,3.35,-3]],
+  [305.66,[-1.88,1.83,-3.03],[-8.51,2.71,-3]], // Organ
+  [317,[-2.23,1.93,-1.27],[1,2.66,0]],
+  [322.57,[6,2.2,-3],[4,6.8,3]],
+  [328.75,[6,2.2,3],[-6,3,3]],
+  [333.8,[-4,2.15,3],[-9.3,2.5,0]], // Back to the west door
+  [338.35,[-9.15,1.9,3],[-11,2,0]],
+  [342.05,[-9.15,1.85,0],[-17,2,0]],
+  [345.84,[-12.5,1.85,0],[-14,3,-7]],
+  [352.48,[-19,2.3,0],[-10,5,0]],
+  [357.4,[-20.6,4.2,0],[-10,7.2,0]] // Second recording enters under the last chord
 ];
-export const FLIGHT_DURATION=360,FIRST_FLIGHT_DURATION=180;
-function normalize(stops){const sum=stops.reduce((n,s)=>n+s[2],0);return stops.map(([p,look,seconds])=>({p,look,seconds:seconds*180/sum}));}
-export const SECOND_FLIGHT_START=first.length-1;
-export const FLIGHT_STOPS=[...normalize(first).slice(0,-1),...normalize(second)];
+const roof=[
+  [360,[-20,7.3,0],[-10,10,0]],
+  [367.22,[-18,12.4,-0.7],[-10,11.8,0]],
+  [374.28,[-14,16.9,-1.3],[-7,13,0]], // Crest of the west gable
+  [380.4,[-9.5,17.1,-0.8],[0.5,12.8,0.1]],
+  [386.52,[-3.4,16.7,0.1],[6,12.4,1.3]], // Ridge to porch
+  [394.33,[4.8,18,3.8],[3.7,10,9.3]],
+  [400.36,[8.6,18.4,10.8],[-1,10.2,9]], // Turn around the porch
+  [407.52,[6.3,15.2,18.6],[-1,10.7,12]], // Bell opening
+  [415.36,[-1,13.6,21],[-1,11,12.1]], // Cross
+  [424.92,[-9,16.5,17],[-1,10,8.5]],
+  [436.28,[-2.5,21.5,9.5],[5,11,1.3]], // Above the porch
+  [443.37,[7.5,19,1.3],[14,9.3,-1.45]],
+  [450.36,[17.6,15.8,0],[18.8,7,-2.15]], // Sacristy
+  [458.15,[23.4,14,6.6],[18,6.75,0.4]],
+  [465.2,[29,16.6,0.4],[12,7.5,0]], // Three roof heights
+  [473.86,[24,21,-10.7],[5.5,8,0]],
+  [483.57,[12,25,-17],[0.8,7.5,1.3]],
+  [494.48,[2.8,34,-12],[2.5,5,1.4]], // Climb to the plan view
+  [502.92,[0.2,38,-3.3],[1.3,5,3.5]],
+  [509.8,[-8,33,-2],[2,6,2]], // Turn west
+  [518.04,[-20,23,-4.5],[1,8,0.6]], // Reprise and descent
+  [524.54,[-24,14,-3],[-5,7,0]],
+  [531.72,[-21,6.8,-0.6],[-10,4.1,0]], // Final cadence
+  [536.19,[-15.4,2.72,0],[-9.5,2.35,0]],
+  [540,[-11.5,1.66,0],[-9,1.66,0]]
+];
+export const SECOND_FLIGHT_START=first.length,THIRD_FLIGHT_START=first.length+second.length;
+const cues=[...first,...second,...roof];
+const times=cues.map(([at])=>at);
+export const FLIGHT_STOPS=cues.map(([at,p,look],i)=>({p,look,seconds:(times[i+1]??at)-at}));
+// Let the camera settle slightly at musical cadences, with continuous
+// velocity into the next phrase. A photo dissolve can still hold it still.
+const cadences=new Set([17.28,28.16,51,66.88,108.92,138.08,187.28,219.4,292.08,333.8,
+  357.4,374.28,386.52,400.36,415.36,436.28,450.36,465.2,494.48,509.8,518.04,531.72]);
+const flow=i=>cadences.has(times[i]) ? .76 : 1;
 const path=new CatmullRomCurve3(FLIGHT_STOPS.map(p=>new Vector3(...p.p)),false,'centripetal');
 // Use elapsed seconds for the tangent at each knot. The centripetal curve
 // keeps its tested spatial clearance, even when two legs have different speeds.
-const times=[0], headings=[], elevations=[];
+const headings=[], elevations=[];
 for(const [i,stop] of FLIGHT_STOPS.entries()){
   const d=new Vector3(...stop.look).sub(new Vector3(...stop.p));
   const yaw=Math.atan2(d.z,d.x);
   const last=headings[i-1]??yaw;
   headings.push(last+Math.atan2(Math.sin(yaw-last),Math.cos(yaw-last)));
   elevations.push(Math.atan2(d.y,Math.hypot(d.x,d.z)));
-  times.push(times[i]+stop.seconds);
 }
 const knots=FLIGHT_STOPS.length-1;
-// Keep the same spatial knots, portal timings and score. Only a decoded
+// The same cue sheet drives both modes. Only a decoded
 // photograph needs a stationary pupil. In 3D the whole leg is travel time.
 function timing(visible){
   const holds=new Map([[SECOND_FLIGHT_START+15,1.45],[15,.48]]);
@@ -59,7 +126,7 @@ function tangent(values,i,{holds,travel}) {
   if(holds.has(i)||i===knots||i===0)return 0;
   const a=(values[i]-values[i-1])/travel[i-1];
   const b=(values[i+1]-values[i])/travel[i];
-  return a*b>0?2*a*b/(a+b):0;
+  return a*b>0?flow(i)*2*a*b/(a+b):0;
 }
 function cubic(a,b,da,db,u){
   return a+(b-a)*u*u*(3-2*u)+u*(1-u)*((1-u)*da-u*db);
@@ -71,7 +138,7 @@ function slope(i,{holds,travel}) {
   if(holds.has(i))return 0;
   if(!i||i===knots)return 0;
   const a=spans[i-1]/travel[i-1],b=spans[i]/travel[i];
-  return 2*a*b/(a+b);
+  return flow(i)*2*a*b/(a+b);
 }
 export function flightRoute(visible=[],date){
   const ids=date?festival(date).ids:new Set();
@@ -80,14 +147,14 @@ export function flightRoute(visible=[],date){
     const frame=sampleFlight(seconds,aspect,profile);
     const glance=(a,b,c,d)=>MathUtils.smoothstep(seconds,a,b)*(1-MathUtils.smoothstep(seconds,c,d));
     if(ids.has('lucia')){
-      frame.look.y+=.67*glance(236,239.7,241,244.5);
+      frame.look.y+=.67*glance(235.64,239.2,240.98,244.56);
     }
-    if(ids.size&&!ids.has('advent')&&seconds>264&&seconds<272.5){
+    if(ids.size&&!ids.has('advent')&&seconds>264.58&&seconds<272.5){
       const aim=new Vector3(11.81,1.12,0).sub(frame.position).setLength(2.5).add(frame.position);
-      frame.look.lerp(aim,.92*glance(264,268,270,272.5));
+      frame.look.lerp(aim,.92*glance(264.58,267.24,269.9,272.5));
     }
     if(ids.has('advent')||ids.has('easter')||ids.has('harvest')){
-      const f=frame.focus=glance(268,273.8,276.6,281);
+      const f=frame.focus=glance(268.14,273.48,277.01,281.45);
       frame.subjectWidth=ids.has('advent')?1.62:2.08;
       if(f){
         const aim=new Vector3(14.32,ids.has('advent')?1.565:1.75,0).sub(frame.position).setLength(2.5).add(frame.position);
@@ -129,7 +196,20 @@ export function sampleFlight(seconds,aspect=16/9,profile=continuous){
     view.lerp(centre.sub(position).normalize(),.79*pullback).normalize();
     look.copy(position).addScaledVector(view,2.5);
   }
-  return {position,look,comparison,leg:i,flight:t<FIRST_FLIGHT_DURATION?1:2,done:t>=FLIGHT_DURATION};
+  // Rise directly over the small roofs on a phone. Elsewhere retreat
+  // along the optical axis so the subject stays framed.
+  if(t>=ROOF_START&&narrow){
+    const extra=narrow*MathUtils.smoothstep(t,ROOF_START,ROOF_START+15)*(1-MathUtils.smoothstep(t,ROOF_START+157,ROOF_START+170));
+    const overhead=MathUtils.smoothstep(t,424,435)*(1-MathUtils.smoothstep(t,452,465));
+    const retreat=position.clone().sub(look).setLength(extra*position.y*.39*(1-overhead));
+    position.add(retreat);look.add(retreat);
+    if(overhead){
+      const target=look.clone().sub(position).setLength(11).add(position);
+      position.y+=extra*overhead*5;
+      look.copy(target.sub(position).setLength(2.5).add(position));
+    }
+  }
+  return {position,look,comparison,leg:i,flight:t<FIRST_FLIGHT_DURATION?1:t<ROOF_START?2:3,done:t>=FLIGHT_DURATION};
 }
 // Advance in absolute minutes, even across a Swedish clock change. Use
 // the same instant for both luminaries throughout the repeated autumn hour.
@@ -145,7 +225,7 @@ export function flightBlocked(p,boxes,radius=.18){
 }
 // Each cue follows a camera stop or a fraction of a leg. Re-timing a leg
 // therefore moves its title and the transitions on either side with it.
-const s=SECOND_FLIGHT_START;
+const s=SECOND_FLIGHT_START,r=THIRD_FLIGHT_START;
 const CAPTIONS=[
   [0,'Sankt Olof','Eine mittelalterliche Kirche in Österlen, Südschweden.'],
   [.72,'Die Südseite','Der hohe Treppengiebel gehört zur Vorhalle vor dem Langhaus.'],
@@ -186,13 +266,27 @@ const CAPTIONS=[
   [s+20.19,'Die Gewölbemalerei','Die roten Ranken an den Rippen sind frei nachgezeichnet.'],
   [s+21.64,'Zurück zum Westportal','Wir folgen den Bankreihen durch das südliche Schiff.'],
   [s+24,'Das Westportal','Der Ausgang liegt zwischen den beiden Schiffen.'],
-  [s+26,'Auf dem Kirchhof','Seit dem Start sind fast 24 Stunden vergangen.','end'],
-  [s+28,'Vor der Westtür','Von hier aus kannst du die Kirche selbst erkunden.']
+  [s+26,'Auf dem Kirchhof','Vom Westportal steigt die Kamera zum Treppengiebel auf.'],
+  [r,'Über den Dächern','Sechs Stufen führen auf jeder Seite zur Giebelspitze.'],
+  [r+2,'Über dem Langhaus','Der First verläuft über der Pfeilerreihe im Kirchenraum.'],
+  [r+4,'Der Blick nach Süden','Das Dach der Vorhalle steht quer zum langen Hauptdach.'],
+  [r+6,'Über der Vorhalle','Die Stufen des Giebels überragen die Dachflächen.'],
+  [r+7.6,'Das Giebelkreuz','Unter dem Kreuz liegt die Öffnung mit den Holzlamellen.'],
+  [r+9,'Zurück zum Hauptdach','Hinter der Vorhalle treffen zwei Dachrichtungen aufeinander.'],
+  [r+10.5,'Vom Langhaus zum Chor','Am Chorbogen wechselt auch die Höhe des Dachs.'],
+  [r+12,'Über der Sakristei','Der kleinste Giebel schließt die Kirche nach Osten ab.'],
+  [r+13.6,'Drei Dachhöhen','Hinter der Sakristei steigen Chor und Langhaus auf.'],
+  [r+15,'Von Norden gesehen','Die Vorhalle liegt jetzt hinter dem Dach des Langhauses.'],
+  [r+16.6,'Aus der Vogelperspektive','Am Grundriss lässt sich die Breite der beiden Schiffe ablesen.'],
+  [r+18.6,'Die Achse der Kirche','Vom Westportal führt der Weg fast genau nach Osten.'],
+  [r+20,'Über dem Kirchhof','Unter dem Westgiebel liegt der Eingang zum Langhaus.'],
+  [r+21.4,'Auf dem Kirchhof','Seit dem Start sind fast 24 Stunden vergangen.','end'],
+  [r+22.85,'Vor der Westtür','Von hier aus kannst du die Kirche selbst erkunden.']
 ].map(([mark,title,text,cue])=>{
   const i=Math.floor(mark);
   return {at:times[i]+(mark-i)*FLIGHT_STOPS[i].seconds,title,text,cue};
 });
-// A title stays on screen for up to 40 simulated minutes. Determine the
+// A title stays on screen for many simulated minutes. Determine the
 // phase at BOTH ends of the shot, not at page load or on each video frame.
 function phase(instant){
   const sun=sunPosition(instant);

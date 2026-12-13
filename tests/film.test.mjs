@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Scene,Vector3} from 'three';
-import {FLIGHT_STOPS,filmCaptions,flightRoute,filmInstant,flightClock} from '../src/flight.js';
+import {FLIGHT_DURATION,FLIGHT_STOPS,filmCaptions,flightRoute,filmInstant,flightClock} from '../src/flight.js';
 import {matches,comparisonLayer} from '../src/matches.js';
 import {filmWeather,filmWeatherURL,weatherTimeline,typicalDay} from '../src/film-weather.js';
 import {presets} from '../src/weather.js';
@@ -15,13 +15,13 @@ test('the Swedish clock advances 24 real hours at all start times, including DST
     for(const time of [0,78,589,1439]){
       const anchor=localInstant(date,time);
       assert.equal(+filmInstant(anchor,0),+anchor);
-      assert.equal(+filmInstant(anchor,180),+anchor+day/2);
-      assert.equal(+filmInstant(anchor,360),+anchor+day);
+      assert.equal(+filmInstant(anchor,FLIGHT_DURATION/2),+anchor+day/2);
+      assert.equal(+filmInstant(anchor,FLIGHT_DURATION),+anchor+day);
     }
   }
-  assert.deepEqual(flightClock('2026-03-28',360,720),{date:'2026-03-29',time:780});
-  assert.deepEqual(flightClock('2026-10-24',360,720),{date:'2026-10-25',time:660});
-  assert.deepEqual(flightClock('2026-12-31',360,1393),{date:'2027-01-01',time:1393});
+  assert.deepEqual(flightClock('2026-03-28',FLIGHT_DURATION,720),{date:'2026-03-29',time:780});
+  assert.deepEqual(flightClock('2026-10-24',FLIGHT_DURATION,720),{date:'2026-10-25',time:660});
+  assert.deepEqual(flightClock('2026-12-31',FLIGHT_DURATION,1393),{date:'2027-01-01',time:1393});
 });
 
 test('each of the five dissolves can be omitted without a hold or a lens change',()=>{
@@ -133,32 +133,32 @@ test('festive geometry is finite, reusable and removed cleanly between dates',()
 });
 
 test('the same film cues reflect the sun in Skåne instead of a fixed start hour',()=>{
-  const winter=filmCaptions(localInstant('2026-12-13',300));
+  const winter=filmCaptions(localInstant('2026-12-13',480));
   const summer=filmCaptions(localInstant('2026-06-24',300));
   const evening=filmCaptions(localInstant('2026-06-24',1200));
   assert.equal(winter(0,182).title,'Sankt Olof im Abendlicht');
   assert.equal(summer(0,182).title,'Sankt Olof bei Tag');
-  assert.equal(evening(0,182).title,'Sankt Olof am Morgen');
+  assert.equal(evening(0,182).title,'Sankt Olof im Morgenlicht');
   assert.equal(winter(0,251).title,'Das Langhaus bei Nacht');
-  assert.equal(evening(0,251).title,'Das Langhaus bei Tag');
-  assert.equal(winter(0,350).title,'Nacht auf dem Kirchhof');
-  assert.equal(summer(0,350).title,'Auf dem Kirchhof');
+  assert.equal(evening(0,251).title,'Das Langhaus am Morgen');
+  assert.equal(filmCaptions(localInstant('2026-12-13',300))(0,530).title,'Nacht auf dem Kirchhof');
+  assert.equal(summer(0,530).title,'Morgen auf dem Kirchhof');
   assert.equal(summer(0,25).title,'Die roten Dächer');
   assert.equal(summer(0,25,1).title,'Die Dachlandschaft');
-  assert.doesNotMatch(evening(0,25).title,/roten/);
+  assert.doesNotMatch(filmCaptions(localInstant('2026-06-24',0))(0,25).title,/roten/);
   assert.doesNotMatch(evening(0,124).text,/fällt Licht/);
   assert.match(winter(0,240).title,/Lucia/);
   assert.match(winter(0,275).title,/3. Advent/);
   assert.match(winter(0,275).text,/Drei der vier/);
   assert.match(summer(0,128).text,/Johannes/);
-  assert.equal(filmCaptions(localInstant('2026-06-24',900))(0,182).title,'Sankt Olof im Morgenlicht');
+  assert.equal(filmCaptions(localInstant('2026-06-24',1320))(0,182).title,'Sankt Olof am Morgen');
 });
 
 test('titles stay short and stable across a day change for all decorated starts',()=>{
   for(const f of churchYear(2026)){
     for(const minute of [0,450,1320]){
       const cue=filmCaptions(localInstant(f.start,minute));
-      for(let t=0;t<360;t++){
+      for(let t=0;t<FLIGHT_DURATION;t++){
         const {title,text}=cue(0,t);
         assert(title.length<30&&text.length<65,title+' '+text);
       }
@@ -237,7 +237,7 @@ test('the four Advent candles sit on their own ring, seven Lucia candles on the 
     assert(frame.focus===1&&target.angleTo(frame.look.sub(frame.position))<.001);
   }
 });
-test('festival fittings are clear of both flight paths including simultaneous feasts',()=>{
+test('festival fittings are clear of all three flight paths including simultaneous feasts',()=>{
   const occasions=new Map();
   for(let y=2000;y<=2099;y++)for(const f of churchYear(y)){
     const ids=[...festival(f.start).ids].sort().join(',');
@@ -266,7 +266,7 @@ test('festival fittings are clear of both flight paths including simultaneous fe
       assert(flowers.length>50&&flowers.every(({p})=>Math.abs(p.z)>.4),'keep the frontal and cross clear');
     }
     const route=flightRoute([],date);
-    for(let k=0;k<=1800;k++){
+    for(let k=0;k<=FLIGHT_DURATION*5;k++){
       const {position,look}=route(k/5);
       assert(Number.isFinite(look.x+look.y+look.z));
       if(bounds.distanceToPoint(position)>.32)continue;

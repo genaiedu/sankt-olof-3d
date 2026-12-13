@@ -94,13 +94,13 @@ function prepareScore(){
     audio.preload='auto';
     music=createScore(audio,musicButton,FLIGHT_DURATION);
     musicButton.addEventListener('click',()=>viewport.focus({preventScroll:true}));
-    audio.src=asset(musicFile);
+    audio.src=asset(musicFile)+'?v=three-flights';
   }
 }
 function movieRunning(){
   return mode==='flight'&&!flightPaused&&sceneVisible&&!document.hidden&&!document.querySelector('dialog[open]');
 }
-function syncMusic(){ music?.sync(flightTime,movieRunning()); }
+function syncMusic(){ music?.sync(flightTime,movieRunning()&&(!firstFrame||!!stillFilm)); }
 let hideTimer;
 function showControls(){
   stage.classList.remove('unobstructed','detail-clear');
@@ -271,7 +271,7 @@ function setMode(next) {
   if(next==='orbit'&&document.pointerLockElement)document.exitPointerLock();
 }
 function updateFlight(dt){
-  if(movieRunning())flightTime=Math.min(flightTime+dt,FLIGHT_DURATION);
+  if(movieRunning())flightTime=Math.min(music?.advance(flightTime,dt)??flightTime+dt,FLIGHT_DURATION);
   syncMusic();
   const instant=filmInstant(filmStart,flightTime);
   if(stillFilm){
@@ -287,7 +287,7 @@ function updateFlight(dt){
     portals.flight(flightTime);
     match=frame.comparison;showComparison?.(match);
 
-    $('view-label').textContent=`Rundflug ${frame.flight} von 2 · Sankt Olof`;
+    $('view-label').textContent=`Rundflug ${frame.flight} von 3 · Sankt Olof`;
     caption=captions(frame.leg,flightTime,weather.state.cover);
     const inside=insideBuilding(camera.position)&&camera.position.y<7.5;if(inside!==indoors)setInteriorLighting(inside);
     viewport.dataset.flightLeg=String(frame.leg);viewport.dataset.flightNumber=String(frame.flight);
@@ -304,7 +304,7 @@ function startFlight(paused=false,offset=0){
   if(!ready)return;
   prepareScore();delete viewport.dataset.flightComplete;
   firstFrame=true;skyInstant=null;flightTime=offset;clock.getDelta();
-  flightPaused=paused;setMode('flight');$('view-label').textContent='Rundflug 1 von 2 · Sankt Olof';$('time-speed').value=String(1440/FLIGHT_DURATION);
+  flightPaused=paused;setMode('flight');$('view-label').textContent='Rundflug 1 von 3 · Sankt Olof';$('time-speed').value=String(1440/FLIGHT_DURATION);
   if(paused)pauseTime();else startTime();updateFlight(0);weather?.tick(0,true);updateMap();
 }
 function finishFlight(){
@@ -457,7 +457,7 @@ function loop(){
   }
   if(composer)composer.render();else renderer.render(scene,camera);
   // Shader compilation must not skip the opening comparison on a slow GPU.
-  if(firstFrame){clock.getDelta();firstFrame=false;}
+  if(firstFrame){clock.getDelta();firstFrame=false;if(mode==='flight')syncMusic();}
   frameCount++;
   if(performance.now()-lastStats>1600){viewport.dataset.fps=(frameCount*1000/(performance.now()-lastStats)).toFixed(1);frameCount=0;$('status').textContent=ready?(mode==='walk'?(indoors?'Im Kirchenraum':'Auf dem Kirchhof'):'Modell bereit'):'Modell lädt';lastStats=performance.now();}
 }
@@ -487,6 +487,7 @@ async function init(){
     filmStart=options.start;filmDate=localDate(filmStart);
     prefs.date=filmDate;prefs.time=localMinutes(filmStart);
     if(!context)return startStillFilm();
+    if(!options.view)prepareScore();
     const weatherPromise=filmWeather(options);
     renderer=new THREE.WebGLRenderer({canvas,context,antialias:true,alpha:false,powerPreference:'high-performance'});
     renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.type=THREE.PCFSoftShadowMap;

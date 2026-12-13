@@ -69,7 +69,7 @@
           <div class="time-ticks" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24 Uhr</span></div>
           <div class="sky-presets" role="group" aria-label="Lichtzeit wählen"><button data-sky="dawn">Aufgang</button><button data-sky="day">Tag</button><button data-sky="sunset">Untergang</button><button data-sky="night">Nacht</button></div>
           <label class="date-label" for="date">Datum<input id="date" type="date" min="2000-01-01" max="2099-12-31" value="2026-05-10"></label>
-          <div class="timelapse"><button id="time-play" aria-pressed="false">Zeitraffer starten</button><label class="sr-only" for="time-speed">Geschwindigkeit des Zeitraffers</label><select id="time-speed" aria-label="Geschwindigkeit"><option value="4" selected>24 h in 2 Flügen · 6 min</option><option value="1.2">24 h in 20 min</option><option value="6">24 h in 4 min</option><option value="12">24 h in 2 min</option><option value="24">24 h in 1 min</option></select></div>
+          <div class="timelapse"><button id="time-play" aria-pressed="false">Zeitraffer starten</button><label class="sr-only" for="time-speed">Geschwindigkeit des Zeitraffers</label><select id="time-speed" aria-label="Geschwindigkeit"><option value="2.6666666666666665" selected>24 h in 3 Flügen · 9 min</option><option value="1.2">24 h in 20 min</option><option value="6">24 h in 4 min</option><option value="12">24 h in 2 min</option><option value="24">24 h in 1 min</option></select></div>
           </div>
           <p class="tour-time-note">Die Filmzeit läuft bei jedem Wetter über 24 Stunden.</p>
           <p id="sun-position"></p>
@@ -80,7 +80,7 @@
       <div id="loading" class="loading" role="status">
         <img src="/assets/references/02.jpg" alt="" fetchpriority="high">
         <div class="opening"><span>Österlen · Südschweden</span><div class="loading-title">Sankt Olof</div>
-          <p id="load-text">Zwei Rundflüge · Sechs Minuten</p>
+          <p id="load-text">Drei Rundflüge · Neun Minuten</p>
           <progress id="progress" max="100" value="0" aria-label="Ladefortschritt"></progress>
           <button type="button" class="opening-screen" id="opening-screen" hidden>Im Vollbild ansehen ↗</button>
         </div>
@@ -117,7 +117,7 @@
     <form id="film-form" autocomplete="off">
       <div class="film-kicker"><strong>SANKT OLOF</strong> <span>ÖSTERLEN · SCHWEDEN</span></div>
       <h1 id="film-title">Ein Tag in Sankt Olof</h1>
-      <p class="film-intro">Zwei Rundflüge zeigen in sechs Minuten 24 Stunden. Kirchenraum und Festschmuck sind frei nachgebildet.</p>
+      <p class="film-intro">Drei Rundflüge zeigen in neun Minuten einen ganzen Tag. Der dritte führt über die Dächer. Kirchenraum und Festschmuck sind frei nachgebildet.</p>
       <label id="view-choice" hidden>Startansicht<select id="film-view"><option value="">Rundflug</option></select></label>
       <div class="film-pair">
         <label>Datum<input type="date" id="film-date" min="2000-01-01" max="2099-12-31" required></label>
@@ -154,7 +154,7 @@
     <h3>Festschmuck und Wetter</h3>
     <p>Der Schmuck ist ein Gestaltungsvorschlag für das gewählte Startdatum. Er bleibt während der Fahrt erhalten. Für die Festtage orientieren wir uns am <a href="https://www.svenskakyrkan.se/johannes-doparens-dag" target="_blank" rel="noopener noreferrer">schwedischen Kirchenjahr</a> und an der <a href="https://pilgrimsvagen.se/pilgrimsveckan-pa-osterlen/" target="_blank" rel="noopener noreferrer">Pilgerwoche in Österlen</a>.</p>
     <p>Die Wetterautomatik nutzt nach Freigabe für heute Modellwerte und Vorhersagen, für vergangene Tage historische Modelldaten. Für künftige Termine, bei Ausfall oder ohne Abruf wird aus regionalen Werten von 1991 bis 2020 ein typischer Tagesverlauf gestaltet. Wolken und Schauer sind dabei beispielhaft. Wetterdaten von <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>), für die Darstellung bearbeitet.</p>
-    <h3>Filmmusik</h3><p>„Sankt Olof – Licht über Österlen“ wurde mit Suno für den Rundflug erstellt. Mit M lässt sich die Musik ein- und ausschalten. Die Aufnahme wird zusammen mit der Seite bereitgestellt.</p>
+    <h3>Filmmusik</h3><p>„Licht über Österlen“ geht beim Aufstieg zum Westgiebel in „Über den Dächern von Österlen“ über. Beide Stücke entstanden mit Suno. Mit M lässt sich die Musik ein- und ausschalten. Die Aufnahme wird zusammen mit der Seite bereitgestellt.</p>
     <h3>Primärquellen</h3><ul class="source-list"><li><a href="https://www.svenskakyrkan.se/simrishamn/st-olofs-kyrka" target="_blank" rel="noopener">Simrishamns församling – Kirche, Baugeschichte und offizielle 360°-Ansichten ↗</a></li><li><a href="https://www.kyrkoguiderlundsstift.se/skane_049_text.html" target="_blank" rel="noopener">Kirchenführer des Bistums Lund – Bau und Ausstattung ↗</a></li></ul>
     <p>Die Kirche gehört heute zur evangelisch-lutherischen Svenska kyrkan. Ihr mittelalterlicher Ursprung liegt vor der Reformation. Die Darstellung verbindet den heutigen Bau mit überlieferten Ausstattungsstücken; sie zeigt keinen erfundenen historischen Zeitschnitt.</p>
     <h3>Fotografien zum Vergleich</h3><p>Unter der 3D-Ansicht steht eine eigene Fotostrecke mit gemeinfreien Aufnahmen. Sie wird erst nach deiner Freigabe direkt von Wikimedia geladen. Quellen, Urheber und Rechteangaben bleiben an jedem Foto sichtbar.</p><button class="surface" id="photos-from-sources">Zur Fotostrecke</button>
@@ -171,7 +171,7 @@
       <label>Lesepalette<select id="palette"><option value="graphite">Graphit</option><option value="atelier">Papier &amp; Wald</option><option value="slate">Schieferblau</option><option value="plum">Pflaume</option><option value="bordeaux">Bordeaux</option></select></label>
       <label>Darstellung<select id="theme"><option value="light">Hell</option><option value="dark">Dunkel</option></select></label>
       <label>Grafikqualität<select id="quality"><option value="auto">Automatisch</option><option value="high">Hoch · Schatten, Laub &amp; Lichtsaum</option><option value="low">Sparsam</option></select></label>
-      <p class="fine">Zwei unterschiedlich geführte Rundflüge zeigen in zusammen sechs Minuten genau einen Tag ab der gewählten Ortszeit. West- und Südportal dienen abwechselnd als Ein- und Ausgang. Danach endet die Fahrt auf Augenhöhe vor dem Westportal und die Pfeiltasten übernehmen. „Selbst erkunden“ beendet die geführte Ansicht auch früher. Wetterdaten werden nur nach Freigabe abgerufen.</p>
+      <p class="fine">In neun Minuten vergehen ab der gewählten Ortszeit genau 24 Stunden. Die ersten beiden Rundflüge führen durch das West- und Südportal. Der dritte folgt den Dächern von Langhaus, Vorhalle, Chor und Sakristei. Danach endet die Fahrt auf Augenhöhe vor dem Westportal und die Pfeiltasten übernehmen. „Selbst erkunden“ beendet die geführte Ansicht auch früher. Wetterdaten werden nur nach Freigabe abgerufen.</p>
       <p class="fine">↑ / ↓ oder W / S: vorwärts und rückwärts. ← / → oder A / D: sanft drehen, solange die Taste gehalten wird. Loslassen stoppt die Drehung sofort. Mit Ziehen kannst du weiter frei umsehen. Das Steuerkreuz auf dem Smartphone funktioniert genauso. Nachts ist der Innenraum warm beleuchtet.</p>
     </div>
   </dialog>
