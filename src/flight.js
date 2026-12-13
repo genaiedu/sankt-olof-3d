@@ -1,3 +1,4 @@
+import {filmInstant,FLIGHT_DURATION} from './film-clock.js';
 import {motionTime} from './score-motion.js';
 import {matches,matchFrame} from './matches.js';
 import {CatmullRomCurve3,Vector3,MathUtils} from 'three';
@@ -7,7 +8,8 @@ import {sunPosition,lightPhase,localInstant,localMinutes,localDate} from './dayl
 // Absolute cue sheet in seconds of the finished mix. Landmarks use phrase
 // changes, with measured beats between them (the tempo breathes). Keep the
 // three chapter boundaries exact. No network or audio analysis at playback.
-export const FIRST_FLIGHT_DURATION=180,ROOF_START=360,FLIGHT_DURATION=540;
+export {filmInstant,FLIGHT_DURATION};
+export const FIRST_FLIGHT_DURATION=180,ROOF_START=360;
 const match=(at,index)=>[at,matches[index].camera,matches[index].aim];
 const first=[
   match(0,0), // Opening panorama
@@ -66,30 +68,32 @@ const second=[
   [352.48,[-19,2.3,0],[-10,5,0]],
   [357.4,[-20.6,4.2,0],[-10,7.2,0]] // Second recording enters under the last chord
 ];
+// Optional fourth value: pitch in degrees for the night panorama.
+// Reuse each musical cue, the horizontal pan and the tested camera path.
 const roof=[
   [360,[-20,7.3,0],[-10,10,0]],
-  [367.22,[-18,12.4,-0.7],[-10,11.8,0]],
-  [374.28,[-14,16.9,-1.3],[-7,13,0]], // Crest of the west gable
-  [380.4,[-9.5,17.1,-0.8],[0.5,12.8,0.1]],
-  [386.52,[-3.4,16.7,0.1],[6,12.4,1.3]], // Ridge to porch
-  [394.33,[4.8,18,3.8],[3.7,10,9.3]],
-  [400.36,[8.6,18.4,10.8],[-1,10.2,9]], // Turn around the porch
-  [407.52,[6.3,15.2,18.6],[-1,10.7,12]], // Bell opening
-  [415.36,[-1,13.6,21],[-1,11,12.1]], // Cross
-  [424.92,[-9,16.5,17],[-1,10,8.5]],
-  [436.28,[-2.5,21.5,9.5],[5,11,1.3]], // Above the porch
+  [367.22,[-18,12.4,-0.7],[-10,11.8,0],15],
+  [374.28,[-14,16.9,-1.3],[-7,13,0],7], // Crest of the west gable
+  [380.4,[-9.5,17.1,-0.8],[0.5,12.8,0.1],3],
+  [386.52,[-3.4,16.7,0.1],[6,12.4,1.3],-4], // Ridge to porch
+  [394.33,[4.8,18,3.8],[3.7,10,9.3],-7],
+  [400.36,[8.6,18.4,10.8],[-1,10.2,9],-2], // Turn around the porch
+  [407.52,[6.3,15.2,18.6],[-1,10.7,12],10], // Bell opening
+  [415.36,[-1,13.6,21],[-1,11,12.1],26], // Cross
+  [424.92,[-9,16.5,17],[-1,10,8.5],3],
+  [436.28,[-2.5,21.5,9.5],[5,11,1.3],-14], // Above the porch
   [443.37,[7.5,19,1.3],[14,9.3,-1.45]],
   [450.36,[17.6,15.8,0],[18.8,7,-2.15]], // Sacristy
-  [458.15,[23.4,14,6.6],[18,6.75,0.4]],
-  [465.2,[29,16.6,0.4],[12,7.5,0]], // Three roof heights
-  [473.86,[24,21,-10.7],[5.5,8,0]],
-  [483.57,[12,25,-17],[0.8,7.5,1.3]],
+  [458.15,[23.4,14,6.6],[18,6.75,0.4],-4],
+  [465.2,[29,16.6,0.4],[12,7.5,0],7], // Three roof heights
+  [473.86,[24,21,-10.7],[5.5,8,0],-4],
+  [483.57,[12,25,-17],[0.8,7.5,1.3],-19],
   [494.48,[2.8,34,-12],[2.5,5,1.4]], // Climb to the plan view
   [502.92,[0.2,38,-3.3],[1.3,5,3.5]],
   [509.8,[-8,33,-2],[2,6,2]], // Turn west
-  [518.04,[-20,23,-4.5],[1,8,0.6]], // Reprise and descent
-  [524.54,[-24,14,-3],[-5,7,0]],
-  [531.72,[-18.45,5.1,-0.36],[-10,3.35,0]], // Final cadence
+  [518.04,[-20,23,-4.5],[1,8,0.6],-4], // Reprise and descent
+  [524.54,[-24,14,-3],[-5,7,0],10],
+  [531.72,[-18.45,5.1,-0.36],[-10,3.35,0],3], // Final cadence
   [536.19,[-13.05,1.99,0],[-9.5,1.86,0]],
   [540,[-11.5,1.66,0],[-9,1.66,0]]
 ];
@@ -113,7 +117,9 @@ for(const [i,stop] of FLIGHT_STOPS.entries()){
   headings.push(last+Math.atan2(Math.sin(yaw-last),Math.cos(yaw-last)));
   elevations.push(Math.atan2(d.y,Math.hypot(d.x,d.z)));
 }
+const nightElevations=cues.map((cue,i)=>cue[3]===undefined?elevations[i]:MathUtils.degToRad(cue[3]));
 const knots=FLIGHT_STOPS.length-1;
+const glance=(t,a,b,c,d)=>MathUtils.smoothstep(t,a,b)*(1-MathUtils.smoothstep(t,c,d));
 // The same cue sheet drives both modes. Only a decoded
 // photograph needs a stationary pupil. In 3D the whole leg is travel time.
 function timing(visible){
@@ -147,14 +153,12 @@ function slope(i,{holds,travel}) {
 export function flightRoute(visible=[],date){
   const ids=date?festival(date).ids:new Set();
   const profile=visible.length===0?continuous:visible.length===matches.length?registered:timing(visible);
-  return (seconds,aspect=16/9,starVisibility=0)=>{
-    const frame=sampleFlight(seconds,aspect,profile);
-    const glance=(a,b,c,d)=>MathUtils.smoothstep(seconds,a,b)*(1-MathUtils.smoothstep(seconds,c,d));
-    // On clear nights lift the lens at one exterior phrase per flight.
+  return (seconds,aspect=16/9,starVisibility=0,night=starVisibility)=>{
+    const frame=sampleFlight(seconds,aspect,profile,night);
+    // The first two tours each have one short view of the stars.
     // Preserve the musical timing, flight path, photo matches and doorways.
     if(starVisibility>0){
-      const lift=23*glance(51,64,66.88,73.43)+20*glance(212.2,219.4,222,230)
-        +22*glance(400.36,413,415.36,424.92);
+      const lift=23*glance(seconds,51,64,66.88,73.43)+20*glance(seconds,212.2,219.4,222,230);
       if(lift>0){
         const d=frame.look.sub(frame.position);
         const horizontal=Math.hypot(d.x,d.z);
@@ -164,14 +168,14 @@ export function flightRoute(visible=[],date){
       }
     }
     if(ids.has('lucia')){
-      frame.look.y+=.67*glance(235.64,239.2,240.98,244.56);
+      frame.look.y+=.67*glance(seconds,235.64,239.2,240.98,244.56);
     }
     if(ids.size&&!ids.has('advent')&&seconds>264.58&&seconds<272.5){
       const aim=new Vector3(11.81,1.12,0).sub(frame.position).setLength(2.5).add(frame.position);
-      frame.look.lerp(aim,.92*glance(264.58,267.24,269.9,272.5));
+      frame.look.lerp(aim,.92*glance(seconds,264.58,267.24,269.9,272.5));
     }
     if(ids.has('advent')||ids.has('easter')||ids.has('harvest')){
-      const f=frame.focus=glance(268.14,273.48,277.01,281.45);
+      const f=frame.focus=glance(seconds,268.14,273.48,277.01,281.45);
       frame.subjectWidth=ids.has('advent')?1.62:2.08;
       if(f){
         const aim=new Vector3(14.32,ids.has('advent')?1.565:1.75,0).sub(frame.position).setLength(2.5).add(frame.position);
@@ -181,7 +185,7 @@ export function flightRoute(visible=[],date){
     return frame;
   };
 }
-export function sampleFlight(seconds,aspect=16/9,profile=continuous){
+export function sampleFlight(seconds,aspect=16/9,profile=continuous,night=0){
   const {travel,holds,start}=profile;
   const t=MathUtils.clamp(seconds,0,FLIGHT_DURATION);
   let i=0;
@@ -195,9 +199,9 @@ export function sampleFlight(seconds,aspect=16/9,profile=continuous){
   const pan=values=>cubic(values[i],values[i+1],duration*tangent(values,i,profile),duration*tangent(values,i+1,profile),u);
   // Gently track the pulpit on the second approach, with zero angular
   // velocity from this offset at both ends of the aisle.
-  const glance=i===SECOND_FLIGHT_START+12?Math.sin(Math.PI*u)**2:0;
+  const pulpit=i===SECOND_FLIGHT_START+12?Math.sin(Math.PI*u)**2:0;
   const correction=holds.has(SECOND_FLIGHT_START+12) ? .184 : .302;
-  const yaw=pan(headings)+correction*glance,pitch=pan(elevations)+.088*glance,r=2.5*Math.cos(pitch);
+  const yaw=pan(headings)+correction*pulpit,pitch=pan(elevations)+.088*pulpit,r=2.5*Math.cos(pitch);
   const look=new Vector3(r*Math.cos(yaw),2.5*Math.sin(pitch),r*Math.sin(yaw)).add(position);
   // Use more working distance on tall screens. Fade the offset away well
   // before the doors so the aisles and all interior marks stay identical.
@@ -226,12 +230,18 @@ export function sampleFlight(seconds,aspect=16/9,profile=continuous){
       look.copy(target.sub(position).setLength(2.5).add(position));
     }
   }
-  return {position,look,comparison,leg:i,flight:t<FIRST_FLIGHT_DURATION?1:t<ROOF_START?2:3,done:t>=FLIGHT_DURATION};
-}
-// Advance in absolute minutes, even across a Swedish clock change. Use
-// the same instant for both luminaries throughout the repeated autumn hour.
-export function filmInstant(start,seconds){
-  return new Date(+start+Math.floor(86400000*MathUtils.clamp(seconds/FLIGHT_DURATION,0,1)));
+  // Keep the sacristy close-up, the plan view and the landing. Tilt and
+  // widen in between, independently of moving clouds and weather controls.
+  const skyWeight=night*(glance(t,360,367.22,424.92,443.37)
+    +glance(t,450.36,465.2,473.86,494.48)+glance(t,509.8,524.54,526,536.19));
+  if(skyWeight>0){
+    const direction=look.sub(position);
+    const base=Math.atan2(direction.y,Math.hypot(direction.x,direction.z));
+    const tilt=MathUtils.lerp(base,pan(nightElevations),skyWeight);
+    const radius=2.5*Math.cos(tilt);
+    look.set(radius*Math.cos(yaw),2.5*Math.sin(tilt),radius*Math.sin(yaw)).add(position);
+  }
+  return {position,look,comparison,skyWeight,leg:i,flight:t<FIRST_FLIGHT_DURATION?1:t<ROOF_START?2:3,done:t>=FLIGHT_DURATION};
 }
 export function flightClock(date,seconds,startMinutes=300){
   const instant=filmInstant(localInstant(date,startMinutes),seconds);
@@ -288,7 +298,7 @@ const CAPTIONS=[
   [r+2,'Über dem Langhaus','Der First verläuft über der Pfeilerreihe im Kirchenraum.'],
   [r+4,'Der Blick nach Süden','Das Dach der Vorhalle steht quer zum langen Hauptdach.'],
   [r+6,'Über der Vorhalle','Die Stufen des Giebels überragen die Dachflächen.'],
-  [r+7.6,'Das Giebelkreuz','Unter dem Kreuz liegt die Öffnung mit den Holzlamellen.'],
+  [r+7.6,'Das Giebelkreuz','Unter dem Kreuz liegt die Öffnung mit den Holzlamellen.','north'],
   [r+9,'Zurück zum Hauptdach','Hinter der Vorhalle treffen zwei Dachrichtungen aufeinander.'],
   [r+10.5,'Vom Langhaus zum Chor','Am Chorbogen wechselt auch die Höhe des Dachs.'],
   [r+12,'Über der Sakristei','Der kleinste Giebel schließt die Kirche nach Osten ab.'],
@@ -356,6 +366,7 @@ export function filmCaptions(start){
     if(cue==='decor'&&occasion)return {...entry,title:occasion[0],text:occasion[1]};
     if(a!==b)return entry;
     const [when,ending]=phrases[a];
+    if(cue==='north'&&a==='night')return {...entry,title:'Über dem Giebelkreuz',text:'Der Polarstern steht hier rund 56° über dem Nordhorizont.'};
     if(cue==='return')return {...entry,title:'Sankt Olof '+when};
     if(cue==='nave')return {...entry,title:'Das Langhaus '+when};
     if(cue==='end')return {...entry,title:ending};

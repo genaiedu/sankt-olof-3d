@@ -78,7 +78,7 @@ async function goPhotos(){
 let portals,panes,weather,precip;
 let renderer,scene,camera,controls,model,sun,hemi,pmrem,clock,composer,ao,bloom,soften,atmosphere,vegetation;
 let ready=false,mode='orbit',place='overview',yaw=0,pitch=0,indoors=false,frameCount=0,lastStats=0;
-let playing=false,skyInstant,detailWeight=0,subjectWidth=0,turnVelocity=0,timeElapsed=0,interiorBlend=0;
+let playing=false,skyInstant,detailWeight=0,skyWeight=0,subjectWidth=0,turnVelocity=0,timeElapsed=0,interiorBlend=0;
 let flightTime=0,flightPaused=true,filmStart,filmDate;
 let route=flightRoute(),captions,display,firstFrame=true;
 const keys=new Set();const pressedMoves=new Set();const windowLights=[],nightLights=[];let colliders=[];
@@ -240,6 +240,7 @@ function frameLens(){
   const portrait=1-THREE.MathUtils.smoothstep(camera.aspect,.55,1.36);
   let target=mode==='orbit'?49+portrait*34:58-wide*12+portrait*(8+wide*27);
   if(mode==='orbit'&&place==='westgiebel')target=Math.max(47,2*Math.atan(.676/camera.aspect)*180/Math.PI);
+  if(mode==='flight'&&skyWeight)target=THREE.MathUtils.lerp(target,74+portrait*10,skyWeight);
   if(mode==='flight'&&detailWeight){
     const fit=2*Math.atan(subjectWidth/(2*camera.aspect*2.9))*180/Math.PI;
     target=THREE.MathUtils.lerp(target,THREE.MathUtils.clamp(fit,24,64),detailWeight);
@@ -263,7 +264,7 @@ function frameLens(){
   if(Math.abs(camera.fov-target)>.0001){camera.fov=target;camera.updateProjectionMatrix();}
 }
 function setMode(next) {
-  if(next!=='flight'){portals?.flight(0);detailWeight=0;}
+  if(next!=='flight'){portals?.flight(0);detailWeight=skyWeight=0;}
   const leavingFilm=mode==='flight'&&next!=='flight';
   if(leavingFilm){flightPaused=true;pauseTime();match=null;showComparison?.(null);}
   mode=next;
@@ -291,7 +292,9 @@ function updateFlight(dt){
     caption=stillFilm(flightTime);
     $('view-label').textContent='Fotofilm · 3D auf diesem Gerät nicht verfügbar';
   }else{
-    const frame=route(flightTime,camera.aspect,atmosphere.stars.lineStrength);detailWeight=frame.focus||0;subjectWidth=frame.subjectWidth||0;camera.position.copy(frame.position);setLook(frame.look.toArray());
+    const frame=route(flightTime,camera.aspect,atmosphere.stars.lineStrength,atmosphere.night);
+    detailWeight=frame.focus||0;subjectWidth=frame.subjectWidth||0;skyWeight=frame.skyWeight;
+    camera.position.copy(frame.position);setLook(frame.look.toArray());
     portals.flight(flightTime);
     match=frame.comparison;showComparison?.(match);
 

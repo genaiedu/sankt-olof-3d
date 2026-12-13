@@ -39,7 +39,9 @@ test('three flights use opposite portals and cross the roofs without collisions 
 });
 test('exactly 24 hours pass during all three flights, ending at 05:00 the next day',()=>{
   assert.deepEqual(flightClock('2026-12-31',0),{date:'2026-12-31',time:300});
-  assert.deepEqual(flightClock('2026-12-31',FIRST_FLIGHT_DURATION),{date:'2026-12-31',time:780});
+  const first=flightClock('2026-12-31',FIRST_FLIGHT_DURATION);
+  assert.equal(first.date,'2026-12-31');
+  assert(first.time>660&&first.time<840);
   assert.deepEqual(flightClock('2026-12-31',FLIGHT_DURATION),{date:'2027-01-01',time:300});
   assert.deepEqual(flightClock('2026-12-31',FLIGHT_DURATION+10),{date:'2027-01-01',time:300});
 });
@@ -696,7 +698,7 @@ test('titles cover the new holds and the transition to the Trinity altar',async(
   }
 });
 
-test('night views lift the lens on three outdoor phrases without changing the route or photo matches',()=>{
+test('night views keep the route, the plan view, the final landing and all photo matches',()=>{
   for(const aspect of [.52,16/9]){
     const route=flightRoute(matches,'2026-12-13');
     const liftAt=new Set();
@@ -705,11 +707,37 @@ test('night views lift the lens on three outdoor phrases without changing the ro
       assert(night.position.equals(day.position));
       if(day.look.equals(night.look))continue;
       assert(!night.comparison?.weight);
-      assert(t>51&&t<73.43||t>212.2&&t<230||t>400.36&&t<424.92);
+      assert(t>51&&t<73.43||t>212.2&&t<230||t>360&&t<443.37||
+        t>450.36&&t<494.48||t>509.8&&t<536.19);
       const a=day.look.sub(day.position).normalize(),b=night.look.sub(night.position).normalize();
-      assert(b.y>a.y&&a.angleTo(b)<.41);
+      assert(b.y>a.y&&a.angleTo(b)<(night.flight===3?.85:.41));
       if(a.angleTo(b)>.3)liftAt.add(night.flight);
     }
     assert.deepEqual([...liftAt],[1,2,3]);
+  }
+});
+
+
+test('the clear night roof panorama includes the pole above the cross and holds the sky in frame',()=>{
+  const route=flightRoute();
+  for(const aspect of [.45,16/9]){
+    let skySeconds=0,previous;
+    for(let i=360*40;i<=540*40;i++){
+      const {position,look,skyWeight}=route(i/40,aspect,1);
+      const d=look.sub(position).normalize();
+      assert(skyWeight>=0&&skyWeight<=1);
+      if(previous)assert(d.angleTo(previous)*40<Math.PI/6,'continuous night pan');
+      previous=d;
+      const elevation=Math.asin(d.y)*180/Math.PI;
+      // The minimum vertical field is 46° by day, rising to 74° at night.
+      if(elevation+23+14*skyWeight>25)skySeconds+=.025;
+    }
+    assert(skySeconds>95);
+    const cross=route(415.36,aspect,1);
+    const dir=cross.look.sub(cross.position).normalize();
+    assert.equal(cross.skyWeight,1);
+    assert(Math.abs(Math.atan2(dir.x,-dir.z))<.01);
+    const centre=Math.asin(dir.y)*180/Math.PI;
+    assert(centre+37>58&&centre-37<0);
   }
 });

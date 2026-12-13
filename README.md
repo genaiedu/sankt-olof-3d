@@ -20,6 +20,10 @@ Eine im Browser begehbare **interpretative Rekonstruktion des heutigen Bauzustan
 
 Drei Rundflüge zeigen in neun Minuten genau 24 Stunden ab der gewählten schwedischen Ortszeit. Bei einer Zeitumstellung gilt die verstrichene Zeit, sodass die Ortsuhr zum Schluss eine Stunde vor oder hinter der Startzeit liegen kann. Zuerst geht es durch das Westportal hinein und durch das Südportal hinaus. Beim zweiten Flug folgt die Kamera einer anderen Außenroute und kehrt durch die Vorhalle zurück. Im nördlichen Schiff schwenkt sie zur Orgel. Der [dritte Rundflug](https://genaiedu.github.io/sankt-olof-3d/?t=360) beginnt nach sechs Minuten. Er steigt am Westgiebel auf, folgt dem First, umrundet den Glockengiebel und führt über die niedrigeren Dächer im Osten zurück zum Kirchhof. Am Ende steht man vor dem Westportal auf 1,66 m Augenhöhe und kann selbst weitergehen.
 
+Das Tempo der Uhr passt sich dem Sonnenstand an. Beide Wege durchs Langhaus schließen einen Abschnitt im Freien ein. Einmal liegt dieser Abschnitt mit dem Kirchenbesuch im Tageslicht, einmal im Dunkeln. Die Reihenfolge ergibt sich aus der Startzeit. Rund um Mittsommer nutzt der Film die dunkelste Dämmerung. Die Uhr läuft ohne Sprünge vorwärts. Die Musik bestimmt weiterhin das Tempo der Kamera.
+
+[Beispiel mit klarer Winternacht](https://genaiedu.github.io/sankt-olof-3d/?datum=2026-12-13&zeit=05:00&wetter=sonne) · [Direkt zum Dachflug](https://genaiedu.github.io/sankt-olof-3d/?datum=2026-12-13&zeit=05:00&wetter=sonne&t=360). Nachts öffnet sich der Blick über dem First, am Giebelkreuz und beim Rückflug von Osten. Die Kamera blickt weiterhin auf die Sakristei und den Grundriss hinab.
+
 Die Flügel am [Westportal](https://genaiedu.github.io/sankt-olof-3d/?t=74), in der [Vorhalle](https://genaiedu.github.io/sankt-olof-3d/?t=145) und am [Südportal](https://genaiedu.github.io/sankt-olof-3d/?t=233) öffnen sich beim Anflug und schließen sich nach der Durchquerung. Auch beim freien Gehen öffnen sie sich von beiden Seiten. Wer im Durchgang stehen bleibt, hält die Tür offen.
 
 Die Kamera gleitet normalerweise ohne Fotopausen durch die Kirche. Nur nach Auswahl von „Fünf Originalfotos im Film einblenden“ geht die 3D-Ansicht bei jedem Wetter an fünf Stellen in eine Originalaufnahme über und kehrt in die Szene zurück. Die Seite prüft die Bilder vor dem Start. Ist eine Aufnahme nicht verfügbar, bleibt die Kamera an dieser Stelle in Bewegung. Die Links führen jeweils zum Anflug auf das Motiv.
@@ -112,7 +116,7 @@ Alle Wechsel zwischen Außen- und Innenbeleuchtung werden gemeinsam über etwa z
 
 ## Ergänzungen für den Rundflug · 12. Dezember 2026
 
-Der Browser ergänzt das Blender-Grundmodell beim Laden. Der eigenständige GLB-Download enthält weiterhin den ursprünglichen Stand. Die beiden dreiminütigen Fahrten zeigen zusammen 24 Stunden ab dem gewählten Startzeitpunkt. Für Schwenk und Neigung werden die Blickwinkel unabhängig vom Abstand zum Motiv interpoliert. Die Geschwindigkeit folgt an den Wegpunkten einer gemeinsamen Tangente.
+Der Browser ergänzt das Blender-Grundmodell beim Laden. Der eigenständige GLB-Download enthält weiterhin den ursprünglichen Stand. Die drei dreiminütigen Fahrten zeigen zusammen 24 Stunden ab dem gewählten Startzeitpunkt. Für Schwenk und Neigung werden die Blickwinkel unabhängig vom Abstand zum Motiv interpoliert. Die Geschwindigkeit folgt an den Wegpunkten einer gemeinsamen Tangente.
 
 - `src/arches.js` ersetzt Wände, Öffnungen und Maßwerk durch fließende Bogenprofile. Die Sockelzone endet beidseits der inneren Vorhallentür. [Südportal](https://genaiedu.github.io/sankt-olof-3d/?blick=portal) und [Westportal](https://genaiedu.github.io/sankt-olof-3d/?blick=westportal) haben bündige Schwellen.
 - `src/portals.js` ergänzt die Türflügel und füllt den Raum bis zum spitzen Mauerbogen mit Putz. Der runde Abschluss im Westen und die abgerundeten Ecken im Süden orientieren sich an Außenaufnahmen. Die innere Tür, Beschläge und Bewegungsabläufe sind frei rekonstruiert.
@@ -125,7 +129,7 @@ Der Browser ergänzt das Blender-Grundmodell beim Laden. Der eigenständige GLB-
 - `src/grounds.js` ersetzt die getrennten Gras- und Wegeflächen durch ein zusammenhängendes Gelände mit Kieswegen, Kontaktschatten, Straßen, Feldern und Höfen. `src/vegetation.js` ergänzt die Pflanzung mit lokalen Texturen und Instanzen. Die Fernbäume bestehen aus gekreuzten, ausgeschnittenen Flächen. Diese Umgebung ist eine freie Interpretation der Landschaft. Es werden keine Orts- oder Grabdaten nachgeladen.
 - `tests/flight.test.mjs` prüft die zusätzlichen Bauteile, die Stetigkeit der Bewegung und eine maximale Blickdrehung von 30 Grad pro Sekunde.
 
-Die Webansicht ergänzt die Kanzel beim Laden über `src/pulpit.js`. Die beiden Fotos in `public/assets/textures/kanzel-*.jpg` liefern die Bildfelder. Der Nachtflug schwenkt beim Durchqueren des Langhauses zur Kanzel. Die Fotobelege und Grenzen der Rekonstruktion stehen im [Rekonstruktionsnachweis](docs/RECONSTRUCTION.md).
+Die Webansicht ergänzt die Kanzel beim Laden über `src/pulpit.js`. Die beiden Fotos in `public/assets/textures/kanzel-*.jpg` liefern die Bildfelder. Der zweite Flug schwenkt beim Durchqueren des Langhauses zur Kanzel. Die Fotobelege und Grenzen der Rekonstruktion stehen im [Rekonstruktionsnachweis](docs/RECONSTRUCTION.md).
 
 ## Hochaltar und Filmmusik
 

@@ -5,7 +5,7 @@ import {FLIGHT_DURATION,FLIGHT_STOPS,filmCaptions,flightRoute,filmInstant,flight
 import {matches,comparisonLayer} from '../src/matches.js';
 import {filmWeather,filmWeatherURL,weatherTimeline,typicalDay} from '../src/film-weather.js';
 import {presets} from '../src/weather.js';
-import {localInstant} from '../src/daylight.js';
+import {localInstant,sunPosition} from '../src/daylight.js';
 import {churchYear,festival,decorationLabel} from '../src/church-year.js';
 import {seasonalDisplay} from '../src/festive.js';
 
@@ -15,7 +15,12 @@ test('the Swedish clock advances 24 real hours at all start times, including DST
     for(const time of [0,78,589,1439]){
       const anchor=localInstant(date,time);
       assert.equal(+filmInstant(anchor,0),+anchor);
-      assert.equal(+filmInstant(anchor,FLIGHT_DURATION/2),+anchor+day/2);
+      let previous=+anchor;
+      for(let t=1;t<=FLIGHT_DURATION;t++){
+        const stamp=+filmInstant(anchor,t);
+        assert(stamp>previous&&stamp-previous<750000,'forward and continuous at '+t);
+        previous=stamp;
+      }
       assert.equal(+filmInstant(anchor,FLIGHT_DURATION),+anchor+day);
     }
   }
@@ -137,9 +142,11 @@ test('the same film cues reflect the sun in Skåne instead of a fixed start hour
   const summer=filmCaptions(localInstant('2026-06-24',300));
   const evening=filmCaptions(localInstant('2026-06-24',1200));
   assert.equal(winter(0,182).title,'Sankt Olof im Abendlicht');
-  assert.equal(summer(0,182).title,'Sankt Olof bei Tag');
-  assert.equal(evening(0,182).title,'Sankt Olof im Morgenlicht');
+  assert.equal(summer(0,182).title,'Der zweite Rundflug'); // transition from day to evening
+  assert.equal(evening(0,182).title,'Sankt Olof am Morgen');
   assert.equal(winter(0,251).title,'Das Langhaus bei Nacht');
+  assert.match(winter(0,415).text,/Polarstern/);
+  assert.doesNotMatch(evening(0,415).text,/Polarstern/);
   assert.equal(evening(0,251).title,'Das Langhaus am Morgen');
   assert.equal(filmCaptions(localInstant('2026-12-13',300))(0,530).title,'Nacht auf dem Kirchhof');
   assert.equal(summer(0,530).title,'Morgen auf dem Kirchhof');
@@ -282,4 +289,36 @@ test('midnight separates the start-day decorations from the date shown after the
   assert.equal(decorationLabel(show(end),end,end),'Midsommar');
   assert.equal(decorationLabel(show('2026-12-13'),'2026-12-14','2026-12-13'),'Schmuck vom 13.12. (3. Advent · Lucia)');
   assert.equal(show('2026-12-14'),'3. Advent');
+});
+
+
+test('both indoor and outdoor sequences have sustained daylight and darkness at every start hour',()=>{
+  const dates=new Set(Array.from({length:12},(_,i)=>Date.UTC(2026,i,21)));
+  for(const date of ['2026-03-29','2026-05-04','2026-08-06','2026-10-25','2026-12-31'])dates.add(Date.parse(date));
+  // These are continuous visits well away from doors and photo dissolves.
+  const passes=[[43,70],[113,134],[192,216],[269,310],[370,418]];
+  for(const shots of [[],matches]){
+    const route=flightRoute(shots);
+    for(const [i,[from,to]] of passes.entries()){
+      for(let t=from;t<=to;t++){
+        const {position:p,comparison}=route(t);
+        const inside=p.y<7.5&&p.x> -10.2&&p.x<21&&Math.abs(p.z)<6.3;
+        assert.equal(inside,i===1||i===3);
+        assert(!comparison?.mix);
+      }
+    }
+  }
+  for(const date of dates)for(let hour=0;hour<24;hour++){
+    const start=date+hour*3600000;
+    const elevation=t=>sunPosition(t).altitude*180/Math.PI;
+    let low=90;
+    for(let i=0;i<=288;i++)low=Math.min(low,elevation(start+i*300000));
+    const night=low< -18.15?-17.99:low+3.32;
+    const levels=passes.map(([from,to])=>Array.from({length:to-from+1},(_,i)=>elevation(filmInstant(start,from+i))));
+    for(const indices of [[1,3],[0,2,4]]){
+      const samples=indices.map(i=>levels[i]);
+      assert(samples.some(series=>Math.min(...series)>5),'daylight '+new Date(start).toISOString());
+      assert(samples.some(series=>Math.max(...series)<=night),'darkness '+new Date(start).toISOString());
+    }
+  }
 });
