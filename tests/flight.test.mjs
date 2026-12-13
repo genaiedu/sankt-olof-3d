@@ -542,6 +542,7 @@ test('explanatory titles track the camera, including both new views',()=>{
 });
 
 import {createScore} from '../src/score.js';
+import {motionTime} from '../src/score-motion.js';
 import {photoFrame,shots} from '../src/photo-film.js';
 
 test('devices without WebGL use a timed film with local photo sources',async()=>{
@@ -594,6 +595,38 @@ test('measured musical accents stay attached to landmarks with and without photo
     assert.equal(route(360).flight,3);
     assert.equal(route(540).done,true);
   }
+});
+
+test('the recorded dynamics shape each flight without adding pulses or shifting cues',()=>{
+  const rate=t=>(motionTime(t+.001)-motionTime(t-.001))/.002;
+  // Three measured contrasts in the final mix, including the closing swell.
+  for(const [soft,loud] of [[18,54],[330,342],[524,510]])assert(rate(loud)>rate(soft)+.15);
+  let previous;
+  for(let n=0;n<FLIGHT_DURATION*40;n++){
+    const t=n/40,speed=(motionTime(t+.025)-motionTime(t))*40;
+    assert(speed>.7999&&speed<1.1601,'invalid local rate at '+t);
+    if(n)assert(Math.abs(speed-previous)<.006,'sudden speed change at '+t);
+    previous=speed;
+  }
+  for(const photos of [[],matches]){
+    const route=flightRoute(photos);
+    let at=0;
+    for(const {p,seconds} of FLIGHT_STOPS){
+      assert(route(at).position.distanceTo(new Vector3(...p))<1e-6,'missed music cue at '+at);
+      at+=seconds;
+    }
+  }
+});
+
+test('the glide to the west door slows continuously as the last chord fades',()=>{
+  let speed=Infinity;
+  for(let n=0;n<240;n++){
+    const t=FLIGHT_DURATION-6+n/40;
+    const step=sampleFlight(t).position.distanceTo(sampleFlight(t+.025).position)*40;
+    assert(step<speed,'renewed acceleration at '+t);
+    speed=step;
+  }
+  assert(speed<.01);
 });
 
 test('music clock pulls the camera gently without blocking it during loading, mute or a seek',async()=>{

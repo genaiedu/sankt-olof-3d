@@ -1,3 +1,4 @@
+import {motionTime} from './score-motion.js';
 import {matches,matchFrame} from './matches.js';
 import {CatmullRomCurve3,Vector3,MathUtils} from 'three';
 import {festival} from './church-year.js';
@@ -88,8 +89,8 @@ const roof=[
   [509.8,[-8,33,-2],[2,6,2]], // Turn west
   [518.04,[-20,23,-4.5],[1,8,0.6]], // Reprise and descent
   [524.54,[-24,14,-3],[-5,7,0]],
-  [531.72,[-21,6.8,-0.6],[-10,4.1,0]], // Final cadence
-  [536.19,[-15.4,2.72,0],[-9.5,2.35,0]],
+  [531.72,[-18.45,5.1,-0.36],[-10,3.35,0]], // Final cadence
+  [536.19,[-13.05,1.99,0],[-9.5,1.86,0]],
   [540,[-11.5,1.66,0],[-9,1.66,0]]
 ];
 export const SECOND_FLIGHT_START=first.length,THIRD_FLIGHT_START=first.length+second.length;
@@ -102,7 +103,7 @@ const cadences=new Set([17.28,28.16,51,66.88,108.92,138.08,187.28,219.4,292.08,3
   357.4,374.28,386.52,400.36,415.36,436.28,450.36,465.2,494.48,509.8,518.04,531.72]);
 const flow=i=>cadences.has(times[i]) ? .76 : 1;
 const path=new CatmullRomCurve3(FLIGHT_STOPS.map(p=>new Vector3(...p.p)),false,'centripetal');
-// Use elapsed seconds for the tangent at each knot. The centripetal curve
+// Use the same motion clock for both tangents at each knot. The curve
 // keeps its tested spatial clearance, even when two legs have different speeds.
 const headings=[], elevations=[];
 for(const [i,stop] of FLIGHT_STOPS.entries()){
@@ -118,8 +119,11 @@ const knots=FLIGHT_STOPS.length-1;
 function timing(visible){
   const holds=new Map([[SECOND_FLIGHT_START+15,1.45],[15,.48]]);
   for(const shot of visible)holds.set(shot.leg,shot.leg===0?5.55:2.05);
-  const travel=FLIGHT_STOPS.map(({seconds},i)=>seconds-(holds.get(i)||0)-(holds.get(i+1)||0));
-  return {holds,travel};
+  // Holds and lens changes use real seconds. Only the motion between
+  // them follows the dynamics, reaching each musical cue at its exact time.
+  const start=times.map((at,i)=>motionTime(at+(holds.get(i)||0)));
+  const travel=times.slice(1).map((at,i)=>motionTime(at-(holds.get(i+1)||0))-start[i]);
+  return {holds,travel,start};
 }
 const continuous=timing([]),registered=timing(matches);
 function tangent(values,i,{holds,travel}) {
@@ -165,12 +169,12 @@ export function flightRoute(visible=[],date){
   };
 }
 export function sampleFlight(seconds,aspect=16/9,profile=continuous){
-  const {travel,holds}=profile;
+  const {travel,holds,start}=profile;
   const t=MathUtils.clamp(seconds,0,FLIGHT_DURATION);
   let i=0;
   while(i<knots-1&&t>=times[i+1]-1e-9)i++;
   const duration=travel[i];
-  const u=MathUtils.clamp((t-times[i]-(holds.get(i)||0))/duration,0,1);
+  const u=MathUtils.clamp((motionTime(t)-start[i])/duration,0,1);
   const fraction=cubic(0,1,slope(i,profile)*duration/spans[i],slope(i+1,profile)*duration/spans[i],u);
   const position=path.getPoint(MathUtils.clamp((i+fraction)/knots,0,1));
   // Interpolating aim points can whip the lens around as the target crosses
@@ -199,7 +203,7 @@ export function sampleFlight(seconds,aspect=16/9,profile=continuous){
   // Rise directly over the small roofs on a phone. Elsewhere retreat
   // along the optical axis so the subject stays framed.
   if(t>=ROOF_START&&narrow){
-    const extra=narrow*MathUtils.smoothstep(t,ROOF_START,ROOF_START+15)*(1-MathUtils.smoothstep(t,ROOF_START+157,ROOF_START+170));
+    const extra=narrow*MathUtils.smoothstep(t,ROOF_START,ROOF_START+15)*(1-MathUtils.smoothstep(t,518.04,528.34));
     const overhead=MathUtils.smoothstep(t,424,435)*(1-MathUtils.smoothstep(t,452,465));
     const retreat=position.clone().sub(look).setLength(extra*position.y*.39*(1-overhead));
     position.add(retreat);look.add(retreat);
