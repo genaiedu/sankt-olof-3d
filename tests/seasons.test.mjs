@@ -66,7 +66,8 @@ test('both seven-light stands stay in place through all feasts, distance changes
     show.detail(new Vector3(0,55,0),true);
     assert(!group.visible);
   }
-  assert.equal(used.size,13);
+  assert(!used.has('Fir')&&!used.has('Bauble'));
+  assert.equal(used.size,10);
   assert.equal(show('2026-02-02'),'');
   assert(!scene.children.some(o=>o.name.startsWith('Festschmuck')));
   assert.equal(scene.getObjectByName('Chor · Seitenkerzen').count,14);

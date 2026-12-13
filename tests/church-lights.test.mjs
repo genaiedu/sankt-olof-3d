@@ -116,10 +116,10 @@ test('only burning candles light the altar, porch, trees and rail, even at overl
     assert(model.getObjectByName('Chor · Kerzenschein').visible);
   }
   set('2023-12-24');
-  assert.equal(named('Weihnachtsbaum').length,2);
+  assert.equal(named('Weihnachtsbaum').length,0);
   assert.equal(named('Adventskerze').length,4);
   set('2026-12-24');
-  assert.equal(named('Weihnachtsbaum').length,2);
+  assert.equal(named('Weihnachtsbaum').length,0);
   assert.equal(named('Siebenarmiger Leuchter').length,2);
   assert.equal(model.getObjectByName('Chor · Kerzenschein').count,16);
   set('2026-10-31');

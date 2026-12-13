@@ -29,9 +29,9 @@ function candleGroups(altar,festival,advent){
   const clusters=new Map();
   for(let i=0;i<festival.count;i++){
     const p=centre(festival,i,1);
-    // The crown is in the porch, the votives on the rail, and the two
-    // trees straddle the aisle. Remaining flames are on the altar table.
-    const name=p.z>6?'Luciakrone':p.x<12?'Gedenklichter':p.x<13.5?'Weihnachtsbaum':null;
+    // The crown is in the porch, the votives on the rail.
+    // Remaining flames are on the altar table.
+    const name=p.z>6?'Luciakrone':p.x<12?'Gedenklichter':null;
     if(!name){
       add(advent?'Adventskerze':'Osterkerze',p,advent?.145:.23,2.7);
       continue;
@@ -42,8 +42,8 @@ function candleGroups(altar,festival,advent){
     cluster.sum.add(p);cluster.count++;
   }
   for(const {name,sum,count} of clusters.values()){
-    const crown=name==='Luciakrone',tree=name==='Weihnachtsbaum';
-    add(name,sum.divideScalar(count),crown?1.95:tree?.72:.46,crown?5.5:4.5);
+    const crown=name==='Luciakrone';
+    add(name,sum.divideScalar(count),crown?1.95:.46,crown?5.5:4.5);
   }
   return groups;
 }

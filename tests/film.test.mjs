@@ -159,7 +159,7 @@ test('festive geometry is finite, reusable and removed cleanly between dates',()
   const scene=new Scene(),show=seasonalDisplay(scene);
   for(const f of churchYear(2026)){
     show(f.start);
-    assert.equal(scene.children.length,1);
+    assert.equal(scene.children.length,2);
     const [group]=scene.children;
     const advent=festival(f.start).ids.has('advent');
     assert(group.children.length>0&&group.children.length<=(advent?13:6));
@@ -172,7 +172,21 @@ test('festive geometry is finite, reusable and removed cleanly between dates',()
       assert.equal(group.children.find(m=>m.name.endsWith('light')).count,f.candles+(f.start==='2026-12-13'?7:0));
     }
     show(f.start);assert.equal(scene.children[0],group);
-    assert.equal(show.blocks(12.81,1.17),f.id==='christmas');
+    assert.equal(show.blocks(12.81,1.17),false);
+    const yard=scene.children[1],winter=['christmas','advent'].some(id=>festival(f.start).ids.has(id));
+    assert.equal(show.blocks(-6.22,13.69),winter||f.id==='sweden');
+    assert.equal(show.blocks(-1,13.69),false);
+    assert.equal(!!yard.getObjectByName('Fichte vor dem Südportal'),winter);
+    assert.equal(!!yard.getObjectByName('Schwedische Flagge'),f.id==='sweden');
+    for(const o of yard.children){
+      assert(o.geometry.attributes.position.array.every(Number.isFinite));
+      if(o.isInstancedMesh)assert(o.instanceMatrix.array.every(Number.isFinite));
+    }
+    if(winter){
+      const size=new Box3().setFromObject(yard);
+      assert(size.min.z>10&&size.max.y>8&&size.max.y<9.5);
+      assert(yard.children.find(m=>m.isInstancedMesh&&m.name.endsWith(' · light')).count>130);
+    }
   }
   show('2026-09-10');assert.equal(scene.children.length,0);
 });
@@ -320,7 +334,7 @@ test('the wreath keeps the ring, bow, candles and cones while needle detail foll
   show.detail(new Vector3(11.4,2.7,0),false);
   assert(group.visible&&spray.geometry.drawRange.count===full);
   show('2026-12-13');
-  assert.equal(scene.children.length,1);
+  assert.equal(scene.children.length,2);
   assert.equal(scene.children[0].children.find(m=>m.name.endsWith(' · halo')).count,3);
 });
 
@@ -338,8 +352,7 @@ test('festival fittings are clear of all three flight paths including simultaneo
     assert(bounds.min.y>-.005&&bounds.max.y<6.2,ids);
     if(ids.includes('christmas')){
       const stars=parts.filter(({type,p})=>type==='light'&&p.y>2.8);
-      assert.equal(stars.length,2);
-      assert(stars.every(({p})=>Math.abs(Math.abs(p.z)-1.10)<1e-5));
+      assert.equal(stars.length,0);
     }
     if(ids.includes('john')){
       const flowers=parts.filter(({type,p})=>type==='ball'&&p.x<8&&p.y>1.07);

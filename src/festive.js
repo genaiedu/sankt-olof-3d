@@ -1,3 +1,4 @@
+import {courtyardGroup,yardBlocks} from './courtyard.js';
 import * as T from 'three';
 import {finish,seeded} from './surfaces.js';
 import {adventWreath,seasonalShapes} from './advent.js';
@@ -8,10 +9,9 @@ const green=['#153d29','#24573b','#426b3e','#66804a'];
 const red='#ab1c2a',white='#fffae6',gold='#eab750',blue='#356cab';
 const table=1.342,centre=14.32;
 const sides=[-1,1];
-const treeX=12.81,trees=[-1.10,1.10];
 
 // Coordinates follow the communion rail, the two stone plinths and the
-// existing mensa. All additions except the firs stand on existing furniture.
+// existing mensa. All additions stand on existing furniture.
 export function festiveGroup({ids,candles,label},kit){
   const has=id=>ids.has(id);
   const root=new T.Group();
@@ -152,43 +152,6 @@ export function festiveGroup({ids,candles,label},kit){
       box(emblem,11.66,.654,0,.015,.052,.289);
     }
   }
-  function fir(x,z){
-    rod('#63422b',x,1.26,z,.045,2.52);
-    rod(gold,x,2.685,z,.014,.37);
-    rod('#79523a',x,.13,z,.19,.26);
-    for(let tier=0;tier<13;tier++){
-      const y=.43+tier*.173,r=.465-tier*.03,n=14-Math.floor(tier/2);
-      for(let j=0;j<n;j++){
-        const a=tau*j/n+tier*1.9,reach=r*(.84+.15*random());
-        const tip=[x+reach*cos(a),y-.07+random()*.1,z+reach*sin(a)];
-        if(kit){
-          // A drooping spray runs from the trunk to the ornament, in metres.
-          const v=new T.Vector3(tip[0]-x,tip[1]-y-.156,tip[2]-z),size=v.length();
-          const q=new T.Quaternion().setFromEuler(new T.Euler(0,-a,Math.asin(v.y/size),'YXZ'));
-          stem(green[j%3],[x,y+.156,z],tip,r*.19,true);
-          add('Fir',j%3===0?0xdde8d1:0xffffff,x,y+.156,z,size,size,reach*1.14,q);
-          if(j%2===0)flame(tip[0],tip[1]+.028,tip[2],.013);
-          else if(tier%2===0)add('Bauble',j%3?red:gold,tip[0],tip[1]-.044,tip[2],.042,.042,.042);
-          continue;
-        }
-        stem(green[j%3],[x,y+.255,z],tip,r*.302,true);
-        for(let l=0;l<6;l++){
-          const side=(l%2?1:-1)*.52,t=.19+.091*l;
-          stem(green[(j+l)%3],[x+t*reach*cos(a),y+.23*(1-t),z+t*reach*sin(a)],
-            [x+t*reach*cos(a)+.32*r*cos(a+side),y+.15*(1-t)-.078,z+t*reach*sin(a)+.32*r*sin(a+side)],
-            .118*r,true);
-        }
-        if(j%2===0)flame(tip[0],tip[1]+.028,tip[2],.013);
-        else if(tier%2===0)ball(j%3?red:gold,tip[0],tip[1]-.044,tip[2],.043);
-      }
-    }
-    if(kit)add('Star',0xffffff,x,2.87,z,1,1,1);
-    else for(let i=0;i<8;i++){
-      const a=i*tau/8,r=i%2?.103:.178;
-      stem(gold,[x,2.87,z],[x,2.87+r*cos(a),z+r*sin(a)],.048,true);
-    }
-    flame(x-.034,2.87,z,.021);
-  }
   if(has('advent')){
     adventWreath({add,ball,rod,flame},centre,table,candles);
     if(!has('christmas'))for(const s of sides)ribbons(11.64,.935,s*1.55,[red,red]);
@@ -212,7 +175,6 @@ export function festiveGroup({ids,candles,label},kit){
     ribbons(x+.486,y,z,[red,red]);
   }
   if(has('christmas')){
-    for(const z of trees)fir(treeX,z);
     garland([red,white,red],[red,gold]);
     if(!has('advent'))for(const s of sides)bouquet(14.035,table,s*.514,[red,red,white]);
   }
@@ -286,28 +248,25 @@ export function festiveGroup({ids,candles,label},kit){
     const mesh=new T.InstancedMesh(geometry,material,instances.length);
     mesh.name=root.name+' · '+kind;
     mesh.userData.seasonPart=!!prototype;
-    if(prototype&&(kind==='Fir'||kind==='Ear')){
-      // Keep both trees and both sheaves complete at every distance.
-      const fir=kind==='Fir';
-      const coarse=fir?new T.ConeGeometry(.26,1,6).rotateZ(-Math.PI/2).translate(.5,0,0):
-        new T.IcosahedronGeometry(1,0).scale(.018,.075,.018);
-      const color=new T.Color(fir?'#315937':0xffffff);
+    if(prototype&&kind==='Ear'){
+      const coarse=new T.IcosahedronGeometry(1,0).scale(.018,.075,.018);
+      const color=new T.Color(0xffffff);
       const colors=new T.Float32BufferAttribute(new Float32Array(coarse.attributes.position.count*3),3);
       for(let i=0;i<colors.count;i++)colors.setXYZ(i,color.r,color.g,color.b);
       coarse.setAttribute('color',colors);
-      mesh.userData={seasonPart:true,full:geometry,coarse,limit:fir?12:9};
+      mesh.userData={seasonPart:true,full:geometry,coarse,limit:9};
     }
     instances.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);});
     mesh.castShadow=mesh.receiveShadow=kind!=='light'&&kind!=='halo'&&kind!=='contact';
     if(kind==='spray')mesh.castShadow=false; // the core provides a solid, stable shadow
-    if(prototype&&['Fir','Ear','Leaf','Rose','Daisy','Cornflower','Lily'].includes(kind))mesh.castShadow=false;
+    if(prototype&&['Ear','Leaf','Rose','Daisy','Cornflower','Lily'].includes(kind))mesh.castShadow=false;
     root.add(mesh);
   }
   return root;
 }
 
 export function seasonalDisplay(scene,kit){
-  let lastDate,group,event,lights;
+  let lastDate,group,outside,event,lights;
   function show(date){
     if(lastDate===date)return event.label;
     lastDate=date;
@@ -321,14 +280,22 @@ export function seasonalDisplay(scene,kit){
         if(!mesh.userData.seasonPart){mesh.geometry.dispose();mesh.material.dispose();}
       }
     }
+    if(outside){
+      scene.remove(outside);
+      for(const mesh of outside.children){
+        mesh.dispose?.();mesh.geometry.dispose();mesh.material.dispose();
+      }
+    }
     event=next;
     group=event.label?festiveGroup(event,kit):null;
     lights=group?.children.find(m=>m.name.endsWith(' · light'));
-    if(group)scene.add(group);
+    outside=group?courtyardGroup(event):null;
+    if(group)scene.add(group,outside);
     return event.label;
   }
   show.detail=(position,overhead)=>{
     if(!group)return;
+    outside.userData.wave?.(performance.now()*.001);
     group.visible=!overhead;
     if(overhead)return;
     const distance=Math.hypot(position.x-centre,position.y-1.54,position.z);
@@ -347,6 +314,6 @@ export function seasonalDisplay(scene,kit){
   show.candles=()=>event?.candles||0;
   show.flames=()=>lights;
   show.advent=()=>event?.ids.has('advent');
-  show.blocks=(x,z)=>event?.ids.has('christmas')&&trees.some(c=>Math.hypot(x-treeX,z-c)<.53);
+  show.blocks=(x,z)=>yardBlocks(event?.ids,x,z);
   return show;
 }

@@ -363,7 +363,7 @@ function decorationTitle({ids,candles}){
     'Drei der vier Kerzen auf dem Adventskranz brennen.',
     'Jetzt brennen alle vier Kerzen auf dem Adventskranz.'
   ][candles-1]];
-  if(ids.has('christmas'))return ['Weihnachtszeit','Zwei geschmückte Tannen rahmen den Flügelaltar.'];
+  if(ids.has('christmas'))return ['Weihnachtszeit','Vor dem Südportal leuchtet der Stern auf der großen Fichte.'];
   if(ids.has('pentecost'))return ['Pfingsten','Das Rot der Blüten und des Tuchs erinnert an das Pfingstfeuer.'];
   if(ids.has('easter'))return ['Osterzeit','Ein rotes Kreuz schmückt die große Osterkerze.'];
   if(ids.has('john'))return ['Johannistag','Sommerblumen schmücken die Schranke vor dem Altar.'];
