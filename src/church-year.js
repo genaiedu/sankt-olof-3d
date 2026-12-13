@@ -40,3 +40,10 @@ export function festival(date){
   const candles=active.find(f=>f.candles)?.candles||0;
   return {ids,candles,label:active.map(f=>f.label).join(' · ')};
 }
+
+// A 24-hour film may run past midnight before the altar comes into view.
+// Distinguish the shooting date from the clock in the weather panel.
+export function decorationLabel(occasion,date,decorationDate){
+  if(!occasion||date===decorationDate)return occasion;
+  return 'Schmuck vom '+decorationDate.slice(8)+'.'+decorationDate.slice(5,7)+'. ('+occasion+')';
+}

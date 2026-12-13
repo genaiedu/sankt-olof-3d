@@ -2,6 +2,7 @@ import {sanctuaryLight} from './sanctuary-light.js';
 import {startOptions} from './start.js';
 import {filmWeather} from './film-weather.js';
 import {seasonalDisplay} from './festive.js';
+import {decorationLabel} from './church-year.js';
 import {comparisonLayer} from './matches.js';
 import './style.css';
 import * as THREE from 'three';
@@ -189,8 +190,9 @@ function applyLight(at) {
   const {date,time}=weather?.live&&mode!=='flight'?swedishNow():prefs;
   const instant=at??(mode==='flight'?filmInstant(filmStart,flightTime):
     weather?.live?new Date():localInstant(date,time));
-  const occasion=display?.(mode==='flight'?filmDate:date)||'';
-  weather?.at(instant,date,occasion);
+  const decorationDate=mode==='flight'?filmDate:date;
+  const occasion=display?.(decorationDate)||'';
+  weather?.at(instant,date,decorationLabel(occasion,date,decorationDate));
   viewport.dataset.festival=occasion;
   viewport.dataset.date=date;
   const month=Number(date.slice(5,7));
@@ -261,8 +263,12 @@ function frameLens(){
 }
 function setMode(next) {
   if(next!=='flight'){portals?.flight(0);detailWeight=0;}
-  if(mode==='flight'&&next!=='flight'){flightPaused=true;pauseTime();match=null;showComparison?.(null);}
-  mode=next;musicButton.hidden=next!=='flight'||!music;showControls();if(controls)controls.enabled=next==='orbit';clearInput();document.body.classList.toggle('tour-view',next==='flight');document.body.classList.remove('explore-view');$('free-intro').hidden=true;
+  const leavingFilm=mode==='flight'&&next!=='flight';
+  if(leavingFilm){flightPaused=true;pauseTime();match=null;showComparison?.(null);}
+  mode=next;
+  // A visitor walking after midnight should see the new day's decorations.
+  if(leavingFilm&&!stillFilm)applyLight(weather?.live?undefined:skyInstant);
+  musicButton.hidden=next!=='flight'||!music;showControls();if(controls)controls.enabled=next==='orbit';clearInput();document.body.classList.toggle('tour-view',next==='flight');document.body.classList.remove('explore-view');$('free-intro').hidden=true;
   for(const id of ['time','clock-input','date','time-play','time-speed'])$(id).disabled=next==='flight';for(const b of document.querySelectorAll('[data-sky]'))b.disabled=next==='flight';
   $('flight').textContent=next==='flight'?(flightPaused?'Flug fortsetzen':'Flug pausieren'):'Rundflug';$('flight').setAttribute('aria-pressed',String(next==='flight'&&!flightPaused));
   $('walk').hidden=next==='walk';$('orbit').hidden=next==='orbit';$('walking-tools').hidden=next!=='walk';$('touch-pad').hidden=next!=='walk'||(!matchMedia('(pointer:coarse)').matches&&innerWidth>760);

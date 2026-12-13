@@ -6,7 +6,7 @@ import {matches,comparisonLayer} from '../src/matches.js';
 import {filmWeather,filmWeatherURL,weatherTimeline,typicalDay} from '../src/film-weather.js';
 import {presets} from '../src/weather.js';
 import {localInstant} from '../src/daylight.js';
-import {churchYear,festival} from '../src/church-year.js';
+import {churchYear,festival,decorationLabel} from '../src/church-year.js';
 import {seasonalDisplay} from '../src/festive.js';
 
 const now=Date.parse('2026-12-13T14:18:00Z'),start=new Date(now),day=86400000;
@@ -273,4 +273,13 @@ test('festival fittings are clear of all three flight paths including simultaneo
       for(const piece of parts)assert(piece.bounds.distanceToPoint(position)>.32,ids+' '+k);
     }
   }
+});
+
+test('midnight separates the start-day decorations from the date shown after the film',()=>{
+  const show=seasonalDisplay(new Scene()),start='2027-06-24';
+  const end=flightClock(start,FLIGHT_DURATION,1080).date;
+  assert.equal(decorationLabel(show(start),end,start),'Schmuck vom 24.06. (Johannistag)');
+  assert.equal(decorationLabel(show(end),end,end),'Midsommar');
+  assert.equal(decorationLabel(show('2026-12-13'),'2026-12-14','2026-12-13'),'Schmuck vom 13.12. (3. Advent · Lucia)');
+  assert.equal(show('2026-12-14'),'3. Advent');
 });

@@ -30,6 +30,7 @@ try{
   }
   await page.waitForFunction(()=>document.querySelector('#viewport').dataset.flightComplete==='true',{},{timeout:50000});
   assert.equal(await page.locator('#viewport').getAttribute('data-mode'),'walk');assert.equal(await page.locator('#viewport').getAttribute('data-clock'),'05:00');assert.equal(await page.locator('#date').inputValue(),nextDate(startDate));assert.equal(await page.locator('#time-play').getAttribute('aria-pressed'),'false');
+  assert.equal(await page.locator('#viewport').getAttribute('data-festival'),'3. Advent');
   assert(await page.locator('#free-intro').isVisible());assert.match(await page.locator('#free-intro').innerText(),/Zeit zum eigenen Erkunden/);assert.equal(await page.locator('#viewport').getAttribute('data-position'),'-11.500,1.660,0.000');
   await page.screenshot({path:out+'/ende-am-portal.png'});const end=await page.locator('#viewport').getAttribute('data-position');await page.waitForTimeout(300);assert.equal(await page.locator('#viewport').getAttribute('data-position'),end,'tour must not loop');
   await page.keyboard.down('ArrowUp');await page.waitForTimeout(1500);await page.keyboard.up('ArrowUp');const inside=(await page.locator('#viewport').getAttribute('data-position')).split(',').map(Number);assert(inside[0]>-10&&Math.abs(inside[2])<.2,'cursor keys immediately enter through the west portal');assert(await page.locator('#free-intro').isHidden());await page.screenshot({path:out+'/selbst-im-portal.png'});
