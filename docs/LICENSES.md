@@ -2,6 +2,8 @@
 
 ## Zusätzliche Bildwerke im Kirchenraum
 
+- Gunnar Bach Pedersen, Juli 2007, Public Domain. [Marienaltar](https://commons.wikimedia.org/wiki/File:St_Olof_Mariaalter.jpg), 1771 × 1553 Pixel, lokal als `public/assets/textures/maria-wings.jpg`. Die vier Flügeltüren und der Baldachin mit der Taube verwenden jeweils eigene Bildausschnitte. Öffnungswinkel und Schnitztiefe sind geschätzt.
+
 - David Castor, 10. Mai 2012, CC0. [Maria mit dem Kind](https://commons.wikimedia.org/wiki/File:Jungfru_Maria_och_Jesus_i_Sankt_Olof.jpg) und [Anna selbdritt](https://commons.wikimedia.org/wiki/File:Sankta_Anna_i_Sankt_Olof.jpg) liegen als 1280 Pixel breite Commons-Vorschaubilder in `public/assets/textures/`. Die Webansicht verwendet Bildausschnitte auf gewölbten Flächen. Diese lokalen Dateien sind unabhängig vom optionalen externen Galerieabruf.
 - Hans A. Rosbach, 22. Juni 2009, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). [Ostwand](https://commons.wikimedia.org/wiki/File:St_Olofs_kyrka_20090622-04.JPG), [Olaf](https://commons.wikimedia.org/wiki/File:St_Olofs_kyrka_20090622-12.JPG), [Kruzifix](https://commons.wikimedia.org/wiki/File:St_Olofs_kyrka_20090622-29.JPG), lokale Bilder 10, 12 und 13. Veränderungen durch genaiedu unter derselben Lizenz umfassen Ausschnitt, perspektivische Übertragung auf die Geometrie, Helligkeitsausgleich und eine schmale gespiegelte Ergänzung hinter der Leuchterkette. Die Malerei auf der Ostwand ist eine Annäherung.
 

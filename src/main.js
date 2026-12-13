@@ -548,7 +548,8 @@ async function init(){
     // Local details of the altars and pulpit are independent of the optional external gallery.
     const pictureLoader=new THREE.TextureLoader();
     const photoMaps=Promise.all(['textures/kanzel-1.jpg','textures/kanzel-2.jpg','textures/hochaltar.webp','textures/gnadenstuhl.webp',
-      'textures/maria.jpg','textures/anna.jpg','references/12.jpg','references/10.jpg','references/13.jpg'].map(async filename=>{
+      'textures/maria.jpg','textures/anna.jpg','references/12.jpg','references/10.jpg','references/13.jpg',
+      'textures/maria-wings.jpg'].map(async filename=>{
       try{
         const map=await pictureLoader.loadAsync(asset(filename));
         map.colorSpace=THREE.SRGBColorSpace;

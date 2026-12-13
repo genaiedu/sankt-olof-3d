@@ -146,7 +146,7 @@ test('reconstructed GLB with portals, vaults, furnishings and bell gable',async 
     model=(await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
       .parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')).scene;
   }finally{delete globalThis.self;delete globalThis.createImageBitmap;}
-  const added=detailChurch(model,[908,908,908,900,2111,1921,1920,853,1920].map(height=>new Texture({width:1280,height})));
+  const added=detailChurch(model,[908,908,908,900,2111,1921,1920,853,1920,1553].map(height=>new Texture({width:height===1553?1771:1280,height})));
   model.updateMatrixWorld(true);
   const ray=new Raycaster();
   await t.test('side altars and painted details face the accessible visitor positions',async()=>{
@@ -167,6 +167,20 @@ test('reconstructed GLB with portals, vaults, furnishings and bell gable',async 
       assert(hit?.object===piece,id+' seen through '+hit?.object?.name);
     }
     ray.far=3;
+  });
+  await t.test('the four hinged doors show all eight saints and the dove above Mary',async()=>{
+    const {shrineViews}=await import('../src/side-altars.js');
+    const eye=new Vector3(...shrineViews.maria.pos);
+    for(const label of ['Flügel 1','Flügel 2','Flügel 3','Flügel 4','Taube']){
+      const piece=added.getObjectByName('Marienaltar · '+label);
+      const center=new Box3().setFromObject(piece).getCenter(new Vector3());
+      for(const dy of label==='Taube'?[0]:[-.238,.238]){
+        ray.set(eye,center.clone().add(new Vector3(0,dy,0)).sub(eye).normalize());
+        ray.far=3;
+        const hit=ray.intersectObject(added,true)[0];
+        assert(hit?.object===piece,label+' at '+dy+' behind '+hit?.object?.name);
+      }
+    }
   });
   await t.test('the third flight really passes over each roof, clearing tiles, steps and cross',()=>{
     for(const aspect of [16/9,.4]){

@@ -10,7 +10,7 @@ export const sideBounds=[
   {name:'Olofsfigur und Wandvorlage',min:[11.52,2.61,0],max:[12.48,2.98,3.56]}
 ];
 export const shrineViews={
-  maria:{label:'Marienaltar',pos:[-7.08,1.66,-3.22],look:[-7.42,1.33,-5.36],tag:'Nordwestecke',title:'Maria mit dem Kind',text:'Die gekrönte Maria trägt das Kind auf ihrem linken Knie. Die beiden Flügel zeigen acht weibliche Heilige. Die Mitte folgt der Fotografie von David Castor, die kleinen Figuren sind angedeutet.'},
+  maria:{label:'Marienaltar',pos:[-7.08,1.66,-3.22],look:[-7.42,1.4,-5.36],tag:'Nordwestecke',title:'Maria mit dem Kind',text:'Die gekrönte Maria trägt das Kind auf ihrem linken Knie. Über ihr breitet eine Taube die Flügel aus. In den vier schmalen Flügeltüren stehen je zwei weibliche Heilige übereinander.'},
   madonna:{label:'Maria mit dem Kind',pos:[-7.12,1.66,-4.33],look:[-7.42,1.43,-5.39],tag:'Marienaltar',title:'Die geschnitzte Madonna',text:'Das Kind greift nach dem Mantel der Mutter. An der Mensa darunter befand sich laut Kirchenführer eine Nische für geweihtes Öl.'},
   olof:{label:'Der heilige Olaf',pos:[11.04,1.66,-.42],look:[12,1.99,-2.72],tag:'Nordseite des Chors',title:'Olaf und seine Axt',text:'Krone, Bart und blauer Mantel kennzeichnen die Figur des norwegischen Königs. Das farbig gefasste Bildwerk ist an der Nordwand des Chors angebracht.'},
   anna:{label:'Annenaltar',pos:[-2.42,1.66,3.21],look:[-2.5,1.39,5.4],tag:'Neben der Vorhalle',title:'Anna selbdritt',text:'Die kleine Figurengruppe am südlichen Durchgang zeigt drei Generationen. Anna sitzt mit ihrer Tochter Maria und dem Jesuskind unter einem geschnitzten Baldachin.'},
@@ -19,12 +19,12 @@ export const shrineViews={
 };
 
 export function sideAltars(group,batch,photos){
-  const [maria,anna,olof,,cross]=photos.slice(4);
+  const [maria,anna,olof,,cross,wings]=photos.slice(4);
   const surface=(color,type='timber',metalness=0)=>finish(new T.MeshStandardMaterial({
     color,roughness:metalness?.44:.83,metalness}),type);
   const oak=surface('#5a3224'),red=surface('#81372f'),gold=surface('#cea451','gilding',.4);
-  const slate=surface('#38595b'),chalk=surface('#e0d4bc','lime'),cream=surface('#f1e4cd','cloth');
-  const paint=surface('#ffffff',''),dark=surface('#241916');
+  const frame=surface('#a9a092'),chalk=surface('#e0d4bc','lime'),cream=surface('#f1e4cd','cloth');
+  const dark=surface('#241916');
   // Local coordinates face the viewer, with positive depth toward the aisle.
   function shrine(name,x,z,sign){
     function add(shape,mat,u,y,v,w,h,d,yaw=0,tilt=0,roll=0,tint){
@@ -60,51 +60,68 @@ export function sideAltars(group,batch,photos){
     return {add,box,ball,rod,candle,table,image};
   }
   {
-    const {add,box,ball,rod,candle,table,image}=shrine('Marienaltar',-7.42,-5.665,1);
+    const {box,ball,rod,candle,table,image}=shrine('Marienaltar',-7.42,-5.665,1);
     table(1.63,.756);
-    box(oak,0,.89,.173,1.59,.094,.315);
-    box(oak,0,1.434,.088,.64,1.015,.15);
-    image('Maria mit dem Kind',maria,0,1.438,.165,.57,1.002,
-      [[32,7],[1202,7],[1202,2032],[32,2032]],(x,y)=>
+    box(oak,0,.906,.17,.655,.116,.324);
+    box(oak,0,.97,.178,.69,.018,.35);
+    box(oak,0,1.486,.088,.548,1.023,.15);
+    image('Maria mit dem Kind',maria,0,1.393,.165,.51,.832,
+      [[14,1],[1183,1],[1228,2032],[14,2032]],(x,y)=>
         .007+.134*oval(x,y,375,291,168,240)+.092*oval(x,y,388,835,283,449)
         +.126*oval(x,y,763,535,114,124)+.088*oval(x,y,827,803,164,304)
         +.061*oval(x,y,563,699,211,45)+.073*oval(x,y,193,802,64,130)
         +.12*oval(x,y,535,1364,461,421)+.072*oval(x,y,765,1431,134,442));
+    // Pedersen, July 2007. Rectify the four doors independently so the
+    // outer saints keep their proportions even at different hinge angles.
+    const panels=[
+      [[198,198],[366,256],[367,1170],[177,1194]],
+      [[376,251],[616,243],[625,1173],[373,1177]],
+      [[1120,253],[1348,259],[1371,1149],[1133,1153]],
+      [[1360,251],[1459,190],[1493,1156],[1378,1144]]
+    ];
+    const saints=wings&&painted(wings);
+    if(saints)saints.emissive.multiplyScalar(1.35);
     for(const s of [-1,1]){
-      box(red,s*.31,1.438,.218,.048,1.02,.246);
-      box(gold,s*.306,1.438,.346,.016,1.02,.014);
-      candle(.662*s,.849,.69);
-      // Two hinged leaves, two registers of two small polychrome saints each.
-      const angle=-s*.32;
-      function piece(shape,m,u,y,v,w,h,d,tint,roll=0){
-        add(shape,m,s*(.339+u*Math.cos(angle))+v*Math.sin(angle),y,
-          .262-s*u*Math.sin(angle)+v*Math.cos(angle),w,h,d,angle,0,roll,tint);
-      }
-      piece('box',oak,.23,1.439,0,.464,1,.05);
-      piece('box',slate,.23,1.44,.029,.423,.96,.012);
-      for(const u of [.012,.23,.448])piece('box',red,u,1.44,.065,.028,1,.092);
-      for(const y of [.954,1.44,1.924]){
-        piece('box',red,.23,y,.068,.47,.036,.105);
-        piece('box',gold,.23,y,.124,.467,.009,.009);
-      }
-      for(let j=0;j<4;j++){
-        const u=.12+j%2*.218,y=1.001+.486*Math.floor(j/2);
-        const mantle=[0x8e4840,0x829c88,0x435f83,0x995834][s===1?j:3-j];
-        piece('ball',gold,u,y+.329,.054,.14,.145,.024);
-        piece('ball',oak,u,y+.316,.075,.105,.12,.064);
-        piece('ball',paint,u,y+.31,.097,.074,.092,.073,0xe3bd98);
-        piece('ball',paint,u,y+.194,.085,.134,.198,.085,mantle);
-        for(let k=-2;k<=2;k++)piece('ball',paint,u+k*.025,y+.113,.098,.047,.224,.056,mantle,-k*.063);
-        for(const k of [-1,1]){
-          piece('ball',paint,u+k*.044,y+.209,.121,.043,.115,.045,mantle,k*.54);
-          piece('ball',paint,u+k*.019,y+.192,.136,.024,.036,.025,0xe7be96);
-          piece('box',gold,u+.035*k,y+.402,.10,.118,.012,.046,undefined,-s*k*.55);
-        }
+      box(frame,s*.263,1.49,.18,.019,1.025,.255);
+      candle(.64*s,.849,.69);
+      let pivot=.277*s,front=.23;
+      for(let leaf=0;leaf<2;leaf++){
+        const index=s<0?1-leaf:2+leaf;
+        const w=.265,angle=-s*(leaf?.87:.065),c=Math.cos(angle),sn=Math.sin(angle);
+        const point=(u,v)=>[pivot+c*(u+s*w/2)+sn*v,front-sn*(u+s*w/2)+c*v];
+        const [cx,cz]=point(0,-.023);
+        box(frame,cx,1.451,cz,w,.949,.044,angle);
+        for(const y of [1.052,1.837])rod(dark,pivot,y,front,.011,.062,.011);
+        if(saints)relief(group,'Marienaltar · Flügel '+(index+1),saints,(u,y,v)=>{
+          const [x,z]=point(u,v);
+          return [-7.42+x,1.451+y,-5.665+z];
+        },w,.949,panels[index],40,112,(_x,_y,u,v)=>{
+          const row=v*2%1,head=[.49,.5,.46,.54][index];
+          const dress=oval(u,row,.5,.665,.34,.36);
+          const face=oval(u,row,head,.315,.17,.136);
+          const moulding=Math.min(u,1-u,v,1-v,Math.abs(v-.5));
+          const arch=.134+.095*((u-.5)/.43)**2;
+          return .003+Math.max(.052*dress,.047*face,.034*oval(u,row,.5,.48,.34,.17),
+            .026*(1-T.MathUtils.smoothstep(moulding,.014,.028)),
+            .032*(1-T.MathUtils.smoothstep(row,arch-.025,arch+.015)));
+        },[wings.image.width,wings.image.height]);
+        [pivot,front]=point(s*w/2,0);
       }
     }
-    for(const [y,w,h,m] of [[1.94,.69,.052,red],[1.975,.73,.02,gold],[2.013,.715,.061,slate],[2.053,.759,.022,oak]])
-      box(m,0,y,.178,w,h,.347);
-    for(let i=-4;i<=4;i++)rod(gold,i*.074,2.012,.358,.023,.049,.024);
+    // Painted canopy with a projecting dove, below a pierced crest.
+    box(frame,0,1.941,.193,.556,.132,.308);
+    image('Marienaltar · Taube',wings,0,1.911,.348,.558,.205,
+      [[622,144],[1156,153],[1143,351],[631,349]],(x,y)=>
+        .004+.055*oval(x,y,882,300,42,45)+.027*oval(x,y,881,293,124,20),1.42);
+    box(frame,0,2.014,.193,.592,.018,.326);
+    for(let i=-2;i<=2;i++){
+      const x=i*.112;
+      box(red,x,2.073,.345,.034,.034,.023,0,0,Math.PI/4);
+      for(const s of [-1,1]){
+        box(frame,x+s*.026,2.043,.344,.072,.012,.016,0,0,-s*.63);
+        ball(red,x+s*.026,2.077,.345,.021,.022,.021);
+      }
+    }
   }
   {
     const {box,ball,candle,table,image}=shrine('Annenaltar',-2.50,5.665,-1);

@@ -55,7 +55,7 @@ Im Menü **Datum & Wetter** lässt sich während der Fahrt und beim Erkunden ein
 ### Innenraum
 
 - Die Standpunkte 15 und 16 zeigen die [Malereien der Ostwand](https://genaiedu.github.io/sankt-olof-3d/?blick=fresken&zeit=12:00&wetter=sonne) und das [Gewölbe im Chor](https://genaiedu.github.io/sankt-olof-3d/?blick=gewaelbe&zeit=12:00&wetter=sonne). Die Rippen und die Zeichnung der Ranken sind Annäherungen an die Fotos.
-- Die Standpunkte 17 bis 20 führen zum [Marienaltar](https://genaiedu.github.io/sankt-olof-3d/?blick=maria), zur [Madonna](https://genaiedu.github.io/sankt-olof-3d/?blick=madonna), zur [Olofsfigur](https://genaiedu.github.io/sankt-olof-3d/?blick=olof) und zum [Annenaltar](https://genaiedu.github.io/sankt-olof-3d/?blick=anna). Die Anordnung folgt dem [Kirchenführer](https://www.kyrkoguiderlundsstift.se/skane_049_text.html). Die Figuren sind fotografisch texturierte Reliefs. Flügel, Mensa, Nischen und Baldachin sind modelliert, die kleinen Heiligenfiguren vereinfacht.
+- Die Standpunkte 17 bis 20 führen zum [Marienaltar](https://genaiedu.github.io/sankt-olof-3d/?blick=maria), zur [Madonna](https://genaiedu.github.io/sankt-olof-3d/?blick=madonna), zur [Olofsfigur](https://genaiedu.github.io/sankt-olof-3d/?blick=olof) und zum [Annenaltar](https://genaiedu.github.io/sankt-olof-3d/?blick=anna). Die Anordnung folgt dem [Kirchenführer](https://www.kyrkoguiderlundsstift.se/skane_049_text.html). Die Figuren sind fotografisch texturierte Reliefs. Die vier Flügeltüren des Marienaltars mit je zwei Heiligen sowie die Taube über Maria folgen der [Gesamtaufnahme von Gunnar Bach Pedersen](https://commons.wikimedia.org/wiki/File:St_Olof_Mariaalter.jpg). Die Öffnungswinkel und Reliefhöhen sind geschätzt.
 
 ### Bäume im Jahreslauf
 
