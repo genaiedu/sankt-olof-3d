@@ -78,6 +78,7 @@ export class Atmosphere {
     // Sun and moon have non-overlapping direct illumination intervals.
     // Share one shadow map so twilight never changes the shader light count.
     this.sun.shadow.autoUpdate=false;
+    this.shadowPosition=new THREE.Vector3();
     this.hemi=new THREE.HemisphereLight('#b9d6f0','#72705d',1);scene.add(this.hemi);
     this.moon=new THREE.Mesh(new THREE.SphereGeometry(3.8,32,20),new THREE.ShaderMaterial({vertexShader:vertex,fragmentShader:`varying vec3 worldNormal;varying vec2 texUV;uniform vec3 sunlight;uniform float visibleStrength;${noise}void main(){float grain=fbm(texUV*82.);float maria=smoothstep(.35,.65,fbm(texUV*12.));float lit=smoothstep(-.025,.16,dot(normalize(worldNormal),sunlight));vec3 rock=mix(vec3(.37,.4,.44),vec3(.86,.88,.84),maria)*(.82+.27*grain);gl_FragColor=vec4(rock*(.018+lit*1.65)*visibleStrength,1.);}`,uniforms:{sunlight:{value:new THREE.Vector3()},visibleStrength:{value:1}},toneMapped:false}));
     this.moon.name='Mond · Position und beleuchtete Hälfte';this.moon.renderOrder=-1;scene.add(this.moon);
@@ -108,7 +109,15 @@ export class Atmosphere {
       this.sun.intensity=this.night*.24*v.illumination.fraction*smooth(-.01,.2,this.moonDirection.y);
     }
     this.clearPower=this.sun.intensity;
-    if(this.sun.intensity>0||!this.sun.shadow.map)this.sun.shadow.needsUpdate=true;
+    // Keep sky and lighting continuous. Reuse a lower-resolution depth map
+    // until the light shifts by about a texel at the edge of its footprint.
+    const shadow=this.sun.shadow;
+    const step=shadow.mapSize.x>=3072?0:2*85/shadow.mapSize.x;
+    if(!shadow.map||shadow.needsUpdate||
+      (this.sun.intensity>0&&this.sun.position.distanceToSquared(this.shadowPosition)>=step*step)){
+      shadow.needsUpdate=true;
+      this.shadowPosition.copy(this.sun.position);
+    }
     this.moon.material.uniforms.sunlight.value.copy(this.sunDirection);this.moon.material.uniforms.visibleStrength.value=.45+.55*(1-this.day);
     this.moon.visible=this.moonDirection.y>-.015;
     this.stars.setTime(v.instant,h);

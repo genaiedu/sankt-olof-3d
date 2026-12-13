@@ -103,6 +103,28 @@ const testSky=()=>{
   const scene=new Scene();scene.fog=new FogExp2();
   return new Atmosphere(scene,{getPixelRatio:()=>1.5});
 };
+test('shadow reuse leaves sky motion continuous and honours door changes and time jumps',()=>{
+  const sky=testSky(),shadow=sky.sun.shadow;
+  const noon=+localInstant('2026-06-05',720);
+  shadow.mapSize.set(1536,1536);
+  sky.setTime(new Date(noon));
+  assert.equal(shadow.needsUpdate,true);
+  const position=sky.sun.position.clone();
+  shadow.map={};shadow.needsUpdate=false;
+  sky.setTime(new Date(noon+3000));
+  assert.equal(shadow.needsUpdate,false);
+  assert(position.distanceTo(sky.sun.position)>0);
+  shadow.needsUpdate=true;
+  sky.setTime(new Date(noon+4000));
+  assert.equal(shadow.needsUpdate,true);
+  shadow.needsUpdate=false;
+  sky.setTime(new Date(noon+60000));
+  assert.equal(shadow.needsUpdate,true);
+  shadow.needsUpdate=false;
+  shadow.mapSize.set(3072,3072);
+  sky.setTime(new Date(noon+61000));
+  assert.equal(shadow.needsUpdate,true);
+});
 test('catalog positions and all constellation lines use the same stars',()=>{
   const {points,lines}=testSky().stars;
   const position=points.geometry.getAttribute('position');

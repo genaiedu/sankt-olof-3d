@@ -8,6 +8,44 @@ import {presets} from '../src/weather.js';
 import {localInstant,sunPosition} from '../src/daylight.js';
 import {churchYear,festival,decorationLabel} from '../src/church-year.js';
 import {seasonalDisplay} from '../src/festive.js';
+import {pixelRatio,ResolutionBudget} from '../src/render-budget.js';
+
+test('automatic resolution caps Retina work without changing the phone or manual presets',()=>{
+  assert.equal(pixelRatio('auto',390,844,3),1.25);
+  assert.equal(pixelRatio('auto',1280,720,2),1.25);
+  assert.equal(pixelRatio('auto',800,600,1),1);
+  for(const [w,h] of [[1920,1080],[2560,1440],[3840,2160]]){
+    const r=pixelRatio('auto',w,h,2);
+    assert(w*h*r*r<=1_600_001);
+    assert(pixelRatio('auto',w,h,2,1)<r);
+    assert.equal(pixelRatio('high',w,h,2,3),1.8);
+    assert.equal(pixelRatio('low',w,h,2,3),1.25);
+  }
+});
+
+test('resolution ignores isolated stalls, adapts to sustained load and recovers slowly',()=>{
+  const budget=new ResolutionBudget();
+  function frames(count,dt){
+    let changes=0;
+    for(let i=0;i<count;i++)if(budget.sample(dt))changes++;
+    return changes;
+  }
+  assert.equal(frames(90,1/60),0);
+  assert.equal(frames(1,.7),0);
+  assert.equal(frames(90,1/60),0);
+  budget.reset();
+  assert.equal(frames(25,.05),0);
+  budget.reset(); // pause, resume
+  assert.equal(frames(25,.05),0);
+  assert.equal(frames(15,.05),1);
+  assert.equal(budget.level,1);
+  assert.equal(frames(640,1/60),0);
+  assert.equal(frames(110,1/60),1);
+  assert.equal(budget.level,0);
+  assert.equal(frames(400,.05),3);
+  assert.equal(budget.level,3);
+  assert.equal(frames(400,1/32),0);
+});
 
 const now=Date.parse('2026-12-13T14:18:00Z'),start=new Date(now),day=86400000;
 test('the Swedish clock advances 24 real hours at all start times, including DST and New Year',()=>{

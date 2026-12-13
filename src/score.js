@@ -2,6 +2,7 @@
 // mute. While audio plays, gently phase-lock the camera to its media clock.
 export function createScore(audio,button,length) {
   let enabled=true, blocked=false, failed=false, running=false, time=0, attempt=0, pending=false;
+  let advancedTo, cuePending=false, waitingSince;
   const label=button.querySelector('span');
   audio.volume=.38;
   function paint() {
@@ -14,30 +15,33 @@ export function createScore(audio,button,length) {
     button.disabled=failed;
   }
   function advance(seconds,dt) {
-    const next=seconds+dt;
-    if(!running||!enabled||blocked||failed||pending||audio.paused||audio.seeking||audio.readyState<3)return next;
-    // Ignore time quantization and correct small deviations over many frames.
-    // Large discontinuities (seek, stalled audio) are resolved by align().
-    const drift=audio.currentTime-next;
-    if(!Number.isFinite(drift)||Math.abs(drift)<.012||Math.abs(drift)>.16)return next;
-    return next+Math.max(-.035*dt,Math.min(.035*dt,drift*(1-Math.exp(-dt*2))));
+    advancedTo=seconds+dt;
+    if(running&&enabled&&!blocked&&!failed&&!pending&&!audio.paused&&!audio.seeking&&audio.readyState>=3){
+      // The media clock can be coarse or lag behind the display. Pull only
+      // the camera towards it, even when a frame takes longer than 160 ms.
+      const drift=audio.currentTime-advancedTo;
+      if(Number.isFinite(drift)&&Math.abs(drift)>=.012)
+        advancedTo+=Math.max(-.035*dt,Math.min(.035*dt,drift*(1-Math.exp(-dt*2))));
+    }
+    return advancedTo;
   }
-  function align(force=false) {
-    if(audio.readyState<1||audio.seeking||time>=length)return;
-    if(force||Math.abs(audio.currentTime-time)>.16)audio.currentTime=time;
+  function cue() {
+    cuePending=audio.readyState<1;
+    if(!cuePending&&time<length&&Math.abs(audio.currentTime-time)>.04)audio.currentTime=time;
   }
   function stop(){
-    ++attempt;pending=false;
+    ++attempt;pending=false;cuePending=false;waitingSince=undefined;
     if(!audio.paused)audio.pause();
   }
   function play(){
     if(!running||pending||!enabled||failed||blocked||time>=length)return;
-    align(true);
+    cue();
+    waitingSince=time;
     const token=++attempt;
     pending=true;
     audio.play().then(()=>{
       if(token!==attempt)return;
-      pending=false;align();paint();
+      pending=false;paint();
     }).catch(error=>{
       if(token!==attempt)return;
       pending=false;
@@ -59,16 +63,27 @@ export function createScore(audio,button,length) {
     paint();
   }
   function sync(seconds,playing){
+    // A direct jump to a different shot is distinct from a slow frame.
+    const jumped=Math.abs(seconds-(advancedTo??time))>.16;
+    advancedTo=undefined;
     time=seconds;
     const next=playing&&time<length;
     if(next!==running) {
       running=next;
       if(running)play();else stop();
-    }else if(running&&enabled&&!blocked&&!pending&&!failed&&!audio.paused){
-      align();
-    }
+    }else if(jumped&&running&&enabled&&!blocked&&!failed)cue();
   }
-  audio.addEventListener('loadedmetadata',()=>align(true));
+  audio.addEventListener('loadedmetadata',()=>{if(cuePending)cue();});
+  audio.addEventListener('waiting',()=>{
+    if(running&&enabled&&!audio.seeking&&!blocked&&!failed)waitingSince??=time;
+  });
+  audio.addEventListener('playing',()=>{
+    // Recover once after a long, genuine interruption, never on a frame
+    // timer. Short buffering gaps are absorbed by the camera.
+    const since=waitingSince;
+    waitingSince=undefined;
+    if(since!==undefined&&time-since>1.5&&running&&enabled&&!audio.seeking&&time-audio.currentTime>1.5)cue();
+  });
   audio.addEventListener('error',()=>{failed=true;stop();paint();});
   button.onclick=toggle;
   paint();

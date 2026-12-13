@@ -684,6 +684,59 @@ test('the glide to the west door slows continuously as the last chord fades',()=
   assert(speed<.01);
 });
 
+function measuredScore(readyState=4){
+  const events={},seeks=[];
+  const audio={paused:true,readyState,position:0,
+    get currentTime(){return this.position;},
+    set currentTime(t){seeks.push(t);this.position=t;},
+    async play(){this.paused=false;},pause(){this.paused=true;},
+    addEventListener(name,fn){events[name]=fn;}};
+  const button={classList:{toggle(){}},querySelector:()=>({}),setAttribute(){}};
+  return {audio,events,seeks,score:createScore(audio,button,FLIGHT_DURATION)};
+}
+
+test('a full flight with a coarse phone clock and slow frames never seeks the playing music',async()=>{
+  const {audio,events,seeks,score}=measuredScore();
+  score.sync(0,true);await Promise.resolve();events.playing();
+  let t=0,wall=0;
+  for(let i=0;i<35000&&t<FLIGHT_DURATION;i++){
+    const dt=i%241===0?.34:1/60;
+    wall+=dt;
+    audio.position=Math.floor(wall*4)/4;
+    const next=score.advance(t,dt);
+    assert(next>t&&Math.abs(next-t-dt)<=.035*dt+1e-10);
+    t=Math.min(next,FLIGHT_DURATION);
+    score.sync(t,true);
+  }
+  assert.equal(t,FLIGHT_DURATION);
+  assert(Math.abs(t-wall)<.35);
+  assert.equal(audio.paused,true);
+  assert.deepEqual(seeks,[]);
+});
+
+test('late metadata, short buffering and a prolonged interruption only cue when needed',async()=>{
+  const {audio,events,seeks,score}=measuredScore(0);
+  let t=108;
+  function step(dt){t=score.advance(t,dt);score.sync(t,true);}
+  score.sync(t,true);await Promise.resolve();
+  step(.27);
+  assert.deepEqual(seeks,[]);
+  audio.readyState=4;events.loadedmetadata();events.playing();
+  assert.deepEqual(seeks,[t]);
+  audio.readyState=2;events.waiting();step(.33);
+  audio.readyState=4;events.playing();
+  assert.equal(seeks.length,1);
+  for(let i=0;i<600;i++){audio.position+=.02;step(.02);}
+  assert(Math.abs(audio.position-t)<.02);
+  audio.readyState=2;events.waiting();step(1);events.waiting();step(1);
+  assert.equal(seeks.length,1);
+  audio.readyState=4;events.playing();events.playing();
+  assert.equal(seeks.length,2);
+  assert.equal(seeks[1],t);
+  score.sync(t,false);score.sync(t,true);await Promise.resolve();
+  assert.equal(seeks.length,2);
+});
+
 test('music clock pulls the camera gently without blocking it during loading, mute or a seek',async()=>{
   const audio={paused:true,readyState:4,currentTime:0,addEventListener(){},
     async play(){this.paused=false;},pause(){this.paused=true;}};

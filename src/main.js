@@ -34,6 +34,7 @@ import { clockText, lightPhase, localInstant, localDate, localMinutes, solarEven
 import { flightRoute, filmCaptions, filmInstant, FLIGHT_DURATION } from './flight.js';
 import { photoFilm } from './photo-film.js';
 import { createScore } from './score.js';
+import { pixelRatio, ResolutionBudget } from './render-budget.js';
 import { setupPhotos } from './photos.js';
 import { blendInterior, interiorLightValues } from './interior-lighting.js';
 
@@ -66,7 +67,7 @@ $('compare-open').onclick=goPhotos;
 $('photos-open').onclick=goPhotos;$('photos-jump').onclick=goPhotos;$('photos-from-sources').onclick=goPhotos;
 $('back-to-church').onclick=()=>{stage.scrollIntoView({block:'start',behavior:'instant'});viewport.focus({preventScroll:true});};
 $('settings-open').onclick=() => openDialog('settings-dialog');
-for(const k of Object.keys(valid)) {$(k).value=prefs[k];$(k).addEventListener('change',()=>{prefs[k]=$(k).value;applyReading();savePrefs();if(renderer)applyQuality();if(scene)applyLight();});}
+for(const k of Object.keys(valid)) {$(k).value=prefs[k];$(k).addEventListener('change',()=>{prefs[k]=$(k).value;applyReading();savePrefs();if(renderer&&k==='quality')applyQuality();if(scene)applyLight();});}
 // The documentary starts with local resources only. Wikimedia requests
 // remain opt-in in the gallery, including after a reload.
 setupPhotos(openDialog);
@@ -152,18 +153,22 @@ function fail(message) {
   $('status').textContent='3D nicht verfügbar';
 }
 function lowQuality() { return prefs.quality==='low'||(prefs.quality==='auto'&&(matchMedia('(pointer:coarse)').matches||(navigator.deviceMemory&&navigator.deviceMemory<4))); }
+const budget=new ResolutionBudget();
 function applyQuality() {
-  const low=lowQuality();renderer.setPixelRatio(Math.min(devicePixelRatio,low?1.25:1.8));
+  const low=lowQuality(),high=prefs.quality==='high';
+  budget.level=0;
+  budget.reset();
   renderer.shadowMap.enabled=true;
-  if(sun){sun.shadow.mapSize.set(low?1024:3072,low?1024:3072);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}sun.shadow.needsUpdate=true;}
+  const size=high?3072:low?1024:1536;
+  if(sun){sun.shadow.mapSize.set(size,size);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}sun.shadow.needsUpdate=true;}
   if(vegetation)vegetation.setQuality(low);
   for(const [i,l] of nightLights.entries()){
-    l.castShadow=!low&&i<3;
+    l.castShadow=high&&i<3;
     // Reuse the six shadow faces between changes to the doors.
     l.shadow.intensity=i===2?.44:.59;
     l.shadow.autoUpdate=false;l.shadow.needsUpdate=true;
   }
-  if(ao)ao.enabled=!low;if(bloom)bloom.enabled=!low;
+  if(ao)ao.enabled=high;if(bloom)bloom.enabled=high;
   resize();
 }
 function aimSun(instant){
@@ -236,8 +241,18 @@ function applyInteriorLighting() {
 }
 function resize() {
   if(!renderer)return;
-  const w=viewport.clientWidth,h=viewport.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(h,1);camera.updateProjectionMatrix();
-  if(composer){composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(w,h);ao.setSize(Math.round(w*renderer.getPixelRatio()*.75),Math.round(h*renderer.getPixelRatio()*.75));if(soften)soften.uniforms.pixel.value.set(SOFTNESS_PX/Math.max(w,1),SOFTNESS_PX/Math.max(h,1));}
+  const w=viewport.clientWidth,h=viewport.clientHeight;
+  if(!w||!h)return;
+  const ratio=pixelRatio(prefs.quality,w,h,devicePixelRatio,budget.level);
+  renderer.setDrawingBufferSize(w,h,ratio);
+  camera.aspect=w/h;camera.updateProjectionMatrix();
+  // The composer stays at ratio 1 and receives exact physical dimensions.
+  const {width,height}=renderer.domElement;
+  composer.setSize(width,height);
+  if(ao.enabled)ao.setSize(Math.round(width*.75),Math.round(height*.75));
+  soften.enabled=prefs.quality!=='auto'||ratio>1;
+  soften.uniforms.pixel.value.set(SOFTNESS_PX/w,SOFTNESS_PX/h);
+  budget.reset();
 }
 function insideBuilding(p) {
   return (p.x>-10.2&&p.x<8.3&&Math.abs(p.z)<6.3)||(p.x>=8&&p.x<21.3&&Math.abs(p.z)<3.3)||(p.x>-4.3&&p.x<2.3&&p.z>=6&&p.z<12.4);
@@ -462,8 +477,12 @@ function stepWalk(dt) {
   const inside=insideBuilding(camera.position);if(inside!==indoors)setInteriorLighting(inside);
 }
 function loop(){
-  requestAnimationFrame(loop);if(!renderer||document.hidden||!sceneVisible)return;
+  requestAnimationFrame(loop);if(!renderer||document.hidden||!sceneVisible){budget.reset();return;}
   const delta=clock.getDelta(),elapsed=mode==='flight'?delta:Math.min(delta,.25),dt=Math.min(elapsed,.05);
+  if(prefs.quality==='auto'){
+    if(firstFrame||!movieRunning())budget.reset();
+    else if(budget.sample(delta))resize();
+  }
   if(playing&&mode!=='flight'&&ready&&!weather.live&&!document.querySelector('dialog[open]')){
     advanceSky(new Date(+skyInstant+elapsed*Number($('time-speed').value)*60000));
     timeElapsed+=elapsed;
@@ -514,14 +533,15 @@ function startStillFilm(){
 async function init(){
   try{
     const canvas=document.createElement('canvas');
-    const context=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
+    // The full-screen output is already anti-aliased by FXAA.
+    const context=canvas.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
     const options=await startOptions(query,stations,!!context);
     filmStart=options.start;filmDate=localDate(filmStart);
     prefs.date=filmDate;prefs.time=localMinutes(filmStart);
     if(!context)return startStillFilm();
     if(!options.view)prepareScore();
     const weatherPromise=filmWeather(options);
-    renderer=new THREE.WebGLRenderer({canvas,context,antialias:true,alpha:false,powerPreference:'high-performance'});
+    renderer=new THREE.WebGLRenderer({canvas,context,alpha:false,powerPreference:'high-performance'});
     renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     viewport.append(renderer.domElement);renderer.domElement.setAttribute('aria-hidden','true');
     const comparisonPromise=options.photos?comparisonLayer(viewport,renderer.domElement,asset,$('flight-caption')):null;
