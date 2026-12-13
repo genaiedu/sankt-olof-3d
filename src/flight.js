@@ -1,6 +1,7 @@
 import {matches,matchFrame} from './matches.js';
 import {CatmullRomCurve3,Vector3,MathUtils} from 'three';
-import {localInstant,localMinutes,localDate} from './daylight.js';
+import {festival} from './church-year.js';
+import {celestialAt,localInstant,localMinutes,localDate} from './daylight.js';
 
 // Two different three-minute flights share a continuous transition outside.
 // The first enters west/exits south; the second enters south/exits west.
@@ -128,7 +129,7 @@ const s=SECOND_FLIGHT_START;
 const CAPTIONS=[
   [0,'Sankt Olof','Eine mittelalterliche Kirche in Österlen, Südschweden.'],
   [.72,'Die Südseite','Der hohe Treppengiebel gehört zur Vorhalle vor dem Langhaus.'],
-  [1.50,'Die roten Dächer','Nach Osten hin wird das Dach in zwei Stufen niedriger.'],
+  [1.50,'Die Dachlandschaft','Nach Osten hin wird das Dach in zwei Stufen niedriger.','roof'],
   [2.28,'Chor und Sakristei','Die ältesten Teile der Kirche liegen an ihrem östlichen Ende.'],
   [3.23,'Der Kirchhof','Eine niedrige Mauer umschließt die Kirche und die Gräber.'],
   [4,'Das Langhaus','Unter dem breiten Dach liegen zwei Kirchenschiffe nebeneinander.'],
@@ -139,23 +140,23 @@ const CAPTIONS=[
   [11.33,'Das Kreuzrippengewölbe','Über jedem Gewölbefeld treffen sich die Rippen im Scheitel.'],
   [11.93,'Der Chorbogen','Ein niedriger Spitzbogen verbindet das Langhaus mit dem Chor.'],
   [12.58,'Der Hochaltar','Der Flügelaltar zeigt in der Mitte die Kreuzigung.'],
-  [14.39,'Im Chor','Auf jeder Seite des Chors fällt Licht durch zwei Fenster.'],
-  [14.68,'Der Taufstein','Das Becken stammt wohl aus dem frühen 12. Jahrhundert.'],
+  [14.39,'Im Chor','Auf jeder Seite des Chors liegen zwei Fenster.','windows'],
+  [14.68,'Der Taufstein','Das Becken stammt wohl aus dem frühen 12. Jahrhundert.','font'],
   [15.54,'Das südliche Schiff','Zwischen den Bankreihen geht es zurück zum Quergang.'],
   [17.82,'Die Vorhalle','Ein eigener Raum verbindet das Langhaus mit dem Südportal.'],
   [20,'Das Südportal','Durch die zweite Tür gelangt man hinaus auf den Kirchhof.'],
   [22.49,'Der Glockengiebel','Über dem Eingang füllen Holzlamellen die spitzbogige Öffnung.'],
-  [s,'Sankt Olof am Abend','Der zweite Flug führt durch die Vorhalle zurück ins Langhaus.'],
+  [s,'Der zweite Rundflug','Durch die Vorhalle geht es zurück ins Langhaus.','return'],
   [s+1,'Der Ostabschluss','Im niedrigsten Anbau hinter dem Chor liegt die Sakristei.'],
-  [s+2,'Die Nordseite','Drei hohe Fenster belichten das nördliche Schiff.'],
+  [s+2,'Die Nordseite','Drei hohe Fenster gliedern die Nordwand des Langhauses.'],
   [s+3,'Ein Pilgerziel in Schonen','Namenspatron ist der norwegische König Olaf Haraldsson.'],
   [s+4,'Die Westseite','Der Eingang sitzt mittig zwischen den beiden hohen Fenstern.'],
   [s+5.23,'Der südliche Eingang','Das Kreuz über den Giebelstufen markiert die Vorhalle.'],
   [s+7,'Unter dem Glockengiebel','Die gestaffelten Bögen führen tief in die weiße Mauer hinein.'],
   [s+9,'Durch die Vorhalle','Hinter dem inneren Portal öffnet sich der Quergang.'],
-  [s+11,'Das Langhaus bei Nacht','Die Messingleuchter hängen in beiden Schiffen über den Gängen.'],
+  [s+11,'Im Langhaus','Die Messingleuchter hängen in beiden Schiffen über den Gängen.','nave'],
   [s+11.51,'Die Kanzel','Vergoldete Bögen rahmen die Figuren am Kanzelkorb.'],
-  [s+12.83,'Der Chor','Die gepolsterte Kniebank umschließt den Altar von drei Seiten.'],
+  [s+12.83,'Der Chor','Die gepolsterte Kniebank umschließt den Altar von drei Seiten.','decor'],
   [s+14.48,'Der Flügelaltar','Auf jedem Flügel stehen acht Figuren in zwei Reihen.'],
   [s+15.49,'Blick nach Westen','Vom Chor aus sieht man, wie die Pfeiler das Langhaus teilen.'],
   [s+17,'Das nördliche Schiff','Die bemalten Seiten der Kirchenbänke weisen zum Gang.'],
@@ -165,22 +166,75 @@ const CAPTIONS=[
   [s+20.19,'Die Gewölbemalerei','Die roten Ranken an den Rippen sind frei nachgezeichnet.'],
   [s+21.64,'Zurück zum Westportal','Wir folgen den Bankreihen durch das südliche Schiff.'],
   [s+24,'Das Westportal','Der Ausgang liegt zwischen den beiden Schiffen.'],
-  [s+26,'Morgengrauen','In Sankt Olof ist inzwischen fast ein ganzer Tag vergangen.'],
+  [s+26,'Auf dem Kirchhof','Seit dem Start sind fast 24 Stunden vergangen.','end'],
   [s+28,'Vor der Westtür','Von hier aus kannst du die Kirche selbst erkunden.']
-].map(([mark,title,text])=>{
+].map(([mark,title,text,cue])=>{
   const i=Math.floor(mark);
-  return {at:times[i]+(mark-i)*FLIGHT_STOPS[i].seconds,title,text};
+  return {at:times[i]+(mark-i)*FLIGHT_STOPS[i].seconds,title,text,cue};
 });
-export function flightCaption(leg,seconds,live=false,snow=0){
-  const i=CAPTIONS.findLastIndex(c=>c.at<=seconds);
-  const {at,title,text}=CAPTIONS[Math.max(0,i)];
-  const end=CAPTIONS[i+1]?.at??FLIGHT_DURATION;
+// A title stays on screen for up to 40 simulated minutes. Determine the
+// phase at BOTH ends of the shot, not at page load or on each video frame.
+function phase(instant){
+  const {sun}=celestialAt(instant);
+  const minutes=localMinutes(instant);
+  if(sun.altitude<-.105)return 'night';
+  if(sun.altitude<.09)return sun.azimuth<0?'dawn':'dusk';
+  if(minutes<660)return 'morning';
+  if(minutes>=1080)return 'evening';
+  return 'day';
+}
+const phrases={
+  night:['bei Nacht','Nacht auf dem Kirchhof'],
+  dawn:['im Morgenlicht','Morgendämmerung'],
+  morning:['am Morgen','Morgen auf dem Kirchhof'],
+  day:['bei Tag','Zurück am Westportal'],
+  evening:['am Abend','Abend auf dem Kirchhof'],
+  dusk:['im Abendlicht','Abenddämmerung']
+};
+function decorationTitle({ids,candles}){
+  if(ids.has('lucia'))return ['Lucia im Advent','Neben dem Adventskranz leuchtet die Krone der Lucia.'];
+  if(ids.has('advent'))return [candles+'. Advent',[
+    'Auf dem Adventskranz brennt die erste Kerze.',
+    'Zwei Kerzen leuchten auf dem Adventskranz.',
+    'Drei der vier Kerzen auf dem Adventskranz brennen.',
+    'Jetzt brennen alle vier Kerzen auf dem Adventskranz.'
+  ][candles-1]];
+  if(ids.has('christmas'))return ['Weihnachtszeit','Zwei geschmückte Tannen rahmen den Flügelaltar.'];
+  if(ids.has('pentecost'))return ['Pfingsten','Das Rot der Blüten und des Tuchs erinnert an das Pfingstfeuer.'];
+  if(ids.has('easter'))return ['Osterzeit','Ein rotes Kreuz schmückt die große Osterkerze.'];
+  if(ids.has('john'))return ['Johannistag','Sommerblumen schmücken die Schranke vor dem Altar.'];
+  if(ids.has('summer'))return ['Midsommar','Eine Girlande aus Sommerblumen schmückt die Altarschranke.'];
+  if(ids.has('sweden'))return ['Schwedischer Nationaltag','Blau und Gelb greifen die Farben der schwedischen Flagge auf.'];
+  if(ids.has('olof'))return ['Olofstag','Die goldene Krone erinnert an den heiligen König Olaf.'];
+  if(ids.has('harvest'))return ['Erntedank','Ähren und Äpfel stehen für die Ernte des Jahres.'];
+  if(ids.has('memorial'))return ['Allerheiligen','Die kleinen Lichter erinnern an die Verstorbenen.'];
+}
+export function filmCaptions(start){
+  const event=festival(localDate(start));
+  const occasion=decorationTitle(event);
+  const titles=CAPTIONS.map((entry,i)=>{
+    const {at,cue}=entry;
+    if(!cue)return entry;
+    if(cue==='font'&&event.ids.has('john'))return {...entry,text:'Der Blumenkranz erinnert an Johannes den Täufer.'};
+    const a=phase(filmInstant(start,at)),b=phase(filmInstant(start,CAPTIONS[i+1].at));
+    const bright=[a,b].every(v=>['morning','day','evening'].includes(v));
+    if(cue==='roof'&&bright)return {...entry,title:'Die roten Dächer'};
+    if(cue==='windows'&&bright)return {...entry,text:'Auf jeder Seite des Chors fällt Licht durch zwei Fenster.'};
+    if(cue==='decor'&&occasion)return {...entry,title:occasion[0],text:occasion[1]};
+    if(a!==b)return entry;
+    const [when,ending]=phrases[a];
+    if(cue==='return')return {...entry,title:'Sankt Olof '+when};
+    if(cue==='nave')return {...entry,title:'Das Langhaus '+when};
+    if(cue==='end')return {...entry,title:ending};
+    return entry;
+  });
+  return (leg,seconds,snow)=>flightCaption(leg,seconds,snow,titles);
+}
+export function flightCaption(leg,seconds,snow=0,titles=CAPTIONS){
+  const i=titles.findLastIndex(c=>c.at<=seconds);
+  const {at,title,text,cue}=titles[Math.max(0,i)];
+  const end=titles[i+1]?.at??FLIGHT_DURATION;
   const opacity=MathUtils.smoothstep(Math.min(i<=0?1:seconds-at,end-seconds),0,.62);
-  if(live){
-    if(title==='Sankt Olof am Abend')return {title:'Zurück nach Sankt Olof',text,opacity};
-    if(title==='Das Langhaus bei Nacht')return {title:'Im Langhaus',text,opacity};
-    if(title==='Morgengrauen')return {title:'Auf dem Kirchhof',text:'Der Rundflug endet vor der Westtür.',opacity};
-  }
-  if(title==='Die roten Dächer'&&snow>.1)return {title:'Die Dachlandschaft',text,opacity};
+  if(cue==='roof'&&snow>.1)return {title:'Die Dachlandschaft',text,opacity};
   return {title,text,opacity};
 }

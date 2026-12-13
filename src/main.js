@@ -29,7 +29,7 @@ import { detailChurch } from './architecture.js';
 import { fittedCollisions } from './fittings.js';
 import { Vegetation } from './vegetation.js';
 import { clockText, nextDate, localInstant, localDate, localMinutes, solarEvents, steeringStep } from './daylight.js';
-import { flightRoute, flightCaption, filmInstant, FLIGHT_DURATION } from './flight.js';
+import { flightRoute, filmCaptions, filmInstant, FLIGHT_DURATION } from './flight.js';
 import { photoFilm } from './photo-film.js';
 import { createScore } from './score.js';
 import { setupPhotos } from './photos.js';
@@ -79,7 +79,7 @@ let renderer,scene,camera,controls,model,sun,hemi,pmrem,clock,composer,ao,bloom,
 let ready=false,mode='orbit',place='overview',yaw=0,pitch=0,indoors=false,frameCount=0,lastStats=0;
 let playing=false,skyMinute=-1,turnVelocity=0,timeElapsed=0,interiorBlend=0;
 let flightTime=0,flightPaused=true,filmStart,filmDate,filmMinute;
-let route=flightRoute(),display,firstFrame=true;
+let route=flightRoute(),captions,display,firstFrame=true;
 const keys=new Set();const pressedMoves=new Set();const windowLights=[],nightLights=[];let colliders=[];
 let interiorFX;
 let stillFilm=null,showComparison,match=null;
@@ -262,7 +262,7 @@ function updateFlight(dt){
     match=frame.comparison;showComparison?.(match);
 
     $('view-label').textContent=`Rundflug ${frame.flight} von 2 · Sankt Olof`;
-    caption=flightCaption(frame.leg,flightTime,true,weather.state.cover);
+    caption=captions(frame.leg,flightTime,weather.state.cover);
     const inside=insideBuilding(camera.position)&&camera.position.y<7.5;if(inside!==indoors)setInteriorLighting(inside);
     viewport.dataset.flightLeg=String(frame.leg);viewport.dataset.flightNumber=String(frame.flight);
   }
@@ -501,6 +501,7 @@ async function init(){
       churchPromise,landscapePromise,photoMaps,weatherPromise,comparisonPromise,collisionPromise,environmentPromise
     ]);
     route=flightRoute(comparisons?.visible);
+    captions=filmCaptions(filmStart);
     showComparison=comparisons?.show;
     weather=weatherPanel(film,filmStart,live=>{
       if(!ready)return;

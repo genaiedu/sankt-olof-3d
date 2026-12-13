@@ -71,12 +71,12 @@ test('outdoor precipitation skips the occupied spaces and needs only one draw',(
   assert(mesh.geometry.instanceCount<count);assert.equal(scene.children.length,1);
   tick(.1,presets.nebel,1,false);assert(!mesh.visible);
 });
-test('captions respect real time and snowy roofs while keeping the original journey',()=>{
+test('undated captions stay neutral about light and roof colour',()=>{
   assert.equal(FLIGHT_DURATION,360);
   for(let t=0;t<FLIGHT_DURATION;t++){
     const {leg}=sampleFlight(t);
-    const {title,text}=flightCaption(leg,t,true,1);
-    assert.doesNotMatch(title+' '+text,/Abend|Nacht|Morgengrauen|ganzer Tag|roten Dächer/);
+    const {title,text}=flightCaption(leg,t,1);
+    assert.doesNotMatch(title+' '+text,/Abend|Nacht|Morgengrauen|roten Dächer/);
   }
 });
 

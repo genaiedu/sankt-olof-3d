@@ -25,6 +25,9 @@ export function localMinutes(instant) {
   return +p.hour*60+(+p.minute);
 }
 export function celestial(date, minutes,instant=localInstant(date,minutes)) {
+  return celestialAt(instant);
+}
+export function celestialAt(instant) {
   const sun=SunCalc.getPosition(instant,SITE.latitude,SITE.longitude),moon=SunCalc.getMoonPosition(instant,SITE.latitude,SITE.longitude);
   const illumination=SunCalc.getMoonIllumination(instant);
   return {instant,sun,moon,illumination};

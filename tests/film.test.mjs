@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Scene,Vector3} from 'three';
-import {FLIGHT_STOPS,flightRoute,filmInstant,flightClock} from '../src/flight.js';
+import {FLIGHT_STOPS,filmCaptions,flightRoute,filmInstant,flightClock} from '../src/flight.js';
 import {matches} from '../src/matches.js';
 import {filmWeather,filmWeatherURL,weatherTimeline,typicalDay} from '../src/film-weather.js';
 import {presets} from '../src/weather.js';
@@ -130,4 +130,36 @@ test('festive geometry is finite, reusable and removed cleanly between dates',()
     assert.equal(show.blocks(12.81,1.17),f.id==='christmas');
   }
   show('2026-09-10');assert.equal(scene.children.length,0);
+});
+
+test('the same film cues reflect the sun in Skåne instead of a fixed start hour',()=>{
+  const winter=filmCaptions(localInstant('2026-12-13',300));
+  const summer=filmCaptions(localInstant('2026-06-24',300));
+  const evening=filmCaptions(localInstant('2026-06-24',1200));
+  assert.equal(winter(0,182).title,'Sankt Olof bei Nacht');
+  assert.equal(summer(0,182).title,'Sankt Olof bei Tag');
+  assert.equal(evening(0,182).title,'Sankt Olof am Morgen');
+  assert.equal(winter(0,251).title,'Das Langhaus bei Nacht');
+  assert.equal(evening(0,251).title,'Das Langhaus bei Tag');
+  assert.equal(winter(0,350).title,'Nacht auf dem Kirchhof');
+  assert.equal(summer(0,350).title,'Morgendämmerung');
+  assert.equal(summer(0,25).title,'Die roten Dächer');
+  assert.equal(summer(0,25,1).title,'Die Dachlandschaft');
+  assert.doesNotMatch(evening(0,25).title,/roten/);
+  assert.doesNotMatch(evening(0,124).text,/fällt Licht/);
+  assert.match(winter(0,268).title,/Lucia/);
+  assert.match(summer(0,128).text,/Johannes/);
+  assert.equal(filmCaptions(localInstant('2026-06-24',900))(0,182).title,'Der zweite Rundflug');
+});
+
+test('titles stay short and stable across a day change for all decorated starts',()=>{
+  for(const f of churchYear(2026)){
+    for(const minute of [0,450,1320]){
+      const cue=filmCaptions(localInstant(f.start,minute));
+      for(let t=0;t<360;t++){
+        const {title,text}=cue(0,t);
+        assert(title.length<30&&text.length<65,title+' '+text);
+      }
+    }
+  }
 });
