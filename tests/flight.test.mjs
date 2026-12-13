@@ -1,4 +1,7 @@
 import {porchTree} from '../src/porch-tree.js';
+import {porchBranches} from '../src/vegetation.js';
+import {groundHeight} from '../src/grounds.js';
+import {Box3,Group,Vector3} from 'three';
 import {matches} from '../src/matches.js';
 import {fittedCollisions} from '../src/fittings.js';
 import test from 'node:test';
@@ -33,6 +36,27 @@ test('exactly 24 hours pass during both flights, ending at 05:00 the next day',(
   assert.deepEqual(flightClock('2026-12-31',FIRST_FLIGHT_DURATION),{date:'2026-12-31',time:1020});
   assert.deepEqual(flightClock('2026-12-31',FLIGHT_DURATION),{date:'2027-01-01',time:300});
   assert.deepEqual(flightClock('2026-12-31',FLIGHT_DURATION+10),{date:'2027-01-01',time:300});
+});
+
+test('the south porch tree has continuous, renderable wood from the turf into the crown',()=>{
+  const group=new Group();
+  porchBranches(group);
+  const wood=group.children[0],bounds=new Box3().setFromObject(wood);
+  assert(wood.isMesh&&wood.visible&&wood.castShadow);
+  assert([...bounds.min,...bounds.max].every(Number.isFinite),'invalid trunk or branch transform');
+  const {x,y,crownZ,radius}=porchTree;
+  const ground=new Vector3(x,groundHeight(x,-y),-y),crown=new Vector3(x,crownZ,-y);
+  assert(bounds.containsPoint(ground)&&bounds.containsPoint(crown));
+  // Check real vertices along the trunk. A bounding box alone could span
+  // a gap between a stump and a detached set of branches.
+  const positions=wood.geometry.getAttribute('position'),p=new Vector3(),heights=[];
+  for(let i=0;i<positions.count;i++){
+    p.fromBufferAttribute(positions,i).applyMatrix4(wood.matrixWorld);
+    if(Math.hypot(p.x-x,p.z+y)<radius*.25)heights.push(p.y);
+  }
+  heights.sort((a,b)=>a-b);
+  assert(heights[0]<=ground.y&&heights.at(-1)>=crown.y);
+  assert(heights.every((y,i)=>!i||y-heights[i-1]<.25),'gap along the trunk');
 });
 
 test('both complete flight curves keep clear of tree crowns including projecting leaves',async()=>{

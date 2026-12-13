@@ -1,5 +1,6 @@
 import {porchTree} from './porch-tree.js';
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {seeded,finish} from './surfaces.js';
 import {clearView,createGrounds,groundHeight} from './grounds.js';
 import {Batch} from './architecture.js';
@@ -243,28 +244,53 @@ function fitBranches(model,trees){
   });
 }
 
-function porchBranches(group){
-  const tree=porchTree,rand=seeded(tree.seed);
-  const wood=finish(new THREE.MeshLambertMaterial({color:'#695944'}),'bark',true);
-  const batch=new Batch(group);
-  function stem(a,b,d){
-    const v=b.clone().sub(a),c=a.clone().lerp(b,.5);
-    const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),v.clone().normalize());
-    const rot=new THREE.Euler().setFromQuaternion(q,'YXZ');
-    batch.add('Laubbaum an der Vorhalle','rod',wood,c.x,c.y,c.z,d,v.length+.018,d,rot.y,rot.x,rot.z);
+// The camera passes this tree at eye level. Each fork starts on its parent's
+// centreline. Merge the tapered limbs so all of the wood uses one draw call.
+export function porchBranches(group){
+  const tree=porchTree,rand=seeded(tree.seed),parts=[];
+  const point=(x,y,z)=>new THREE.Vector3(x,y,z);
+  const h=tree.crownZ-groundHeight(tree.x,-tree.y);
+  function limb(points,root,tip,steps,sides){
+    const path=new THREE.CatmullRomCurve3(points);
+    const tube=new THREE.TubeGeometry(path,steps,1,sides);
+    const {position,normal}=tube.attributes;
+    const p=point(0,0,0),n=point(0,0,0);
+    for(let i=0;i<=steps;i++){
+      const radius=THREE.MathUtils.lerp(root,tip,i/steps);
+      for(let j=0;j<=sides;j++){
+        const k=i*(sides+1)+j;
+        p.fromBufferAttribute(position,k).addScaledVector(n.fromBufferAttribute(normal,k),radius-1);
+        position.setXYZ(k,p.x,p.y,p.z);
+      }
+    }
+    parts.push(tube);
+    return path;
   }
-  const base=new THREE.Vector3(tree.x,0,-tree.y);
-  const fork=base.clone().add(new THREE.Vector3(-.14,2.52,.087));
-  stem(base,fork,.183);
-  for(let i=0;i<6;i++){
-    const angle=i*2.39,r=.5+rand()*.63;
-    const tip=base.clone().add(new THREE.Vector3(r*Math.cos(angle),6.32+rand()*.69,r*Math.sin(angle)));
-    const joint=fork.clone().lerp(tip,.48);
-    joint.x+=(rand()-.5)*.49;joint.z+=(rand()-.5)*.46;
-    stem(fork,joint,.067+rand()*.049);stem(joint,tip,.05);
-    stem(joint,tip.clone().add(new THREE.Vector3(.73*Math.cos(angle+1),-.48,.74*Math.sin(angle+1))),.032);
+  const trunk=limb([point(0,-.09,0),point(.015,.6,-.012),point(-.035,1.59,.01),
+    point(-.12,2.38,.066),point(-.048,3.04,.084),point(-.19,3.96,-.01),
+    point(-.12,4.87,-.16),point(.05,h+.28,-.04)],.143,.029,40,14);
+  for(let i=0;i<5;i++){
+    const a=i*2.39,dx=Math.cos(a),dz=Math.sin(a);
+    limb([trunk.getPointAt(.06),point(.12*dx,.09,.12*dz),point(.39*dx,-.068,.39*dz)],.083,.022,6,8);
   }
-  batch.build();
+  for(let i=0;i<7;i++){
+    const a=i*2.39+.32*rand(),spread=tree.radius*(.44+.21*rand());
+    const from=trunk.getPointAt(.33+i*.055+.026*rand());
+    const out=(r,y,angle)=>point(r*Math.cos(angle),y,r*Math.sin(angle));
+    const bend=out(.44*spread,from.y+.46+rand()*.28,a-.17);
+    const fork=out(.76*spread,from.y+(h-from.y)*.52,a+.17);
+    limb([from,bend,fork,out(spread,h-.85,a),out(.91*spread,h+.07,a+.16)],.069-i*.003,.012,16,9);
+    for(const sign of [-1,1]){
+      const angle=a+sign*(.5+.34*rand());
+      limb([fork,out(.96*spread,fork.y+.39,a+sign*.38),out(1.09*spread,h-.42+rand()*.43,angle)],.032,.006,9,7);
+    }
+  }
+  const wood=finish(new THREE.MeshLambertMaterial({color:'#756550'}),'bark',true);
+  const mesh=new THREE.Mesh(mergeGeometries(parts),wood);
+  mesh.name='Laubbaum an der Vorhalle';
+  mesh.position.set(tree.x,groundHeight(tree.x,-tree.y),-tree.y);
+  mesh.castShadow=mesh.receiveShadow=true;
+  group.add(mesh);
 }
 
 export class Vegetation{
