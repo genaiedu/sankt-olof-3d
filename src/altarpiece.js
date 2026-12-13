@@ -14,10 +14,10 @@ const mesh=(parent,name,geo,mat)=>{
   o.name=name;o.castShadow=o.receiveShadow=true;parent.add(o);return o;
 };
 export function painted(texture){
-  // The emissive contribution follows the paint, including all dark recesses.
+  // Compensate for the photographed shadows in the pigment, so a relief
+  // still needs incoming light and models its own highlights and shadows.
   return finish(new T.MeshStandardMaterial({
-    map:texture,emissiveMap:texture,emissive:new T.Color(.26,.235,.21),
-    roughness:.87,color:0xfffdfb
+    map:texture,roughness:.87,color:new T.Color(1.82,1.77,1.69)
   }),'');
 }
 

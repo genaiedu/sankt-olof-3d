@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {skyField} from './window-light.js';
+import {chandelierRange} from './church-lights.js';
 
 export function seeded(seed) {
   return () => {seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -35,19 +37,28 @@ export function surfaceMap(){
 // Opaque walls cannot transmit the interior lamps. Restrict their contribution
 // to the actual nave, porch and chancel. The threshold returns still catch light.
 const lamps=THREE.ShaderChunk.lights_fragment_begin;
-// The seven 12 m window sources represent broad apertures. Limit the
-// inverse-square peak at the adjacent mullions without dimming the nave.
+// A ring of flames is not a singularity at the central shaft. Soften
+// inverse-square attenuation within its physical radius, also at the wicks.
+const roomTest=`((vSite.x > -10.14 && vSite.x < 8.16 && abs(vSite.z)<6.13 && vSite.y<7.68)
+    ||(vSite.x > 8.0 && vSite.x < 21.1 && abs(vSite.z)<3.12 && vSite.y<(vSite.x<16.0?5.98:4.39))
+    ||(abs(vSite.x+1.0)<3.14 && vSite.z>5.95 && vSite.z<12.14 && vSite.y<7.76))`;
 const windowLight=lamps.replace('getPointLightInfo( pointLight, geometryPosition, directLight );',`
     getPointLightInfo( pointLight, geometryPosition, directLight );
-    if(pointLight.distance==12.0){
+    {
       vec3 delta=pointLight.position-geometryPosition;
-      directLight.color*=smoothstep(0.,2.8,dot(delta,delta));
+      float d2=dot(delta,delta);
+      float radius2=pointLight.distance==${chandelierRange}?1.35:(pointLight.distance>3.0?.115:.016);
+      directLight.color*=max(d2,.01)/(d2+radius2);
+    }`).replace('vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );',`
+    vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );
+    if(${roomTest}){
+      vec4 field=texture(uSkyMap,vSite*uSkyScale+uSkyOffset);
+      vec3 direction=(field.xyz*255.-128.)/127.;
+      vec3 surface=inverseTransformDirection(geometryNormal,viewMatrix);
+      irradiance+=uSkyTint*(5.*field.w)*max(.06,.36+.57*dot(direction,surface));
     }`);
 const indoors=windowLight.replace('PointLight pointLight;',`
-  vec3 room=vSite;
-  if ((room.x > -10.14 && room.x < 8.16 && abs(room.z)<6.13 && room.y<7.68)
-    ||(room.x > 8.0 && room.x < 21.1 && abs(room.z)<3.12 && room.y<(room.x<16.0?5.98:4.39))
-    ||(abs(room.x+1.0)<3.14 && room.z>5.95 && room.z<12.14 && room.y<7.76)) {
+  if (${roomTest} && vSite.x<16.01) {
   PointLight pointLight;`).replace('#pragma unroll_loop_end','#pragma unroll_loop_end\n  }');
 const outdoors=lamps.replace('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )','#if 0');
 
@@ -95,21 +106,12 @@ const finishes={
   gilding:stoneUV+`
     float leaf=texture2D(uGrain,st*3.).g-.5;
     diffuseColor.rgb*=1.+.11*leaf+.14*pat.r+.21*large;
-    vec3 reflected=reflect(normalize(vSite-cameraPosition),inverseTransformDirection(normalize(vNormal),viewMatrix));
-    float edgeLight=pow(abs(dot(reflected,normalize(vec3(.35,.25,.91)))),13.);
-    totalEmissiveRadiance+=vec3(.11,.069,.021)*edgeLight;
   `,
   cloth:stoneUV+`
     diffuseColor.rgb*=.95+large*.14+pat.g*.28+pat.b*.16;
   `,
   organMetal:stoneUV+`
-    // Fine burnishing and soft window reflections along the pipe barrels.
-    // The bands follow the reflection vector as the visitor moves.
-    vec3 R=reflect(normalize(vSite-cameraPosition),inverseTransformDirection(normalize(vNormal),viewMatrix));
-    float side=pow(max(0.,dot(R,normalize(vec3(.32,.08,-1.)))),48.);
-    float nave=pow(max(0.,dot(R,normalize(vec3(.48,.12,1.)))),26.);
     diffuseColor.rgb*=1.+pat.b*.048+pat.g*.06;
-    totalEmissiveRadiance+=vec3(.39,.43,.48)*side+vec3(.33,.26,.18)*nave;
   `,
   timber:stoneUV+`
     float growth=texture2D(uGrain,vec2((vSite.x+vSite.z)*1.17,vSite.y*.12)).g-.5;
@@ -197,6 +199,11 @@ export function finish(material,kind='',outside=false,uniforms={},code=''){
   if(import.meta.env?.WEBGPU_TEST)surfaceInputs.set(material,{kind,outside,uniforms});
   material.onBeforeCompile=shader=>{
     shader.uniforms.uGrain={value:surfaceMap()};
+    if(!outside){
+      Object.assign(shader.uniforms,{uSkyMap:skyField.map,uSkyScale:skyField.scale,
+        uSkyOffset:skyField.offset,uSkyTint:skyField.tint});
+      shader.fragmentShader='uniform highp sampler3D uSkyMap;\nuniform vec3 uSkyScale,uSkyOffset,uSkyTint;\n'+shader.fragmentShader;
+    }
     Object.assign(shader.uniforms,uniforms);
     const vary='varying vec3 vSite;\n';
     shader.vertexShader=vary+shader.vertexShader.replace('#include <project_vertex>',`
@@ -257,7 +264,7 @@ export function restoreMaterials(model,renderer){
       m.transparent=true;m.opacity=.71;m.depthWrite=false;o.castShadow=false;
     }else if(name.includes('Gewölbemalerei'))m.color.setRGB(1.37,1.31,1.23);
     else if(name.includes('Rotfassung'))m.roughness=.9;
-    else if(name.includes('Foto')){m.emissiveMap=m.map;m.emissive.setRGB(.13,.11,.08);m.roughness=1;}
+    else if(name.includes('Foto')){m.emissive.setRGB(0,0,0);m.roughness=1;}
     finish(m,kind,landscape||kind==='clay');
   });
 }

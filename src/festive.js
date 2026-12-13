@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {seeded} from './surfaces.js';
+import {finish,seeded} from './surfaces.js';
 import {adventWreath,seasonalShapes} from './advent.js';
 import {festival} from './church-year.js';
 
@@ -282,6 +282,7 @@ export function festiveGroup({ids,candles,label},kit){
         depthWrite:false,side:T.DoubleSide,forceSinglePass:true}):
       new T.MeshStandardMaterial({vertexColors,roughness:kind==='cup'?.31:kind==='ball'?.43:.76,
         metalness:kind==='cup'?.68:0,side:vertexColors?T.DoubleSide:T.FrontSide});
+    if(material.isMeshStandardMaterial)finish(material);
     const mesh=new T.InstancedMesh(geometry,material,instances.length);
     mesh.name=root.name+' · '+kind;
     mesh.userData.seasonPart=!!prototype;
@@ -306,7 +307,7 @@ export function festiveGroup({ids,candles,label},kit){
 }
 
 export function seasonalDisplay(scene,kit){
-  let lastDate,group,event;
+  let lastDate,group,event,lights;
   function show(date){
     if(lastDate===date)return event.label;
     lastDate=date;
@@ -322,6 +323,7 @@ export function seasonalDisplay(scene,kit){
     }
     event=next;
     group=event.label?festiveGroup(event,kit):null;
+    lights=group?.children.find(m=>m.name.endsWith(' · light'));
     if(group)scene.add(group);
     return event.label;
   }
@@ -343,6 +345,7 @@ export function seasonalDisplay(scene,kit){
     }
   };
   show.candles=()=>event?.candles||0;
+  show.flames=()=>lights;
   show.advent=()=>event?.ids.has('advent');
   show.blocks=(x,z)=>event?.ids.has('christmas')&&trees.some(c=>Math.hypot(x-treeX,z-c)<.53);
   return show;

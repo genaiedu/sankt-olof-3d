@@ -1,12 +1,14 @@
-import {PointLight,PointLightNode} from 'three/webgpu';
+import {IrradianceNode,PointLight,PointLightNode} from 'three/webgpu';
 import {wgslFn,uniform,vec2,vec3,vec4,positionWorld,positionLocal,positionGeometry,positionView,normalWorldGeometry,normalView,cameraViewMatrix,
-  cameraPosition,texture,uv,materialColor,materialEmissive,materialRoughness,lights,abs,mix,max,exp,reflect,fog,sin,smoothstep} from 'three/tsl';
+  cameraPosition,texture,texture3D,uv,materialColor,normalWorld,materialRoughness,lights,abs,mix,max,exp,fog,sin,smoothstep} from 'three/tsl';
+import {skyField} from '../window-light.js';
+import {chandelierRange} from '../church-lights.js';
 import {surfaceInputs,surfaceWeather,surfaceMap} from '../surfaces.js';
 import {live,liveGroup} from './sky.js';
 import {terrain} from './grounds.js';
 import {glazing} from './weather.js';
 
-// Keep the window lamps inside the same three volumes as in the original
+// Keep the diffuse sky inside the same three volumes as in the original
 // renderer. The doors themselves are allowed to catch light on either side.
 const roomMask=wgslFn(`fn churchRoom(p:vec3f)->f32{
   let nave=p.x > -10.14 && p.x<8.16 && abs(p.z)<6.13 && p.y<7.68;
@@ -17,11 +19,12 @@ const roomMask=wgslFn(`fn churchRoom(p:vec3f)->f32{
 class ChurchLight extends PointLightNode{
   setupDirect(builder){
     const data=super.setupDirect(builder);
-    if(!builder.material.userData.isDoor)data.lightColor=data.lightColor.mul(roomMask);
-    if(this.light.distance===12){
-      const falloff=smoothstep(0,2.8,this.getLightVector(builder).lengthSq());
-      data.lightColor=data.lightColor.mul(falloff);
-    }
+    if(!builder.material.userData.isDoor)
+      data.lightColor=data.lightColor.mul(roomMask).mul(positionWorld.x.lessThan(16.01).select(1,0));
+    const d2=this.getLightVector(builder).lengthSq();
+    const radius2=this.light.distance===chandelierRange?1.35:
+      this.cutoffDistanceNode.greaterThan(3).select(.115,.016);
+    data.lightColor=data.lightColor.mul(max(d2,.01).div(d2.add(radius2)));
     return data;
   }
 }
@@ -114,9 +117,6 @@ function finishNode(m,kind,outside,u,w){
     c=c.mul(wood.mul(kind==='bark'?1.25:.57).add(pat.b.mul(.12)).add(large.mul(.15)).add(1));
     if(kind==='bark')c=c.mul(vec3(.64,.62,.56));
   }else if(kind==='gilding'||kind==='organMetal'){
-    const reflected=reflect(pos.sub(cameraPosition).normalize(),normalWorldGeometry);
-    const side=abs(reflected.dot(vec3(.35,.25,.91).normalize())).pow(kind==='gilding'?13:26);
-    m.emissiveNode=materialEmissive.add(side.mul(kind==='gilding'?vec3(.11,.069,.021):vec3(.33,.26,.18)));
     c=c.mul(pat.r.mul(.14).add(large.mul(.21)).add(1));
   }else if(kind==='brick'){
     c=c.mul(vec3(.89,.8,.72)).mul(large.mul(.33).add(pat.g.mul(.14)).add(1)).mul(floorShade(pos.xz));
@@ -150,6 +150,10 @@ export function installMaterials(renderer,scene,sky,vegetation){
   renderer.library.lightNodes.set(PointLight,ChurchLight);
   installFog(scene);
   const exterior=lights([sky.sun,sky.hemi]);
+  const field=texture3D(skyField.map.value,positionWorld.mul(uniform(skyField.scale.value)).add(uniform(skyField.offset.value)));
+  const direction=field.xyz.mul(255).sub(128).div(127);
+  const energy=field.w.mul(5).mul(max(.06,direction.dot(normalWorld).mul(.57).add(.36)));
+  const skyLight=new IrradianceNode(uniform(skyField.tint.value).mul(energy).mul(roomMask));
   const weather=liveGroup(surfaceWeather),wind=live(vegetation.wind);
   const done=new Map();
   function convert(source){
@@ -167,6 +171,7 @@ export function installMaterials(renderer,scene,sky,vegetation){
     done.set(source,m);
     const {kind,outside,uniforms}=inputs??{kind:'foliage',outside:true,uniforms:{}};
     if(outside)m.lightsNode=exterior;
+    else m.setupLightMap=()=>skyLight;
     if(kind==='door')m.userData.isDoor=true;
     if(key.startsWith('olof:woodland')||key==='olof:conifer'){
       const up=cameraViewMatrix.mul(vec4(0,1,0,0)).xyz;

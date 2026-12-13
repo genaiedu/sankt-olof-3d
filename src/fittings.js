@@ -293,7 +293,7 @@ function trinity(group,batch,icon,portrait){
   // included a strip of church wall, vault and an unrelated pier on the left.
   // Map each tier independently to compensate for the oblique source view.
   if(icon){
-    icon.emissive.setRGB(.28,.245,.21);
+    icon.color.setRGB(1.78,1.72,1.62);
     const triangles=[],uv=[];
     function panel(x,bottom,top,w,lower,upper){
       const ps=[[x,bottom,-w/2],[x,bottom,w/2],[x,top,w/2],[x,top,-w/2]];

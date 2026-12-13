@@ -47,7 +47,7 @@ export function buildPulpit(parent,batch,photos=[]){
   // Leave the photos intact. Map the four corners of each carved field
   // separately so neither the wall nor adjacent pilasters enter the frame.
   const surfaces=photos.map(map=>map&&finish(new T.MeshStandardMaterial({
-    map,vertexColors:true,roughness:.81,emissiveMap:map,emissive:new T.Color(.12,.105,.08)
+    map,vertexColors:true,roughness:.81,color:new T.Color(1.36,1.33,1.26)
   })));
   function relief(a,image,corners,u,y,d,w,h,depth=0,gain=1){
     const mat=surfaces[image];

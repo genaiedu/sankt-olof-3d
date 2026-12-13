@@ -5,7 +5,7 @@ import {seeded} from './surfaces.js';
 // receive the directional light via Three's shadow map. Sample that very
 // same map in the air so the jambs, tracery, foliage, pillars etc. occlude
 // the shaft, too. The glass itself never casts an opaque shadow.
-export function sanctuaryLight(scene,model,lights){
+export function sanctuaryLight(scene,model){
   const volume=new T.Group();volume.name='Fensterlicht im Kirchenraum';scene.add(volume);
   const windows=model.getObjectByName('Gewölbte Fensteröffnungen').userData.windows;
   const uniforms={
@@ -85,14 +85,8 @@ export function sanctuaryLight(scene,model,lights){
   }
   let shadow;
   mount(false);mount(true);
-  const flame=model.getObjectByName('Chor · Kerzenschein');
-  const candleLights=lights.filter(l=>l.userData.candle);
-  return (dt,sky,blend,low,advent)=>{
-    const t=uniforms.elapsed.value+=dt,night=1-sky.day;
-    const flicker=i=>Math.sin(t*7.37+i*1.7)*.034+Math.sin(t*11.83+i*4.5)*.021+Math.sin(t*3.13+i)*.023;
-    candleLights.forEach((light,i)=>{light.intensity*=1+flicker(i);});
-    flame.visible=!advent&&night>.015;
-    flame.material.color.setRGB(3.55,1.49,.31).multiplyScalar((1+flicker(4))*night);
+  return (dt,sky,blend,low)=>{
+    uniforms.elapsed.value+=dt;
     const power=sky.sunPower*sky.direct*blend;
     volume.visible=power>.003&&sky.sunDirection.y>0;
     if(!volume.visible)return;

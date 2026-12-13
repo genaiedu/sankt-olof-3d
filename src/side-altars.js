@@ -32,7 +32,7 @@ export function sideAltars(group,batch,photos){
     }
     function image(title,map,u,y,v,w,h,corners,depth,brightness=1){
       if(!map)return;
-      const mat=painted(map);mat.emissive.multiplyScalar(brightness);
+      const mat=painted(map);mat.color.multiplyScalar(brightness);
       relief(group,title,mat,(a,b,c)=>[x+sign*(u+a),y+b,z+sign*(v+c)],w,h,corners,88,148,depth,
         [map.image.width,map.image.height]);
     }
@@ -80,7 +80,7 @@ export function sideAltars(group,batch,photos){
       [[1360,251],[1459,190],[1493,1156],[1378,1144]]
     ];
     const saints=wings&&painted(wings);
-    if(saints)saints.emissive.multiplyScalar(1.35);
+    if(saints)saints.color.multiplyScalar(1.35);
     for(const s of [-1,1]){
       box(frame,s*.263,1.49,.18,.019,1.025,.255);
       candle(.64*s,.849,.69);

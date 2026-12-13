@@ -9,6 +9,14 @@ Eine im Browser begehbare **interpretative Rekonstruktion des heutigen Bauzustan
 
 [Westgiebel im Detail](https://genaiedu.github.io/sankt-olof-3d/?blick=westgiebel) · [Frontalaufnahme von Hans A. Rosbach](https://commons.wikimedia.org/wiki/File:St_Olofs_kyrka_20090622-46.JPG)
 
+## Licht im Kirchenraum
+
+[Langhaus bei Nacht](https://genaiedu.github.io/sankt-olof-3d/?blick=nave&datum=2026-12-13&zeit=23:00&wetter=sonne) · [Chor bei Nacht](https://genaiedu.github.io/sankt-olof-3d/?blick=choir&datum=2026-12-13&zeit=23:00&wetter=sonne) · [Langhaus am Mittag](https://genaiedu.github.io/sankt-olof-3d/?blick=nave&datum=2027-03-21&zeit=12:00&wetter=sonne)
+
+Jede der sieben Messingkronen beleuchtet ihren Abschnitt des Gewölbes und den Gang darunter. Die Lichtquelle sitzt zwischen den beiden Kerzenringen. Die beiden siebenarmigen Leuchter haben je eine gemeinsame Lichtquelle. Die Kerzen auf dem Altartisch und die brennenden Adventskerzen haben jeweils eine eigene. An Lucia kommt die Lichterkrone in der Vorhalle hinzu. Die Lichtstärken und Reichweiten sind gestalterische Annäherungen.
+
+Beim Laden berechnet die Anwendung aus Lage, Ausrichtung und Größe der 14 Fenster ein räumliches Raster für das diffuse Himmelslicht. Dieses Licht folgt Wetter und Sonnenhöhe und erlischt nachts. Direkte Sonnenstrahlen und Mondlicht nutzen weiterhin die Schattenkarte. Die bemalten Bildfelder und die Metalloberflächen reagieren auf das einfallende Licht. Beide Grafikfassungen nutzen dieselben Lichtquellen und dasselbe Raster.
+
 ## WebGPU im Vergleich
 
 Die [WebGPU-Testfassung](https://genaiedu.github.io/sankt-olof-3d/webgpu.html) lädt dasselbe Blender-Modell und nutzt dieselbe Flugroute, Uhr und Musik. Das Startfenster nennt die verfügbare Grafiktechnik. Falls sich WebGPU nicht initialisieren lässt, startet die Testseite mit WebGL 2. Die [reguläre Fassung](https://genaiedu.github.io/sankt-olof-3d/) bleibt bei WebGL 2. Ihre gespeicherten Einstellungen sind von der Testfassung getrennt.
@@ -146,7 +154,7 @@ Die Außenroute des zweiten Rundflugs liegt höher über den Baumkronen; nach de
 
 Die zusätzliche Umgebungsverschattung berücksichtigt ausgeschnittene Blatt- und Grastexturen einschließlich der Windbewegung (`AlphaAwareSSAOPass`). Unsichtbare Teile der Pflanzenflächen schreiben keine falschen Tiefenwerte mehr und erzeugen keinen großflächigen dunklen Saum. `tests/alpha-ao-browser.mjs` prüft den tatsächlichen GPU-Normalen-/Tiefenpuffer mit einer ausgeschnittenen Textur und reproduziert zum Vergleich den Fehler des ursprünglichen SSAOPass. Aufruf wie bei den übrigen Browserprüfungen mit `PLAYWRIGHT_MODULE`.
 
-Alle Wechsel zwischen Außen- und Innenbeleuchtung werden gemeinsam über etwa zwei Sekunden eingeblendet: Umgebungslicht, Himmelslicht, Belichtung und die zusätzlichen Fensterlichter folgen demselben kontinuierlichen Übergang. Das gilt an West- und Südportal, bei Ein- und Ausflügen beider Touren, beim freien Gehen und beim Wechsel der Standpunkte. Ein Richtungswechsel setzt die laufende Anpassung ohne Sprung fort; die Geschwindigkeit ist unabhängig von der Bildrate. Die Innenraumerkennung schaltet dabei keinen Detailgrad um.
+Alle Wechsel zwischen Außen- und Innenbeleuchtung werden gemeinsam über etwa zwei Sekunden eingeblendet: Umgebungslicht, Himmelslicht, Belichtung und das diffuse Fensterlicht folgen demselben kontinuierlichen Übergang. Das gilt an West- und Südportal, bei Ein- und Ausflügen beider Touren, beim freien Gehen und beim Wechsel der Standpunkte. Ein Richtungswechsel setzt die laufende Anpassung ohne Sprung fort; die Geschwindigkeit ist unabhängig von der Bildrate. Die Innenraumerkennung schaltet dabei keinen Detailgrad um.
 
 ## Ergänzungen für den Rundflug · 12. Dezember 2026
 

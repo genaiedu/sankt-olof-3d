@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {chandelierSites} from './church-lights.js';
 import {finish} from './surfaces.js';
 import {organBay} from './instruments.js';
 import {endShift} from './fittings.js';
@@ -126,7 +127,7 @@ export function installFurnishings(details,parts){
     place('Pendant',6.91,.871,-3,0,.45);
     build();
   }
-  for(const [x,y,z] of [[-4.25,4.96,-3],[-6,4.4,3],[0,4.4,-3],[0,4.4,3],[5,4.4,-3],[5,4.4,3],[12,4.39,0]]){
+  for(const [x,y,z] of chandelierSites){
     const {place,build}=location('Kronleuchter',x,y,z,7.25);
     place('Chandelier',x,y,z);
     place('Pendant',x,y-.849,z,0,.77);

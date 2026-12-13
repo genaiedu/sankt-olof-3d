@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {Box3,Scene,ShaderLib,Texture,Vector3} from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {detailChurch} from '../src/architecture.js';
+import {churchLights} from '../src/church-lights.js';
+import {skyField} from '../src/window-light.js';
+import {interiorLightValues} from '../src/interior-lighting.js';
+import {restoreMaterials} from '../src/surfaces.js';
+import {seasonalDisplay} from '../src/festive.js';
+
+const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  .register(()=>({name:'EXT_texture_webp',loadTexture:async()=>new Texture()}));
+const bytes=await readFile(new URL('../public/assets/sankt-olof.glb',import.meta.url));
+const model=(await loader.parseAsync(Uint8Array.from(bytes).buffer,'')).scene;
+const scene=new Scene();
+scene.add(model);
+restoreMaterials(model,{getMaxAnisotropy:()=>1});
+detailChurch(model,Array.from({length:10},()=>new Texture({width:1280,height:1920})));
+model.updateMatrixWorld(true);
+const rig=churchLights(scene,model),display=seasonalDisplay(scene);
+const lamps=scene.children.filter(m=>m.isPointLight);
+const named=name=>lamps.filter(l=>l.name===name&&l.intensity>0);
+function set(date,day=0,dt=0){
+  display(date);
+  rig.update(dt,day,interiorLightValues(day,1).window,display.flames(),display.advent());
+}
+
+test('each chandelier lights the centre of its two tiers in the fitted Blender model',()=>{
+  set('2026-02-02');
+  const fixtures=named('Kronleuchter');
+  assert.equal(fixtures.length,7);
+  const boxes=fixtures.map(()=>new Box3());
+  model.traverseVisible(mesh=>{
+    if(!mesh.isMesh||!mesh.material.emissive?.r)return;
+    assert.equal(mesh.material.name,'Kerzenflamme','paint, plaster and metal must reflect light');
+    const attr=mesh.geometry.attributes.position;
+    for(let i=0;i<attr.count;i++){
+      const point=new Vector3().fromBufferAttribute(attr,i).applyMatrix4(mesh.matrixWorld);
+      const n=fixtures.findIndex(l=>l.position.distanceTo(point)<1);
+      assert(n>=0,'a flame must have a light');
+      boxes[n].expandByPoint(point);
+    }
+  });
+  fixtures.forEach((lamp,i)=>{
+    const box=boxes[i];
+    assert(box.getSize(new Vector3()).y>.65);
+    assert(box.getCenter(new Vector3()).distanceTo(lamp.position)<.002);
+    assert(lamp.intensity<7&&lamp.decay===2&&lamp.distance<10);
+  });
+  rig.quality(true);
+  assert.equal(lamps.filter(l=>l.castShadow&&!l.shadow.autoUpdate).length,3);
+  rig.quality(false);
+  assert(!lamps.some(l=>l.castShadow));
+});
+
+test('only burning candles light the altar, porch, trees and rail, even at overlapping feasts',()=>{
+  const ids=lamps.map(l=>l.id);
+  for(const [index,day] of ['11-29','12-06','12-13','12-20'].entries()){
+    set('2026-'+day);
+    const lights=named('Adventskerze');
+    assert.equal(lights.length,index+1);
+    lights.forEach((light,i)=>{
+      const flame=new Vector3().fromArray(display.flames().instanceMatrix.array,16*i+12);
+      assert(light.position.distanceTo(flame)<.0001);
+    });
+    assert.equal(named('Luciakrone').length,Number(index===2));
+    if(index===2)assert(named('Luciakrone')[0].position.distanceTo(new Vector3(-1,3.162,9))<.005);
+    assert.equal(named('Siebenarmiger Leuchter').length,0);
+    assert(!model.getObjectByName('Chor · Kerzenschein').visible);
+  }
+  set('2023-12-24');
+  assert.equal(named('Weihnachtsbaum').length,2);
+  assert.equal(named('Adventskerze').length,4);
+  set('2026-12-24');
+  assert.equal(named('Weihnachtsbaum').length,2);
+  assert.equal(named('Siebenarmiger Leuchter').length,2);
+  assert.equal(named('Altarkerze').length,2);
+  set('2026-10-31');
+  assert.equal(named('Gedenklichter').length,2);
+  set('2026-04-05',1);
+  assert.equal(named('Osterkerze').length,1);
+  assert.equal(named('Altarkerze').length,0);
+  set('2026-02-02',1);
+  assert.equal(lamps.filter(l=>l.intensity>0).length,7);
+  assert.deepEqual(scene.children.filter(m=>m.isPointLight).map(l=>l.id),ids);
+});
+
+test('the diffuse sky faces the windows, disappears at night and never changes the exterior exposure',()=>{
+  set('2026-02-02',1);
+  const map=skyField.map.value;
+  assert(map.isData3DTexture&&skyField.tint.value.b>0);
+  const {data,width,height}=map.image;
+  const sample=(x,y,z)=>{
+    const index=4*((2*x+21)+width*(2*y+height*(2*z+13)));
+    return data.slice(index,index+4);
+  };
+  const south=sample(5,3.5,4.5),north=sample(5,3.5,-4.5);
+  assert(south[2]>128&&north[2]<128);
+  assert(south[3]>sample(5,3.5,0)[3]);
+  assert(sample(19,2,0)[0]>128,'the sacristy receives light from the east');
+  set('2026-02-02');
+  assert.equal(skyField.tint.value.getHex(),0);
+  assert.equal(skyField.map.value,map);
+  assert.equal(interiorLightValues(0,0).exposure,1.49);
+  assert(interiorLightValues(0,1).environment<.03&&interiorLightValues(0,1).hemisphere<.12);
+  const shader={...ShaderLib.standard,uniforms:{}};
+  model.getObjectByName('Mauerwerk und Bogenlaibungen').material.onBeforeCompile(shader);
+  assert.equal(shader.uniforms.uSkyMap.value,map);
+  assert(shader.fragmentShader.includes('texture(uSkyMap,'));
+});
+
+test('twilight is continuous and pausing does not accumulate flicker',()=>{
+  let prev;
+  for(let i=0;i<=200;i++){
+    set('2026-02-02',i/200);
+    const levels=lamps.map(l=>l.intensity);
+    if(prev)levels.forEach((n,j)=>assert(Math.abs(n-prev[j])<.05));
+    prev=levels;
+  }
+  set('2026-12-13',0,.1);
+  const frozen=lamps.map(l=>l.intensity);
+  for(let i=0;i<100;i++)set('2026-12-13');
+  assert.deepEqual(lamps.map(l=>l.intensity),frozen);
+});

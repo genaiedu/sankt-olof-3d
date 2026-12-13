@@ -1,4 +1,5 @@
 import {prepareEntrance} from './flight-preparation.js';
+import {churchLights} from './church-lights.js';
 import {sanctuaryLight} from './sanctuary-light.js';
 import {startOptions,feastOptions} from './start.js';
 import {shrineViews} from './side-altars.js';
@@ -93,7 +94,7 @@ function setFilmStart(instant){
   route=flightRoute(photoStops,filmDate);
   captions=filmCaptions(filmStart);
 }
-const keys=new Set();const pressedMoves=new Set();const windowLights=[],nightLights=[];let colliders=[];
+const keys=new Set();const pressedMoves=new Set();let lighting,colliders=[];
 let interiorFX;
 let stillFilm=null,showComparison,match=null;
 const viewport=$('viewport');const stage=document.querySelector('.stage');
@@ -170,12 +171,7 @@ function applyQuality() {
   const size=high?3072:low?1024:1536;
   if(sun){sun.shadow.mapSize.set(size,size);if(!gpu&&sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}sun.shadow.needsUpdate=true;}
   if(vegetation)vegetation.setQuality(low);
-  for(const [i,l] of nightLights.entries()){
-    l.castShadow=high&&i<3;
-    // Reuse the six shadow faces between changes to the doors.
-    l.shadow.intensity=i===2?.44:.59;
-    l.shadow.autoUpdate=false;l.shadow.needsUpdate=true;
-  }
+  lighting?.quality(high);
   if(ao)ao.enabled=high;if(bloom)bloom.enabled=high;
   resize();
 }
@@ -183,7 +179,6 @@ function aimSun(instant){
   skyInstant=instant;
   const {sun,moon,illumination}=atmosphere.setTime(instant);
   if(panes)panes.uniforms.daylight.value=atmosphere.day;
-  for(const l of nightLights)l.intensity=l.userData.strength*(1-atmosphere.day);
   const height=sun.altitude*180/Math.PI;
   const bearing=(sun.azimuth*180/Math.PI+180)%360;
   const phase=lightPhase(sun.altitude);
@@ -230,25 +225,14 @@ function applyLight(at) {
   viewport.dataset.clock=clockText(time);
   $('moon-info').textContent=`Mond: ${Math.round(values.illumination.fraction*100)} % beleuchtet · ${values.moon.altitude>0?'über':'unter'} dem Horizont`;
   applyInteriorLighting();
-  model?.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(m.name.includes('Kerzenflamme'))m.emissiveIntensity=1.5+(1-atmosphere.day)*2;if(m.name.includes('Fensterglas')){m.emissive.set('#ffd39a');m.emissiveIntensity=(1-atmosphere.day)*.62;}}});
 }
 function setInteriorLighting(inside) { indoors=inside; }
-function applyInteriorLighting() {
+function applyInteriorLighting(motion=0) {
   if(!atmosphere)return;
   atmosphere.applyInterior(interiorBlend);
   const light=interiorLightValues(atmosphere.day,interiorBlend);
-  for(const l of windowLights){
-    if(!l.userData.candle)l.intensity=l.userData.strength*light.window*(1-.38*atmosphere.overcast);
-    else if(l.position.x<=12)l.intensity=4+(1-atmosphere.day)*9;
-    else{
-      // Reuse the chancel lamp so a change of date does not recompile the
-      // lighting shaders. A dim pool of light survives even in winter sun.
-      const count=display?.candles()||0;
-      if(count)l.position.set(14.295,1.94,0);
-      else l.position.set(13.68,2.36,0);
-      l.intensity=count?(.14+.34*(1-atmosphere.day))*count:3.1*(1-atmosphere.day);
-    }
-  }
+  lighting?.update(motion,atmosphere.day,light.window*(1-.38*atmosphere.overcast),
+    display.flames(),display.advent());
   // Let the eye adapt to the darker nave and the historic choir photograph
   // on the same ramp as the lens, before any pixels are cross-faded.
   const adapt=match?.shot.leg===11?.72:match?.shot.leg===13?.83:1;
@@ -528,11 +512,11 @@ function loop(){
     panes.uniforms.wind.value.set(conditions.windX,conditions.windZ);
     panes.uniforms.wet.value=conditions.rain;panes.uniforms.elapsed.value+=motion;
     atmosphere.applyWeather(conditions,motion);
-    interiorBlend=blendInterior(interiorBlend,indoors,elapsed);applyInteriorLighting();
+    interiorBlend=blendInterior(interiorBlend,indoors,elapsed);applyInteriorLighting(motion);
     const zoom=Math.max(1,.554/Math.tan(camera.fov*Math.PI/360));
     const overhead=updateDetail(camera.position,zoom);
     display.detail(camera.position,overhead);
-    interiorFX(motion,atmosphere,interiorBlend,prefs.quality!=='high',display.advent());
+    interiorFX(motion,atmosphere,interiorBlend,prefs.quality!=='high');
     atmosphere.tick(motion,camera);
     vegetation.detail?.(camera.position,indoors,zoom);
     vegetation.tick(motion,atmosphere.day,Math.hypot(conditions.windX,conditions.windZ));
@@ -593,13 +577,6 @@ async function init(){
     }
     controls=new OrbitControls(camera,renderer.domElement);controls.target.fromArray(stations.overview.look);controls.enableDamping=true;controls.dampingFactor=.08;controls.minDistance=15;controls.maxDistance=75;controls.maxPolarAngle=Math.PI*.48;controls.minPolarAngle=.1;controls.enablePan=false;
     atmosphere=new Atmosphere(scene,renderer);sun=atmosphere.sun;hemi=atmosphere.hemi;
-    for(const [x,z,power] of [[-7,-5.5,55],[-1,-5.5,65],[5,-5.5,65],[-7,5.5,65],[5,5.5,65],[10.26,2.04,31],[10.26,-2.04,31]]) {
-      const p=new THREE.PointLight('#e4efff',0,12,2);p.position.set(x,3.7,z);p.userData.strength=power*.31;windowLights.push(p);scene.add(p);
-    }
-    for(const x of [-6,0,5,12]){const p=new THREE.PointLight('#f2bd79',0,11,2);p.position.set(x===12?13.68:x,x===12?2.36:3.8,0);p.userData.candle=true;windowLights.push(p);scene.add(p);}
-    for(const [x,y,z,power] of [[-5,5.9,0,170],[3,5.9,0,180],[13.01,3.8,.34,31],[-1,4.9,9,85],[18.5,3.25,0,70]]){
-      const p=new THREE.PointLight('#ffe8cb',0,20,2);p.name='Warme Innenbeleuchtung bei Nacht';p.position.set(x,y,z);p.userData.strength=power*.62;p.shadow.mapSize.set(512,512);p.shadow.camera.near=.15;p.shadow.camera.far=20;p.shadow.normalBias=.035;p.shadow.bias=-.0001;nightLights.push(p);scene.add(p);
-    }
     clock=new THREE.Clock();applyQuality();applyLight();new ResizeObserver(resize).observe(viewport);window.addEventListener('resize',resize);
 
     const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);pmrem=gpu?gpu.environment():new THREE.PMREMGenerator(renderer);
@@ -645,13 +622,13 @@ async function init(){
     panes.uniforms.daylight.value=atmosphere.day;
     portals=buildPortals(details,()=>{
       sun.shadow.needsUpdate=true;
-      if(atmosphere.day<1){
-        for(const light of nightLights.slice(0,2))if(light.castShadow)light.shadow.needsUpdate=true;
-      }
+      lighting?.refreshShadows();
     });
     if(furniture)installFurnishings(details,furniture);
     scene.add(model);
-    interiorFX=sanctuaryLight(scene,model,windowLights);
+    lighting=churchLights(scene,model);
+    lighting.quality(prefs.quality==='high');
+    interiorFX=sanctuaryLight(scene,model);
     vegetation=new Vegetation(scene,landscape,model,lowQuality(),year);
     vegetation.setQuality(lowQuality());
     precip=precipitation(scene,gpu?.rainMaterial);
