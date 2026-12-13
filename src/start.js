@@ -47,7 +47,7 @@ export function startOptions(query,stations,webgl){
     time.value=requestedTime;followTime=false;
   }
   if(Object.hasOwn(presets,query.get('wetter')))weather.value=query.get('wetter');
-  photos.checked=false;
+  photos.checked=!!import.meta.env?.WEBGPU_TEST&&query.get('fotos')==='1';
   function refresh(){
     if(!webgl||!date.value||!date.validity.valid)return;
     const year=+date.value.slice(0,4);

@@ -45,14 +45,15 @@ const root = document.documentElement;
 const query=new URLSearchParams(location.search);
 const cinema=query.get('kino')==='1';
 $('flight-caption').hidden=query.get('titel')==='0';
-const saved = (() => { try { return JSON.parse(localStorage.getItem('sankt-olof-view') || '{}'); } catch { return {}; } })();
+const preferenceKey=import.meta.env.WEBGPU_TEST?'sankt-olof-gpu-test':'sankt-olof-view';
+const saved = (() => { try { return JSON.parse(localStorage.getItem(preferenceKey) || '{}'); } catch { return {}; } })();
 const prefs = { palette:'graphite',theme:'light',quality:'auto',...saved,...swedishNow() };
 const valid = { palette: ['graphite','atelier','slate','plum','bordeaux'], theme: ['light','dark'], quality: ['auto','high','low'] };
 for (const k of Object.keys(valid)) if (!valid[k].includes(prefs[k])) prefs[k] = valid[k][0];
 delete prefs.flare;
 delete prefs.softness;
 const SOFTNESS_PX=.55;
-function savePrefs() { if(cinema)return;try { localStorage.setItem('sankt-olof-view',JSON.stringify(prefs)); } catch {} }
+function savePrefs() { if(cinema)return;try { localStorage.setItem(preferenceKey,JSON.stringify(prefs)); } catch {} }
 function applyReading() { root.dataset.palette=prefs.palette;root.dataset.theme=prefs.theme; }
 applyReading();
 for (const d of document.querySelectorAll('dialog:not(#film-dialog)')) {
@@ -78,7 +79,7 @@ async function goPhotos(){
 }
 
 let portals,panes,weather,precip;
-let renderer,scene,camera,controls,model,sun,hemi,pmrem,clock,composer,ao,bloom,soften,atmosphere,vegetation;
+let trial,gpu,renderer,scene,camera,controls,model,sun,hemi,pmrem,clock,composer,ao,bloom,soften,atmosphere,vegetation;
 let ready=false,mode='orbit',place='overview',yaw=0,pitch=0,indoors=false,frameCount=0,lastStats=0;
 let playing=false,skyInstant,detailWeight=0,skyWeight=0,subjectWidth=0,turnVelocity=0,timeElapsed=0,interiorBlend=0;
 let flightTime=0,flightPaused=true,filmStart,filmDate;
@@ -160,7 +161,7 @@ function applyQuality() {
   budget.reset();
   renderer.shadowMap.enabled=true;
   const size=high?3072:low?1024:1536;
-  if(sun){sun.shadow.mapSize.set(size,size);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}sun.shadow.needsUpdate=true;}
+  if(sun){sun.shadow.mapSize.set(size,size);if(!gpu&&sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}sun.shadow.needsUpdate=true;}
   if(vegetation)vegetation.setQuality(low);
   for(const [i,l] of nightLights.entries()){
     l.castShadow=high&&i<3;
@@ -248,6 +249,7 @@ function resize() {
   camera.aspect=w/h;camera.updateProjectionMatrix();
   // The composer stays at ratio 1 and receives exact physical dimensions.
   const {width,height}=renderer.domElement;
+  if(!composer)return;
   composer.setSize(width,height);
   if(ao.enabled)ao.setSize(Math.round(width*.75),Math.round(height*.75));
   soften.enabled=prefs.quality!=='auto'||ratio>1;
@@ -501,12 +503,13 @@ function loop(){
     panes.uniforms.wet.value=conditions.rain;panes.uniforms.elapsed.value+=motion;
     atmosphere.applyWeather(conditions,motion);
     interiorBlend=blendInterior(interiorBlend,indoors,elapsed);applyInteriorLighting();
-    interiorFX(motion,atmosphere,interiorBlend,!ao.enabled,display.advent());
+    interiorFX(motion,atmosphere,interiorBlend,prefs.quality!=='high',display.advent());
     atmosphere.tick(motion,camera);
     vegetation.tick(motion,atmosphere.day,Math.hypot(conditions.windX,conditions.windZ));
-    precip(motion,conditions,atmosphere.day,!ao.enabled);
+    precip(motion,conditions,atmosphere.day,prefs.quality!=='high');
   }
   if(composer)composer.render();else renderer.render(scene,camera);
+  trial?.measure(renderer.domElement,firstFrame,mode,flightPaused);
   // Shader compilation must not skip the opening comparison on a slow GPU.
   if(firstFrame){clock.getDelta();firstFrame=false;if(mode==='flight')syncMusic();}
   frameCount++;
@@ -532,24 +535,32 @@ function startStillFilm(){
 }
 async function init(){
   try{
-    const canvas=document.createElement('canvas');
-    // The full-screen output is already anti-aliased by FXAA.
-    const context=canvas.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
+    if(import.meta.env.WEBGPU_TEST){
+      trial=await import('./gpu/test.js');
+      gpu=await trial.prepare(query,()=>{ready=false;pauseScene();renderer=null;});
+    }
+    const canvas=gpu?.renderer.domElement??document.createElement('canvas');
+    // The WebGL output is already anti-aliased by FXAA.
+    const context=gpu||canvas.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
+    trial?.announce(context);
     const options=await startOptions(query,stations,!!context);
+    trial?.setComparison(options);
     filmStart=options.start;filmDate=localDate(filmStart);
     prefs.date=filmDate;prefs.time=localMinutes(filmStart);
     if(!context)return startStillFilm();
     if(!options.view)prepareScore();
     const weatherPromise=filmWeather(options);
-    renderer=new THREE.WebGLRenderer({canvas,context,alpha:false,powerPreference:'high-performance'});
-    renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    renderer=gpu?.renderer??new THREE.WebGLRenderer({canvas,context,alpha:false,powerPreference:'high-performance'});
+    renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.type=gpu?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
     viewport.append(renderer.domElement);renderer.domElement.setAttribute('aria-hidden','true');
     const comparisonPromise=options.photos?comparisonLayer(viewport,renderer.domElement,asset,$('flight-caption')):null;
     renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;pauseScene();$('loading').hidden=false;fail('Die Grafikverbindung wurde unterbrochen. Bitte lade die Seite neu oder wähle eine sparsame Grafikqualität.');});
     scene=new THREE.Scene();scene.fog=new THREE.FogExp2('#c7d8e1',.00485);
     camera=new THREE.PerspectiveCamera(58,1,.09,1800);camera.rotation.order='YXZ';camera.position.fromArray(stations.overview.pos);camera.lookAt(...stations.overview.look);
-    composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));ao=new AlphaAwareSSAOPass(scene,camera,512,512,12);ao.kernelRadius=.46;ao.minDistance=.00065;ao.maxDistance=.018;composer.addPass(ao);bloom=new UnrealBloomPass(new THREE.Vector2(512,512),.085,.46,1.45);composer.addPass(bloom);
-    soften=new ShaderPass({uniforms:{tDiffuse:{value:null},pixel:{value:new THREE.Vector2()}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D tDiffuse;uniform vec2 pixel;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv)*.40;c+=(texture2D(tDiffuse,vUv+vec2(pixel.x,0.))+texture2D(tDiffuse,vUv-vec2(pixel.x,0.))+texture2D(tDiffuse,vUv+vec2(0.,pixel.y))+texture2D(tDiffuse,vUv-vec2(0.,pixel.y)))*.10;c+=(texture2D(tDiffuse,vUv+pixel)+texture2D(tDiffuse,vUv-pixel)+texture2D(tDiffuse,vUv+vec2(pixel.x,-pixel.y))+texture2D(tDiffuse,vUv+vec2(-pixel.x,pixel.y)))*.05;gl_FragColor=c;}'});composer.addPass(soften);composer.addPass(new OutputPass());composer.addPass(new FXAAPass());
+    if(!gpu){
+      composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));ao=new AlphaAwareSSAOPass(scene,camera,512,512,12);ao.kernelRadius=.46;ao.minDistance=.00065;ao.maxDistance=.018;composer.addPass(ao);bloom=new UnrealBloomPass(new THREE.Vector2(512,512),.085,.46,1.45);composer.addPass(bloom);
+      soften=new ShaderPass({uniforms:{tDiffuse:{value:null},pixel:{value:new THREE.Vector2()}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D tDiffuse;uniform vec2 pixel;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv)*.40;c+=(texture2D(tDiffuse,vUv+vec2(pixel.x,0.))+texture2D(tDiffuse,vUv-vec2(pixel.x,0.))+texture2D(tDiffuse,vUv+vec2(0.,pixel.y))+texture2D(tDiffuse,vUv-vec2(0.,pixel.y)))*.10;c+=(texture2D(tDiffuse,vUv+pixel)+texture2D(tDiffuse,vUv-pixel)+texture2D(tDiffuse,vUv+vec2(pixel.x,-pixel.y))+texture2D(tDiffuse,vUv+vec2(-pixel.x,pixel.y)))*.05;gl_FragColor=c;}'});composer.addPass(soften);composer.addPass(new OutputPass());composer.addPass(new FXAAPass());
+    }
     controls=new OrbitControls(camera,renderer.domElement);controls.target.fromArray(stations.overview.look);controls.enableDamping=true;controls.dampingFactor=.08;controls.minDistance=15;controls.maxDistance=75;controls.maxPolarAngle=Math.PI*.48;controls.minPolarAngle=.1;controls.enablePan=false;
     atmosphere=new Atmosphere(scene,renderer);sun=atmosphere.sun;hemi=atmosphere.hemi;
     for(const [x,z,power] of [[-7,-5.5,55],[-1,-5.5,65],[5,-5.5,65],[-7,5.5,65],[5,5.5,65],[10.26,2.04,31],[10.26,-2.04,31]]) {
@@ -561,7 +572,7 @@ async function init(){
     }
     clock=new THREE.Clock();applyQuality();applyLight();new ResizeObserver(resize).observe(viewport);window.addEventListener('resize',resize);
 
-    const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);pmrem=new THREE.PMREMGenerator(renderer);
+    const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);pmrem=gpu?gpu.environment():new THREE.PMREMGenerator(renderer);
     const environmentPromise=new HDRLoader().loadAsync(asset('textures/daylight.hdr')).then(hdr=>{const env=pmrem.fromEquirectangular(hdr);scene.environment=env.texture;hdr.dispose();pmrem.dispose();}).catch(()=>{ /* Hemisphere and local lights remain a usable fallback. */ });
     const landscapePromise=fetch(asset('landscape.json')).then(r=>{if(!r.ok)throw Error('Landschaftsdaten fehlen');return r.json();});
     const collisionPromise=fetch(asset('collisions.json')).then(r=>{if(!r.ok)throw Error('Kollisionsdaten fehlen');return r.json();}).then(rows=>{colliders=fittedCollisions(rows).map(b=>new THREE.Box3(new THREE.Vector3(b.min[0],b.min[2],-b.max[1]),new THREE.Vector3(b.max[0],b.max[2],-b.min[1])));});
@@ -573,7 +584,7 @@ async function init(){
       try{
         const map=await pictureLoader.loadAsync(asset(filename));
         map.colorSpace=THREE.SRGBColorSpace;
-        map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+        map.anisotropy=Math.min(8,(renderer.capabilities??renderer).getMaxAnisotropy());
         return map;
       }catch{ return null; }
     }));
@@ -604,10 +615,14 @@ async function init(){
     interiorFX=sanctuaryLight(scene,model,windowLights);
     vegetation=new Vegetation(scene,landscape,model,lowQuality());
     vegetation.setQuality(lowQuality());
-    precip=precipitation(scene);
+    precip=precipitation(scene,gpu?.rainMaterial);
     display=seasonalDisplay(scene);
     weather.tick(0,true);
     applyLight(filmStart);
+    if(gpu){
+      $('load-text').textContent='WebGPU bereitet Licht und Materialien vor …';
+      await gpu.convert(scene,camera,atmosphere,vegetation);
+    }
     clock.start();
     ready=true;$('walk').disabled=false;$('flight').disabled=false;$('progress').value=100;$('loading').hidden=true;
     const view=options.view;
@@ -620,7 +635,7 @@ async function init(){
       automaticScreen();
     }
     $('status').textContent='Modell bereit';
-  }catch(e){console.error('Sankt Olof loading failed',e);fail('Die 3D-Ansicht konnte nicht geladen werden. Prüfe die Internetverbindung und ob dein Browser WebGL unterstützt.');}
+  }catch(e){console.error('Sankt Olof loading failed',e);if(gpu){trial.failed();return;}fail('Die 3D-Ansicht konnte nicht geladen werden. Prüfe die Internetverbindung und ob dein Browser WebGL unterstützt.');}
   if(renderer)loop();
 }
 function pauseTime(){music?.sync(flightTime,false);playing=false;$('time-play').setAttribute('aria-pressed','false');$('time-play').textContent='Zeitraffer starten';if(!stillFilm)savePrefs();}

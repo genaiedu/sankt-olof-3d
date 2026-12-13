@@ -9,6 +9,16 @@ Eine im Browser begehbare **interpretative Rekonstruktion des heutigen Bauzustan
 
 [Westgiebel im Detail](https://genaiedu.github.io/sankt-olof-3d/?blick=westgiebel) · [Frontalaufnahme von Hans A. Rosbach](https://commons.wikimedia.org/wiki/File:St_Olofs_kyrka_20090622-46.JPG)
 
+## WebGPU im Vergleich
+
+Die [WebGPU-Testfassung](https://genaiedu.github.io/sankt-olof-3d/webgpu.html) lädt dasselbe Blender-Modell und nutzt dieselbe Flugroute, Uhr und Musik. Das Startfenster nennt die verfügbare Grafiktechnik. Falls sich WebGPU nicht initialisieren lässt, startet die Testseite mit WebGL 2. Die [reguläre Fassung](https://genaiedu.github.io/sankt-olof-3d/) bleibt bei WebGL 2. Ihre gespeicherten Einstellungen sind von der Testfassung getrennt.
+
+Ein Klick auf die Bildrate öffnet die Auflösung, den längsten Bildabstand im letzten Messfenster von rund 1,5 Sekunden und den Wechsel zur anderen Grafiktechnik. Mit **G** lässt sich die Anzeige ein- und ausblenden. Bei 60 Bildern pro Sekunde beträgt der ideale Bildabstand etwa 16,7 Millisekunden. Einzelne lange Abstände können kurzes Ruckeln erklären. Nach dem Laden und bei einem Wechsel der Qualität kann das erstmalige Berechnen der Grafikeffekte länger dauern.
+
+Für den direkten Vergleich am selben Gerät eignen sich der [Überflug mit WebGPU](https://genaiedu.github.io/sankt-olof-3d/webgpu.html?datum=2026-06-05&zeit=11:00&wetter=sonne) und der [Überflug mit WebGL 2](https://genaiedu.github.io/sankt-olof-3d/webgpu.html?grafik=webgl&datum=2026-06-05&zeit=11:00&wetter=sonne). Die beiden Fassungen nacheinander bei gleicher Fenstergröße und Grafikqualität starten. Die automatische Auflösung kann sich je nach Auslastung ändern. Die WebGPU-Fassung verwendet Multisampling zur Kantenglättung und eigene Materialien für Licht, Wetter und Sternenhimmel. Die zusätzliche Kontaktverschattung und der Lichtsaum der hohen WebGL-Stufe sind in der Testfassung nicht aktiv.
+
+`npm run build` erzeugt beide HTML-Seiten und gemeinsame Medien unter `dist/`. Mit `npm run preview` lassen sich beide Fassungen lokal vergleichen.
+
 ## Bedienung
 
 [Der Film](https://genaiedu.github.io/sankt-olof-3d/) öffnet zunächst die Startauswahl. Standard sind das aktuelle Datum und die aktuelle Uhrzeit in Sankt Olof sowie automatisches Wetter. Mit „Wetter laden und starten“ gibst du den einmaligen Abruf bei Open-Meteo frei. „Ohne externe Daten starten“ verwendet ein regionales Jahreszeitenmodell. Vor einer Entscheidung läuft weder die Filmzeit noch die Musik. Die separate Wikimedia-Fotostrecke benötigt weiterhin eine eigene Freigabe. Während das 3D-Modell lädt, erscheint eine Außenaufnahme der Kirche. Danach begleiten kurze Einblendungen die Kamera. Ein Titel nennt das Motiv und ein kurzer Satz erklärt ein sichtbares Detail. Die Texte folgen dem Sonnenstand und dem gewählten Festtag. Wechselt die Lichtphase mitten in einer Einblendung, bleibt die Formulierung zeitlich neutral. Die Bedienelemente erscheinen bei Mausbewegung, Tastendruck oder Berührung und verschwinden während des Flugs wieder.

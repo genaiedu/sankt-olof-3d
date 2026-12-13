@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {finish,seeded} from './surfaces.js';
+import {finish,seeded,surfaceInputs} from './surfaces.js';
 
 // The pigment follows the real east wall and its pointed opening. Keep light,
 // contact shadows, stone grain and the weathering of the underlying plaster.
@@ -8,6 +8,7 @@ export function eastWall(group,photo){
   const wall=group.getObjectByName('Mauerwerk und Bogenlaibungen');
   if(!wall||!photo)return;
   const mat=wall.material=finish(wall.material.clone(),'lime');
+  if(surfaceInputs.has(mat))surfaceInputs.get(mat).uniforms.uEastWall={value:photo};
   const prepare=mat.onBeforeCompile;
   mat.onBeforeCompile=(shader,renderer)=>{
     prepare(shader,renderer);

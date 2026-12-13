@@ -71,7 +71,7 @@ const fragment=`
   }`;
 
 // One instanced draw call, built only the first time precipitation is needed.
-export function precipitation(scene){
+export function precipitation(scene,materialFactory){
   let mesh;
   const u={seconds:{value:0},wind:{value:new T.Vector2()},drift:{value:new T.Vector2()},
     daylight:{value:1},rain:{value:0},snow:{value:0}};
@@ -83,7 +83,7 @@ export function precipitation(scene){
       geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));
       const random=seeded(18147),seeds=Float32Array.from({length:46000*4},random);
       geo.setAttribute('seed',new T.InstancedBufferAttribute(seeds,4));
-      mesh=new T.Mesh(geo,new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,
+      mesh=new T.Mesh(geo,materialFactory?materialFactory(u):new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,
         vertexShader:vertex,fragmentShader:fragment}));
       mesh.name='Niederschlag im Freien';mesh.frustumCulled=false;
       mesh.userData.noOcclusion=true;scene.add(mesh);

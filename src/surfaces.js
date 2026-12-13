@@ -7,7 +7,7 @@ export function seeded(seed) {
 // A common, periodic detail map for all procedural surfaces. Red is broad
 // mottling, green is aggregate, blue is grain. Generate once, never per frame.
 let detail;
-function surfaceMap(){
+export function surfaceMap(){
   if(detail)return detail;
   const n=512, r=seeded(5721), bytes=new Uint8Array(n*n*4);
   const fields=[8,16,32,64,128,256].map(size=>{
@@ -185,12 +185,16 @@ const roomFog=THREE.ShaderChunk.fog_fragment.replace('float fogFactor = 1.0 - ex
     }
     float fogFactor=1.-exp(-optical*optical);`);
 
+// Retain the declarative inputs for the alternate renderer. A WeakMap
+// keeps texture references out of GLTF serialization and material.clone().
+export const surfaceInputs=new WeakMap();
 export function finish(material,kind='',outside=false,uniforms={},code=''){
   const exposed=kind==='clay'||kind==='farmRoof'||kind==='granite'||(outside&&kind==='rock');
   const deposit=kind==='clay'?accumulation.replace('slope.y','abs(slope.y)'):accumulation;
   const weathered=exposed||kind==='grounds'||kind==='foliage';
   const pattern=(finishes[kind]||code)+(exposed?deposit:kind==='foliage'?wetFoliage:'');
   if(weathered)uniforms={...uniforms,...surfaceWeather};
+  if(import.meta.env?.WEBGPU_TEST)surfaceInputs.set(material,{kind,outside,uniforms});
   material.onBeforeCompile=shader=>{
     shader.uniforms.uGrain={value:surfaceMap()};
     Object.assign(shader.uniforms,uniforms);
@@ -229,7 +233,7 @@ export function restoreMaterials(model,renderer){
     if(done.has(key)){o.material=done.get(key);return;}
     const m=original.clone();o.material=m;done.set(key,m);
     for(const slot of ['map','normalMap','roughnessMap','metalnessMap']){
-      if(m[slot])m[slot].anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);
+      if(m[slot])m[slot].anisotropy=Math.min((renderer.capabilities??renderer).getMaxAnisotropy(),8);
     }
     let kind='';
     if(name.includes('Kalkputz')){

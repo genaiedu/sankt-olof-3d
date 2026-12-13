@@ -1,0 +1,20 @@
+.stage .gpu-meter{
+  position:absolute;z-index:2;top:max(4.5rem,env(safe-area-inset-top));left:max(1.35rem,env(safe-area-inset-left));
+  font:500 12px/1.35 Fira,sans-serif;color:#f8f6ef;
+  background:rgb(24 32 35/.82);border:1px solid #fff3;border-radius:6px;box-shadow:0 2px 8px #0001
+}
+.gpu-meter summary{display:flex;align-items:center;gap:.65em;list-style:none;padding:.46em .8em;cursor:pointer}
+.gpu-meter summary::-webkit-details-marker{display:none}
+.gpu-meter summary b{color:#d1eed3;font-weight:500;min-width:5ch;text-align:right;font-variant-numeric:tabular-nums}
+.gpu-meter summary::after{content:"";width:.44em;height:.44em;border:solid currentColor;border-width:0 1px 1px 0;transform:translateY(-.1em) rotate(45deg)}
+.gpu-meter[open] summary::after{transform:translateY(.1em) rotate(225deg)}
+.gpu-meter[open]{z-index:12;background:#1a2429}
+.gpu-meter div,.gpu-meter div button{color:inherit;text-align:left;font:inherit}
+.gpu-meter div{display:grid;gap:.8em;padding:.6em 1em 1em;font-size:13px}
+.gpu-meter div button{padding:0;border:0;background:none;cursor:pointer}
+.gpu-meter div small{color:#d1eed3;font-size:12px}
+.gpu-meter a,#gpu-error a{color:inherit;text-decoration:underline;text-underline-offset:.2em}
+.gpu-meter:not([open]){opacity:.9}
+.gpu-meter[hidden],.gpu-meter a[hidden]{display:none}
+#gpu-error{position:absolute;inset:0;display:grid;place-content:center;gap:12px;background:#1a2429ed;color:white;z-index:50}
+@media(max-width:700px){.stage .gpu-meter{top:6.8rem;left:12px;font-size:11px}}
