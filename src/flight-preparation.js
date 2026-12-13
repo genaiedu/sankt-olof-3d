@@ -1,8 +1,9 @@
 import {Vector4} from 'three';
 
-// Sample the actual route on both sides of the height cut, the west door
-// and the interior threshold. The close view uploads the full reliefs, too.
-export const entranceFrames=[63.5,77.7,81.9,86.4,117.95];
+// The interior returns on the descent at 62.6 s. The moving door hardware
+// and organ share only a short interval before the leaves swing out of sight.
+// The next views cover the chandeliers, aisle, side altars and full reliefs.
+export const entranceFrames=[63,76.85,79.8,81.9,86.4,117.95];
 
 export async function prepareEntrance({renderer,scene,camera,route,target,portals,updateDetail,display,vegetation,
   frameReady=()=>new Promise(resolve=>requestAnimationFrame(resolve))}){
@@ -10,11 +11,12 @@ export async function prepareEntrance({renderer,scene,camera,route,target,portal
   const viewport=target?target.viewport.clone():renderer.getViewport(new Vector4());
   const volume=scene.getObjectByName('Fensterlicht im Kirchenraum');
   const previous=volume.visible;
+  const {fov,aspect}=camera;
   const width=Math.min(160,viewport.z),height=Math.max(1,Math.round(width/camera.aspect));
-  function details(){
+  function details(treeZoom=1){
     const overhead=updateDetail(camera.position);
     display.detail(camera.position,overhead);
-    vegetation.detail(camera.position,false,1);
+    vegetation.detail(camera.position,false,treeZoom);
   }
   try{
     // Use the composer's real linear target in WebGL. WebGPU compiles its
@@ -23,15 +25,20 @@ export async function prepareEntrance({renderer,scene,camera,route,target,portal
       target.viewport.set(0,0,width,Math.min(height,viewport.w));
       renderer.setRenderTarget(target);
     }else renderer.setViewport(0,0,width,Math.min(height,viewport.w));
+    // A wide, hidden view includes the edges swept by the pan even on a
+    // portrait screen. Keep the actual route, lens and film clock untouched.
+    camera.fov=78;
+    camera.aspect=Math.max(1.9,aspect);
+    camera.updateProjectionMatrix();
     volume.visible=true;
     for(const seconds of entranceFrames){
       await frameReady();
-      const frame=route(seconds,camera.aspect);
+      const frame=route(seconds,aspect);
       camera.position.copy(frame.position);
       camera.lookAt(frame.look);
       camera.updateMatrixWorld(true);
       portals.flight(seconds);
-      details();
+      details(1.45); // include the trees on the approach to the gable
       // Projected GPU pipelines depend on the view. A WebGL compile traverses
       // *all* materials, but a real draw still has to upload textures and buffers.
       if(!target||seconds===entranceFrames[0])await renderer.compileAsync(scene,camera);
@@ -39,6 +46,7 @@ export async function prepareEntrance({renderer,scene,camera,route,target,portal
     }
     await frameReady();
   }finally{
+    camera.fov=fov;camera.aspect=aspect;camera.updateProjectionMatrix();
     camera.position.copy(pos);
     camera.quaternion.copy(rotation);
     camera.updateMatrixWorld(true);
