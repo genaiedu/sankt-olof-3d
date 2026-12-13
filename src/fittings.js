@@ -208,20 +208,23 @@ function bellGable(group,batch,wall){
   box(sill,0,7.46,12.17,1.8,.14,.56,0,.144);
   box(sill,0,7.398,12.431,1.83,.07,.07);
   part(g,'Rücklage der Schallöffnung',solid(arch(0,.68,7.54,10.45),[],11.868,11.937),shadow);
-  const tracery=[ring(arch(0,.664,7.54,10.43),arch(0,.606,7.54,10.356),11.928,12.062)];
+  const crown=10.356;
+  const tracery=[ring(arch(0,.664,7.54,10.43),arch(0,.606,7.54,crown),11.928,12.062)];
+  // Carry the paired heads up by two courses, keeping the louvre pitch.
+  const pitch=.098,rows=22,head=7.575+(rows-1)*pitch+.086;
   const eyes=[],slats=[];
   for(const s of [-1,1]){
     const x=s*.302;
-    const aperture=arch(x,.256,7.57,9.523,.375);eyes.push(aperture);
-    tracery.push(ring(arch(x,.30,7.55,9.60,.45),aperture,11.93,12.08));
+    const aperture=arch(x,.256,7.57,head,.375);eyes.push(aperture);
+    tracery.push(ring(arch(x,.30,7.55,head+.077,.45),aperture,11.93,12.08));
     // Each slat terminates in the actual arch, including its curved ends.
     // A small rake towards the outside sheds water and catches the light.
     const a=(.375**2-.256**2)/(2*.256);
-    for(let i=0;i<20;i++){
-      const lo=7.575+i*.098,hi=Math.min(lo+.081,9.522);
+    for(let i=0;i<rows;i++){
+      const lo=7.575+i*pitch,hi=lo+.081;
       const left=[],right=[];
       for(let j=0;j<=4;j++){
-        const y=lo+(hi-lo)*j/4,v=Math.max(0,y-9.148);
+        const y=lo+(hi-lo)*j/4,v=Math.max(0,y-(head-.375));
         const w=Math.sqrt((a+.256)**2-v*v)-a+.009;
         left.push([x-w,y]);right.push([x+w,y]);
       }
@@ -234,20 +237,24 @@ function bellGable(group,batch,wall){
   // The upper return of each louvre is sheltered by the one above it.
   // Bake that local shade into the slat material even in diffuse light.
   const slatMaterial=finish(new T.MeshStandardMaterial({color:'#a76a37',roughness:.82}),'louvre',true,{},`
-    float h=(vSite.y-7.575)/.098;
+    float h=(vSite.y-7.575)/${pitch};
     float detail=1.-smoothstep(.26,.65,fwidth(h));
     float edgeLight=1.13-.70*smoothstep(.04,.82,fract(h));
     float fibre=texture2D(uGrain,vec2(vSite.x*.35,vSite.y*1.6)).g;
     diffuseColor.rgb*=mix(.72,edgeLight,detail)*(.87+.26*fibre);
   `);
   part(g,'Eichenlamellen',mergeGeometries(slats),slatMaterial);
-  const eye=circle(0,9.812,.243);
-  tracery.push(solid(circle(0,9.812,.306),[eye],11.94,12.086));
+  // Seat the roundel 12 mm into the crown and into both curved shoulders.
+  // The overlapping depths keep the joints closed even in oblique views.
+  const radius=.354,eyeY=crown+.012-radius;
+  const eye=circle(0,eyeY,radius-.066);
+  tracery.push(solid(circle(0,eyeY,radius),[eye],11.94,12.086));
   part(g,'Rundornament und Doppellanzette',mergeGeometries(tracery),wood);
   part(g,'Holzfüllung im Spitzbogen',solid(arch(0,.62,7.55,10.376),eyes,11.925,11.971),edge);
-  box(edge,0,8.48,12.048,.07,1.88,.096);
+  const postTop=head-.103;
+  box(edge,0,(7.54+postTop)/2,12.048,.07,postTop-7.54,.096);
   box(wood,0,7.578,12.008,1.31,.082,.135);
-  box(wood,0,9.441,12.057,.115,.132,.087);
+  box(wood,0,head-.082,12.057,.115,.132,.087);
 }
 
 // West-facing Trinity shrine in front of the polygonal pier at x=2.

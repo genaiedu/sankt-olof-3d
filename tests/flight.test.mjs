@@ -283,6 +283,27 @@ test('reconstructed GLB with portals, vaults, furnishings and bell gable',async 
     near(6.02,4.62,.603);near(5.775,5.87,.603);
     assert(gable.getObjectByName('Westgiebel · Ziegelabdeckungen').castShadow);
   });
+  await t.test('the bell roundel meets the crown and both louvred heads in solid timber',()=>{
+    const gable=added.getObjectByName('Glockengiebel');
+    const wood=gable.getObjectByName('Rundornament und Doppellanzette');
+    const probe=new Raycaster(new Vector3(),new Vector3(0,0,-1),0,1.1);
+    const depths=(x,y)=>{
+      probe.ray.origin.set(-1+x,y,13);
+      return probe.intersectObject(wood,false).map(hit=>hit.point.z);
+    };
+    for(const s of [-1,1]){
+      // At each joint, the near face of the ring and the frame behind it
+      // must both cover the same point. The dark backing alone is no join.
+      for(const [x,y,z] of [[.003,10.36,12.062],[.162,10.305,12.062],[.206,9.733,12.08]]){
+        const hits=depths(s*x,y);
+        for(const depth of [12.086,z])assert(hits.some(v=>Math.abs(v-depth)<.0001),
+          'open joint at '+[s*x,y,depth]);
+      }
+      assert.equal(depths(s*.24,10.014).length,0,'keep the round centre clear');
+      probe.ray.origin.set(-1+s*.302,9.67,13);
+      assert(probe.intersectObject(gable.getObjectByName('Eichenlamellen'),false).length);
+    }
+  });
   await t.test('clear paved thresholds across the full route, including the former 36 cm plinth',()=>{
     const surfaces=[];
     model.traverseVisible(o=>{if(o.isMesh&&o.userData.category!=='landscape')surfaces.push(o);});
