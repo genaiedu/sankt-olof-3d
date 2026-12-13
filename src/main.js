@@ -232,7 +232,18 @@ function applyInteriorLighting() {
   if(!atmosphere)return;
   atmosphere.applyInterior(interiorBlend);
   const light=interiorLightValues(atmosphere.day,interiorBlend);
-  for(const l of windowLights)l.intensity=l.userData.candle?(l.position.x>12?(1-atmosphere.day)*3.1:4+(1-atmosphere.day)*9):l.userData.strength*light.window*(1-.38*atmosphere.overcast);
+  for(const l of windowLights){
+    if(!l.userData.candle)l.intensity=l.userData.strength*light.window*(1-.38*atmosphere.overcast);
+    else if(l.position.x<=12)l.intensity=4+(1-atmosphere.day)*9;
+    else{
+      // Reuse the chancel lamp so a change of date does not recompile the
+      // lighting shaders. A dim pool of light survives even in winter sun.
+      const count=display?.candles()||0;
+      if(count)l.position.set(14.295,1.94,0);
+      else l.position.set(13.68,2.36,0);
+      l.intensity=count?(.14+.34*(1-atmosphere.day))*count:3.1*(1-atmosphere.day);
+    }
+  }
   // Let the eye adapt to the darker nave and the historic choir photograph
   // on the same ramp as the lens, before any pixels are cross-faded.
   const adapt=match?.shot.leg===11?.72:match?.shot.leg===13?.83:1;

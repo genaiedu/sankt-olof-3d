@@ -17,7 +17,7 @@ function surface(){
     for(let j=0;j<=m;j++)for(let i=0;i<stride;i++){
       const u=i/n,t=j/m;
       const a=vertex(point(u,t),shade(u,t)),b=first+j*stride+(i+1)%stride;
-      if(j<m)indices.push(a,b,a+stride,b,b+stride,a+stride);
+      if(j<m&&i<n)indices.push(a,b,a+stride,b,b+stride,a+stride);
     }
   }
   function finish(){
@@ -110,7 +110,7 @@ function bow(){
         -drop+d*.15,s*(.02+.077*t+.024*sin(t*4.4)+d));
     },cloth);
   }
-  g.grid(20,12,(u,t)=>v(.041*cos(u*tau)-.053,.052*sin(u*tau),.087*(t-.5)),
+  g.grid(20,12,(u,t)=>v(.039*cos(u*tau)-.063,.052*sin(u*tau),.087*(t-.5)),
     (u,t)=>rgb('#aa1021').multiplyScalar(.82+.21*cos(t*13)),true);
   return g.finish();
 }
@@ -121,6 +121,22 @@ function lathe(profile,n,shade,deform){
     return v(r*cos(a),h+(deform?.(a,t)??0),-r*sin(a));
   },shade,true);
   return g.finish();
+}
+// A soft contact shadow under the ring also works with screen-space
+// occlusion disabled on phones. Clip it at the front edge of the linen.
+function contact(){
+  const g=surface();
+  g.grid(96,10,(u,t)=>{
+    const a=u*tau,r=.214+.334*t;
+    return v(Math.max(-.479,r*cos(a)),0,-r*sin(a));
+  },()=>rgb('#170f06'),true);
+  const geo=g.finish(),rgba=[];
+  for(let i=0;i<geo.attributes.position.count;i++){
+    const c=geo.attributes.color,t=Math.floor(i/96)/10;
+    rgba.push(c.getX(i),c.getY(i),c.getZ(i),.51*Math.sin(Math.PI*t)**2);
+  }
+  geo.setAttribute('color',new T.Float32BufferAttribute(rgba,4));
+  return geo;
 }
 const cup=()=>lathe([[.012,-.072],[.017,-.068],[.017,-.019],[.049,-.015],[.075,-.01],
   [.081,-.003],[.081,.002],[.078,.005],[.074,.004],[.069,-.002],[.054,-.003],[.001,-.003]],
@@ -140,11 +156,12 @@ function halo(){
   }
   return g.finish();
 }
-export const seasonalShapes={spray,cone,bow,cup,rim,light:flame,halo,
+export const seasonalShapes={spray,cone,bow,cup,contact,rim,light:flame,halo,
   core:()=>new T.TorusGeometry(.376,.078,10,64).rotateX(Math.PI/2)};
 
 export function adventWreath({add,ball,rod,flame},x,table,lit){
   const random=seeded(134),y=table+.079;
+  add('contact','#ffffff',x,table+.001,0,1,1,1);
   add('core','#102f22',x,y,0,1,1,1);
   // Four overlapping courses point in the same winding direction.
   for(const [count,rise,radial,slope] of [[25,-.029,.416,.08],[24,.019,.386,.19],[20,.046,.342,.32],[16,-.008,.309,.07]]){

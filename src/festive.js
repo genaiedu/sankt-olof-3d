@@ -242,6 +242,7 @@ export function festiveGroup({ids,candles,label}){
     const geometry=shape[kind]();
     const vertexColors=!!geometry.attributes.color;
     const material=kind==='light'?new T.MeshBasicMaterial({vertexColors}):
+      kind==='contact'?new T.MeshBasicMaterial({vertexColors,transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true}):
       kind==='halo'?new T.MeshBasicMaterial({vertexColors,transparent:true,blending:T.AdditiveBlending,
         depthWrite:false,side:T.DoubleSide,forceSinglePass:true}):
       new T.MeshStandardMaterial({vertexColors,roughness:kind==='cup'?.31:kind==='ball'?.43:.76,
@@ -249,7 +250,7 @@ export function festiveGroup({ids,candles,label}){
     const mesh=new T.InstancedMesh(geometry,material,instances.length);
     mesh.name=root.name+' · '+kind;
     instances.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);});
-    mesh.castShadow=mesh.receiveShadow=kind!=='light'&&kind!=='halo';
+    mesh.castShadow=mesh.receiveShadow=kind!=='light'&&kind!=='halo'&&kind!=='contact';
     if(kind==='spray')mesh.castShadow=false; // the core provides a solid, stable shadow
     root.add(mesh);
   }
@@ -285,6 +286,7 @@ export function seasonalDisplay(scene){
       }
     }
   };
+  show.candles=()=>event?.candles||0;
   show.advent=()=>event?.ids.has('advent');
   show.blocks=(x,z)=>event?.ids.has('christmas')&&trees.some(c=>Math.hypot(x-treeX,z-c)<.53);
   return show;
