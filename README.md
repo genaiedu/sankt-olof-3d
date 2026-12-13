@@ -161,6 +161,14 @@ Der Browser ergänzt das Blender-Grundmodell beim Laden. Der eigenständige GLB-
 
 Die Webansicht ergänzt die Kanzel beim Laden über `src/pulpit.js`. Die beiden Fotos in `public/assets/textures/kanzel-*.jpg` liefern die Bildfelder. Der zweite Flug schwenkt beim Durchqueren des Langhauses zur Kanzel. Die Fotobelege und Grenzen der Rekonstruktion stehen im [Rekonstruktionsnachweis](docs/RECONSTRUCTION.md).
 
+## Siebenarmige Leuchter im Chor
+
+[Beide Leuchter am Hochaltar](https://genaiedu.github.io/sankt-olof-3d/?blick=choir&zeit=11:30&wetter=sonne) · [Nahansicht des Leuchters](https://genaiedu.github.io/sankt-olof-3d/?blick=leuchter&zeit=11:30&wetter=sonne)
+
+Die Standpunkte 03 und 22 zeigen die beiden Messingleuchter im Chor. An jeder Seite des Schafts sitzen drei geschwungene Arme. Die beiden einzelnen Leuchter auf dem Altartisch sind davon unabhängig. Standpunkt 21 zeigt den Festschmuck.
+
+In einer neuen Blender-Standardszene erzeugt `blender/build_furnishings.py` zusammen mit `blender/ornament_mesh.py` die 17 wiederverwendbaren Teile. Nach `npm ci` im Projektordner mit `npx gltf-transform meshopt blender/furnishings.raw.glb public/assets/furnishings.glb --level high` komprimieren. `src/furnishings.js` setzt die Details in der Nähe ein. `src/communion.js` platziert die beiden Leuchter. Auch bei fehlender Modelldatei bleiben die vierzehn Kerzen und ihre Fassungen erhalten. Die Tests prüfen ihre Ausrichtung und die Wege auf beiden Seiten des Chors.
+
 ## Hochaltar und Filmmusik
 
 Die Webansicht verwendet für die beiden Altäre zusätzlich die Frontalaufnahmen von David Castor. Das Grundmodell behält seine bisherigen eingebetteten Fotos. Die Maße und die Tiefe der Reliefs sind Annäherungen. Die Quellen und den Aufbau beschreibt der [Rekonstruktionsnachweis](docs/RECONSTRUCTION.md).

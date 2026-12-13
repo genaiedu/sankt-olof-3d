@@ -16,13 +16,11 @@ export function railBounds(){
     ])];
 }
 
-export function buildCommunion(group,batch){
+export function buildCommunion(group,batch,seven){
   const paint=(color,type='timber',roughness=.66,metalness=0)=>
     finish(new T.MeshStandardMaterial({color,roughness,metalness}),type);
   const green=paint('#203735'),walnut=paint('#74432a'),rim=paint('#b99865'),
-        velvet=paint('#892434','cloth',.89),welt=paint('#b64c49','cloth',.67),
-        marble=paint('#cdc2ad','rock',.95),brass=paint('#d7aa5d','',.32,.68),
-        wax=paint('#fff1d2','cloth'),dark=paint('#362720');
+        velvet=paint('#892434','cloth',.89),welt=paint('#b64c49','cloth',.67);
   const add=(shape,m,...args)=>batch.add('Altarschranke · Täfelung',shape,m,...args);
   function run(x,z,yaw,length,n){
     const c=Math.cos(yaw),s=Math.sin(yaw);
@@ -49,32 +47,62 @@ export function buildCommunion(group,batch){
     }
   }
   run(front,0,0,2*side,3);
-  const branches=[],flames=[];
+
   for(const s of [-1,1]){
     run((front+end)/2,s*side,s*Math.PI/2,end-front,1);
     // Rounded upholstered corners join both runs without overhanging a void.
     for(const [d,h,r,m,t] of [[0,.47,.105,green,.88],[0,.933,.118,velvet,.08],[.235,.122,.209,green,.244],[.235,.268,.226,velvet,.083]]){
       add('rod',m,front-d,h,s*(side+d),r*2,t,r*2);
     }
-    const x=14.49,z=s*1.76;
-    add('box',marble,x,.646,z,.82,1.292,.664);
-    add('box',marble,x,1.312,z,.86,.066,.70);
-    function turned(dx,y,r,h,m=brass){add('rod',m,x,y,z+dx,r*2,h,r*2);}
-    for(const [y,r,h] of [[1.36,.127,.03],[1.389,.094,.032],[1.519,.021,.236],[1.546,.045,.045]])turned(0,y,r,h);
-    for(let k=-2;k<=2;k++){
-      const dx=k*.135,top=1.68-.038*Math.abs(k);
-      if(k){
-        const path=new T.CatmullRomCurve3([[0,1.56],[dx*.46,1.522],[dx*.92,1.534],[dx,top]].map(([u,y])=>new T.Vector3(x,y,z+u)));
-        branches.push(new T.TubeGeometry(path,16,.011,7,false));
-      }else turned(0,1.65,.012,.12);
-      turned(dx,top,.054,.016);turned(dx,top+.03,.031,.053);
-      turned(dx,top+.145,.021,.19,wax);turned(dx,top+.245,.002,.014,dark);
-      flames.push([x,top+.277,z+dx]);
+  }
+  buildCandelabra(group,batch,seven);
+}
+
+// Six curved arms and one central shaft, matching the Blender casting.
+// Keep the two separate altar tapers independent of both seven-light stands.
+export function buildCandelabra(group,batch,seven){
+  const branches=[],flames=[];
+  const surface=(color,type='',roughness=.74,metalness=0)=>
+    finish(new T.MeshStandardMaterial({color,roughness,metalness}),type);
+  const marble=surface('#c4b8a4','rock',.95),brass=surface('#d7aa5d','',.32,.68),
+        wax=surface('#fff1d2','cloth'),dark=surface('#362720');
+  const foot=1.345,x=14.49;
+  if(seven){
+    const pair=new T.InstancedMesh(seven.geometry,seven.material,2);
+    pair.name='Chor · Messingleuchter';
+    pair.castShadow=pair.receiveShadow=true;
+    for(const i of [0,1])pair.setMatrixAt(i,new T.Matrix4().makeRotationY(-Math.PI/2).setPosition(x,foot,i?1.76:-1.76));
+    group.add(pair);
+  }
+  for(const s of [-1,1]){
+    const z=s*1.76;
+    for(const [y,w,h,d] of [[.646,.82,1.292,.664],[1.312,.86,.066,.70]])
+      batch.add('Chor · Leuchtersockel','box',marble,x,y,z,w,h,d);
+    const turned=(dx,y,r,h,m=brass)=>batch.add(m===wax?'Chor · Seitenkerzen':m===dark?'Chor · Dochte':'Chor · Leuchterfuß',
+      'rod',m,x,y,z+dx,r*2,h,r*2);
+    if(!seven)for(const [y,r,h] of [[1.36,.087,.03],[1.389,.056,.032],[1.531,.015,.266],[1.546,.026,.045]])
+      turned(0,y,r,h);
+    for(let k=-3;k<=3;k++){
+      const n=Math.abs(k),dx=k*.104,top=foot+.32-.027*n;
+      if(!seven){
+        if(k){
+          const path=new T.CatmullRomCurve3([[0,1.578-.024*n],[dx*.47,1.562-.042*n],[dx*.92,1.555-.021*n],[dx,top]]
+            .map(([u,y])=>new T.Vector3(x,y,z+u)));
+          branches.push(new T.TubeGeometry(path,16,.008,7,false));
+        }
+        turned(dx,top,.042,.012);
+        turned(dx,top+.025,.02,.044);
+      }
+      turned(dx,top+.135,.016,.184,wax);
+      turned(dx,top+.232,.0017,.013,dark);
+      flames.push([x,top+.26,z+dx]);
     }
   }
-  const arms=new T.Mesh(mergeGeometries(branches),brass);
-  arms.castShadow=arms.receiveShadow=true;arms.name='Chor · Messingleuchter';group.add(arms);
-  branches.forEach(g=>g.dispose());
+  if(branches.length){
+    const arms=new T.Mesh(mergeGeometries(branches),brass);
+    arms.castShadow=arms.receiveShadow=true;arms.name='Chor · Messingleuchter';group.add(arms);
+    branches.forEach(g=>g.dispose());
+  }
   for(const z of [-.812,.812])flames.push([14.325,1.985,z]);
   const flame=new T.MeshBasicMaterial({color:new T.Color(3.2,1.53,.39)});
   const geo=new T.SphereGeometry(1,10,10),p=geo.attributes.position;

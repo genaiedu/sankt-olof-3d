@@ -61,7 +61,7 @@ function removeOldDrains(model){
   });
 }
 
-export function detailChurch(model,photos=[]){
+export function detailChurch(model,photos=[],seven){
   model.updateMatrixWorld(true);
   removeOldDrains(model);
   const group=new THREE.Group();group.name='Maueranschlüsse, Portale und Innenausbau';
@@ -139,7 +139,7 @@ export function detailChurch(model,photos=[]){
   buildOrgan(group,Batch);
   buildFont(group,Batch);
 
-  buildCommunion(group,batch);
+  buildCommunion(group,batch,seven);
   // Panelled ends of the pews facing the chancel. Leave both aisles
   // open and end the two outer rails inside the north and south walls.
   const inset=mat('#76816b','timber');
