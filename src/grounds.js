@@ -134,6 +134,7 @@ const soil=`
   vec3 gravel=vec3(.425,.353,.262)*(1.+mottling.g*.23+fine.r*.22+fine.g*.62+fine.b*.63);
   gravel*=1.-.25*smoothstep(.35,.47,fine.b+.4*fine.g);
   float accessPath=texture2D(uDrive,(p+fine.rg*.26)/320.+.5).r;
+  grass=mix(grass,vec3(.87,.75,.54)*dot(grass,vec3(.36,.63,.18)),uWinter*.58);
   grass=mix(grass,gravel*.69,accessPath);
   float ruts=1.-smoothstep(.07,.38,abs(abs(road-1.38)-.71));
   float shoulder=smoothstep(2.48,3.24,road+fine.g*.25);
@@ -154,7 +155,6 @@ const soil=`
   float woodland=mix(texture2D(uGrove,p/320.+.5).r,1.,smoothstep(134.,159.,outer));
   // Tracks, paths and the two entrances hold less snow than the turf.
   float traffic=clamp(path*.74+verge*.86+entry*.43+accessPath*.6,0.,1.);
-  grass=mix(grass,vec3(.87,.75,.54)*dot(grass,vec3(.36,.63,.18)),uWinter*.58);
   grass*=1.-uWet*(.24+.24*traffic+.19*mottling.g);
   float depth=uSnow-.665*traffic+.62*mottling.g+.26*broad.r+.31*fine.r;
   float powder=smoothstep(.04,.77,depth)*smoothstep(0.,.20,uSnow);

@@ -48,6 +48,16 @@ Wetterdaten von [Open-Meteo](https://open-meteo.com/) unter [CC BY 4.0](https://
 
 Unter **Wetter & Zeit** können die Besucher während der Fahrt auch eine feste Wetterlage wählen. „Film“ kehrt zur Startauswahl zurück. „Aktuelles Wetter laden“ aktiviert nach einem ausdrücklichen Klick den Abruf aktueller Daten alle 15 Minuten. Der Film behält dabei seinen Zeitraffer. Eine andere Wetterwahl beendet die laufenden Abrufe. Im freien Rundgang sind Datum, Uhrzeit und Zeitraffer einstellbar. Auch ein Link mit `?wetter=live` umgeht die Startentscheidung nicht.
 
+### Bäume im Jahreslauf
+
+Der Standpunkt **Bäume im Jahreslauf** zeigt dieselbe Krone [in der Blüte](https://genaiedu.github.io/sankt-olof-3d/?blick=baeume&datum=2026-06-05&zeit=12:00&wetter=sonne), [mit Herbstlaub](https://genaiedu.github.io/sankt-olof-3d/?blick=baeume&datum=2026-10-15&zeit=12:00&wetter=sonne) und [im Winter](https://genaiedu.github.io/sankt-olof-3d/?blick=baeume&datum=2026-12-13&zeit=12:00&wetter=sonne). In der freien Ansicht und während der 24 Filmstunden steuert das schwedische Ortsdatum den Bewuchs. Die typischen Zeitfenster sind geschätzt. Wind, Regen und Schneedecke wirken zusätzlich auf die Pflanzen.
+
+Am [7. Juni 1749](https://sv.wikisource.org/wiki/Carl_von_Linn%C3%A9s_resa_till_Sk%C3%A5ne_1749:_7_juni) beschrieb Carl von Linné einen Eschenkranz um den Kirchhof von Sankt Olof. [Luftbild](https://commons.wikimedia.org/wiki/File:1256S-t_Olof_kyrka.jpg) und [Südansicht](https://commons.wikimedia.org/wiki/File:St_Olof_ydre1.jpg) geben Hinweise auf die unterschiedlichen Kronenformen. Die heutige Art jedes Baums ist offen.
+
+- Die Nord- und Westseite orientiert sich an [Eschen](https://www.skogen.se/glossary/ask/). Auf die dunkelvioletten Blüten an kahlen Zweigen folgen [später Austrieb und früher Laubfall](https://www.skogen.se/svenska-trad/ask-0/).
+- Für die übrigen Laubbäume dient die [Schwedische Mehlbeere](https://www.skogskunskap.se/aga-skog/fakta-om-skogen/tradslag-i-vara-skogar/oxel/) als Vorbild. Weiße Blüten im Mai und Juni, orangerote Früchte ab September, einzelne bis in den Winter. Solche Baumreihen sind in der Region etwa auf dem [Kirchhof von Östra Vemmerlöv](https://regionmuseet.se/wp-content/uploads/2020/12/R2017_003.pdf) dokumentiert. Die Übertragung auf Sankt Olof ist eine Modellannahme.
+- Die niedrigen Einfassungen, Sträucher und Nadelgehölze am Waldsaum sind im Modell immergrün. Die Blüten auf den Gräbern, das Gras und der Laubwald haben eigene Jahresverläufe.
+
 ### Sonne und Fenster
 
 Datum und Uhrzeit gelten für die schwedische Ortszeit. Der Film rechnet intern mit verstrichener Zeit, auch am Wochenende der Zeitumstellung. Im Menü „Wetter & Zeit“ stehen die geometrische Sonnenhöhe, der Azimut von Norden über Osten, Aufgang, Untergang und Tageslänge. Die Sonne folgt dem [Verfahren nach Meeus](https://gml.noaa.gov/grad/solcalc/calcdetails.html). Bei einem freien Horizont gilt eine geometrische Höhe von −50 Bogenminuten als Aufgang oder Untergang. Für die sichtbare Sonnenscheibe und das einfallende Licht ist eine mittlere atmosphärische Brechung berücksichtigt. Dämmerungsgrenzen liegen bei −6°, −12° und −18°.

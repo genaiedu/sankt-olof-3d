@@ -121,6 +121,7 @@ $('time-controls').addEventListener('toggle',showControls);
 document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',showControls));
 const move=new THREE.Vector3();const target=new THREE.Vector3();
 const stations={
+  baeume:{label:'Bäume im Jahreslauf',pos:[2.4,7.38,22.4],look:[2.53,6.35,15.86],tag:'Kirchhof',title:'Vom Blütenstand zur Frucht',text:'Als Vorbild für diesen Baum dient die Schwedische Mehlbeere. Die genaue Art vor Ort ist ungewiss. Vergleiche unter „Wetter & Zeit“ Anfang Juni, Ende September und Mitte Dezember.'},
   sterne:{label:'Sternenhimmel',pos:[-2.6,1.66,29],look:[-.89,25.5,9.07],tag:'Blick nach Norden',title:'Über dem Glockengiebel',text:'Bei klarer Nacht steht der Polarstern über dem Giebel. Ziehe im Bild, um dich umzusehen. Unter „Wetter & Zeit“ kannst du eine Winternacht und „Sonne“ für klaren Himmel wählen.'},
   overview:{label:'Außenansicht',pos:[-26,11.4,26],look:[1,5.9,1.8],tag:'Architektur',title:'Ein auffälliger Umriss.',text:'Weiße Wände, rote Dächer und gestufte Giebel prägen den heutigen Bau. Die ältesten Teile sind Chor und Sakristei.'},
   nave:{label:'Im Langhaus',pos:[-7,1.66,3],look:[12,2.4,0],tag:'Der Kirchenraum',title:'Zwei Schiffe. Ein Raum.',text:'Das im 15. Jahrhundert hinzugefügte Langhaus hat zwei Schiffe. Pfeiler tragen die Gewölbe. Ihre Bemalung ist hier ornamental angenähert; genaue Motive lassen sich in den Fotografien prüfen.'},
@@ -196,8 +197,7 @@ function applyLight(at) {
   weather?.at(instant,date,decorationLabel(occasion,date,decorationDate));
   viewport.dataset.festival=occasion;
   viewport.dataset.date=date;
-  const month=Number(date.slice(5,7));
-  surfaceWeather.uWinter.value=[1,1,.8,.42,0,0,0,0,.05,.38,.84,1][month-1];
+  vegetation?.setDate(date,time);
   const values=aimSun(instant);
   $('clock-label').textContent=clockText(time);$('clock-input').value=clockText(time);$('time').value=Math.floor(time);$('date').value=date;
   const events=solarEvents(date);
@@ -334,8 +334,8 @@ function goTo(key) {
   if(!ready)return;
   place=key;const s=stations[key];
   const gable=key==='giebel'||key==='westgiebel';
-  const outside=key==='overview'||gable;
-  controls.minDistance=gable?7:15;
+  const outside=key==='overview'||gable||key==='baeume';
+  controls.minDistance=key==='baeume'?3.4:gable?7:15;
   setMode(outside?'orbit':'walk');camera.position.fromArray(s.pos);setLook(s.look);
   if(mode==='orbit'){controls.target.fromArray(s.look);controls.update();}
   $('view-label').textContent=s.label;$('context-label').textContent=s.tag;$('context-title').textContent=s.title;$('context-text').textContent=s.text;

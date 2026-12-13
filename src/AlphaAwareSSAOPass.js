@@ -25,8 +25,6 @@ export class AlphaAwareSSAOPass extends SSAOPass {
     material.alphaTest = source.alphaTest;
     material.opacity = source.opacity;
     material.onBeforeCompile = (shader, renderer) => {
-      // The leaf material's wind displacement must match the visible pass.
-      source.onBeforeCompile(shader, renderer);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>
           #include <map_pars_fragment>
@@ -36,6 +34,9 @@ export class AlphaAwareSSAOPass extends SSAOPass {
           #include <map_fragment>
           #include <alphamap_fragment>
           #include <alphatest_fragment>`);
+      // Apply wind and seasonal coverage after the map hook exists. Otherwise
+      // summer leaves would still occlude the sky in the winter depth pass.
+      source.onBeforeCompile(shader, renderer);
     };
     material.customProgramCacheKey = () => `alpha-aware:${source.customProgramCacheKey()}`;
     this.cutoutMaterials.set(source, material);

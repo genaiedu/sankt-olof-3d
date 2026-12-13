@@ -156,12 +156,10 @@ const accumulation=`
   diffuseColor.rgb*=1.-uWet*(.16+.2*catchment);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.75,.816,.872)*(1.+drift.g*.13),settled);
 `;
-const winterLeaves=`
+const wetFoliage=`
   vec2 upright=vec2(vSite.x+.54*vSite.z,.89*vSite.y-.38*vSite.z);
   vec3 fleck=texture2D(uGrain,upright*.19).rgb-.5;
   float branches=texture2D(uGrain,vec2(vSite.x+vSite.z,vSite.y)*.47).b-.5;
-  float leafLight=dot(diffuseColor.rgb,vec3(.27,.60,.13));
-  diffuseColor.rgb=mix(diffuseColor.rgb,leafLight*vec3(.93,.815,.685)*(1.+branches*.8),uWinter*.84);
   diffuseColor.rgb*=1.-.21*uWet;
   float dust=uSnow*smoothstep(-.19,.33,fleck.r*.6+fleck.b*.64+branches);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.55,.615),dust*.78);
@@ -191,7 +189,7 @@ export function finish(material,kind='',outside=false,uniforms={},code=''){
   const exposed=kind==='clay'||kind==='farmRoof'||kind==='granite'||(outside&&kind==='rock');
   const deposit=kind==='clay'?accumulation.replace('slope.y','abs(slope.y)'):accumulation;
   const weathered=exposed||kind==='grounds'||kind==='foliage';
-  const pattern=(finishes[kind]||code)+(exposed?deposit:kind==='foliage'?winterLeaves:'');
+  const pattern=(finishes[kind]||code)+(exposed?deposit:kind==='foliage'?wetFoliage:'');
   if(weathered)uniforms={...uniforms,...surfaceWeather};
   material.onBeforeCompile=shader=>{
     shader.uniforms.uGrain={value:surfaceMap()};

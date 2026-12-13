@@ -1,7 +1,8 @@
 import {porchTree} from './porch-tree.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {seeded,finish} from './surfaces.js';
+import {seeded,finish,surfaceWeather} from './surfaces.js';
+import {phenology,treeType} from './phenology.js';
 import {clearView,createGrounds,groundHeight} from './grounds.js';
 import {Batch} from './architecture.js';
 
@@ -51,7 +52,7 @@ function grassTexture(){
 
 // Background trees use crossed silhouettes with drawn boughs and several
 // depths of leaves. They are beyond the walkable wall and the camera path.
-function treeTexture(species){
+function treeTexture(species,bare=false){
   return texture(512,c=>{
     const r=seeded(127+species*321);
     c.lineCap='round';
@@ -84,9 +85,18 @@ function treeTexture(species){
         branch(254,396-r()*116,x,y,3+5*r());
         for(let i=0;i<5;i++){
           const u=x+(r()-.5)*76,v=y-r()*27;
-          branch(x,y+24,u,v,1.9);lobes.push([u,v,27+r()*29,16+r()*24]);
+          branch(x,y,u,v,2.1);lobes.push([u,v,27+r()*29,16+r()*24]);
         }
       }
+      if(bare){
+        for(const [x,y,w,h] of lobes)for(const side of [-1,1]){
+          const u=x+side*w*(.26+.54*r()),v=y-h*(.3+r());
+          branch(x,y,u,v,1.65);
+          branch(u,v,u+side*15,v-8-r()*14,1.1);
+        }
+        return;
+      }
+      c.clearRect(0,0,512,512);
       for(let j=0;j<62;j++)lobes.push([255+(r()-.5)*178,90+r()*232,48,36]);
       for(const [x,y,w,h] of lobes)tuft(x,y,w,h,15+r()*8);
       for(const [x,y,w,h] of lobes.slice(0,101))tuft(x+9,y-9,w*.77,h*.8,20+r()*12);
@@ -105,7 +115,7 @@ function scatter(group,geometry,mat,name,items,shadow){
 }
 
 function treeLines(group,plan){
-  const r=seeded(8276),trees=[[],[],[]];
+  const r=seeded(8276),trees=[[],[],[]],deciduous=[],cover={value:1};
   function grow(x,z,h,species){
     if(!clearView(x,z)||Math.max(Math.abs(x),Math.abs(z))<47)return;
     const w=h*(species===0?1.06:species===1?.83:.68)*(.85+.33*r());
@@ -127,18 +137,42 @@ function treeLines(group,plan){
     grow(d*Math.cos(a),d*Math.sin(a),8+r()*14,r()>.81?2:0);
   }
   for(let i=0;i<3;i++){
-    const m=finish(new THREE.MeshLambertMaterial({map:treeTexture(i),side:THREE.DoubleSide,alphaTest:.39}),'foliage',true);
+    const uniforms=i===2?{}:{uWood:{value:treeTexture(i,true)},uCover:cover};
+    const m=finish(new THREE.MeshLambertMaterial({map:treeTexture(i),side:THREE.DoubleSide,alphaTest:.39}),'foliage',true,uniforms);
+    if(i!==2)deciduous.push(m);
     const crown=scatter(group,new THREE.PlaneGeometry(),m,'Feldgehölze und Waldsaum',trees[i],false);
     // Keep side-on tree cards softly lit instead of producing black vertical bands.
     const prepare=m.onBeforeCompile;
     m.onBeforeCompile=(shader,renderer)=>{
       prepare(shader,renderer);
+      // Thin leaf patches in tree space. Leave the wood untouched even on a
+      // completely bare tree. Conifers retain their own year-round texture.
+      if(i!==2)shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+        vec4 wood=texture2D(uWood,vMapUv);
+        float patchiness=texture2D(uGrain,vMapUv*1.35).g;
+        float cover=diffuseColor.a*smoothstep(.0,.13,uCover*1.14-patchiness);
+        diffuseColor=vec4(mix(wood.rgb,diffuseColor.rgb,cover),max(cover,wood.a));`);
       shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
         normal=normalize(normal*.36+mat3(viewMatrix)*vec3(.0,.86,.0));`);
     };
-    m.customProgramCacheKey=()=> 'olof:woodland';
+    m.customProgramCacheKey=()=> i===2?'olof:conifer':'olof:woodland';
     crown.receiveShadow=false;
   }
+  return season=>{
+    cover.value=season.leaves;
+    for(const m of deciduous)m.color.setRGB(...season.tint);
+  };
+}
+
+// Keep a fixed, well-distributed subset when changing date or graphics quality.
+// Bounds must cover summer even when the first frame is in midwinter.
+function density(mesh){
+  const total=mesh.count;
+  mesh.computeBoundingSphere();
+  return fraction=>{
+    mesh.count=Math.round(total*fraction);
+    mesh.visible=mesh.count>0;
+  };
 }
 
 // Keep the grave silhouettes and location from the mesh. Tint whole stones
@@ -164,7 +198,8 @@ function cemeteryStone(model,data){
 
 function planting(group,plan,data,model){
   const r=seeded(188),batch=new Batch(group);
-  const green=finish(new THREE.MeshLambertMaterial({}),'',true);
+  const green=finish(new THREE.MeshLambertMaterial({}),'foliage',true);
+  const flowers=finish(new THREE.MeshLambertMaterial({}),'foliage',true),petals=[];
   // Locate the top corners of the beds already present in the GLB instead of
   // treating every grave (including plain slabs) as a flower bed.
   const beds=new Set(),a=new THREE.Vector3();
@@ -176,7 +211,7 @@ function planting(group,plan,data,model){
       if(Math.abs(a.y-.034)<.003)beds.add(Math.round(a.x*10)+':'+Math.round(a.z*10));
     }
   });
-  const ball=(x,y,z,w,h,d,color)=>batch.add('Beetpflanzen und Blüten','ball',green,x,y,z,w,h,d,0,0,0,color);
+  const ball=(x,y,z,w,h,d,color)=>batch.add('Immergrüne Einfassungen und Bodendecker','ball',green,x,y,z,w,h,d,0,0,0,color);
   const trim=seeded(1614);
   for(const g of data.graveAreas){
     const x=g.x+.42,z=-g.y,d=g.depth-.22;
@@ -195,7 +230,7 @@ function planting(group,plan,data,model){
     for(let j=0;j<7;j++){
       const u=x+(r()-.5)*1.04,v=z+(r()-.5)*d*.67,h=.13+.22*r();
       ball(u,.048+h*.35,v,.19+r()*.18,h,.22+r()*.13,r()<.45?0x455729:0x34472a);
-      if(j<4)for(let k=0;k<4;k++)ball(u+(r()-.5)*.16,.045+h*.83+r()*.06,v+(r()-.5)*.13,.061,.056,.059,blooms);
+      if(j<4)for(let k=0;k<4;k++)petals.push([u+(r()-.5)*.16,.045+h*.83+r()*.06,v+(r()-.5)*.13,blooms]);
     }
   }
   // Small masses of foliage beside the wall and beyond the four sides.
@@ -213,14 +248,22 @@ function planting(group,plan,data,model){
     shrubs.push({x,y:-z,radius,crownZ:h*.65,seed:1043+shrubs.length});
     plan.shadow(x,z,radius*1.7,radius*1.7,.64);
   }
-  batch.build(false);return shrubs;
+  const shuffle=seeded(891);
+  for(let i=petals.length-1;i>0;i--){
+    const j=Math.floor(shuffle()*(i+1));
+    [petals[i],petals[j]]=[petals[j],petals[i]];
+  }
+  for(const [x,y,z,col] of petals)batch.add('Beetblüten','ball',flowers,x,y,z,.061,.056,.059,0,0,0,col);
+  batch.build(false);
+  const bedsMesh=group.getObjectByName('Beetblüten');
+  return {shrubs,setBeds:bedsMesh?density(bedsMesh):()=>{}};
 }
 
 // The original bare branch skeleton sometimes sticks out high above the
 // foliage. Taper only the outer forks into the same crown envelope used for
 // the leaf cards. This keeps the trunk bases and collision positions fixed.
 function fitBranches(model,trees){
-  const p=new THREE.Vector3();
+  const p=new THREE.Vector3(),wood=new Map(trees.map(t=>[t,[]]));
   model.traverse(o=>{
     if(!o.isMesh||!o.material.name.includes('Baumrinde'))return;
     const pos=o.geometry.attributes.position,inv=o.matrixWorld.clone().invert();
@@ -235,13 +278,17 @@ function fitBranches(model,trees){
       const dy=p.y-crownZ;
       if(dy<-radius*.63)continue;
       const rho=Math.sqrt(dist+(dy/.81)**2)/radius;
-      if(rho<.56)continue;
-      const f=(.56+.21*Math.tanh((rho-.56)/.21))/rho;
-      p.set(x+(p.x-x)*f,crownZ+dy*f,-y+(p.z+y)*f).applyMatrix4(inv);
-      pos.setXYZ(i,p.x,p.y,p.z);
+      if(rho>=.56){
+        const f=(.56+.21*Math.tanh((rho-.56)/.21))/rho;
+        p.set(x+(p.x-x)*f,crownZ+dy*f,-y+(p.z+y)*f);
+        const local=p.clone().applyMatrix4(inv);
+        pos.setXYZ(i,local.x,local.y,local.z);
+      }
+      wood.get(nearest).push(p.clone());
     }
     pos.needsUpdate=true;
   });
+  return wood;
 }
 
 // The camera passes this tree at eye level. Each fork starts on its parent's
@@ -291,6 +338,87 @@ export function porchBranches(group){
   mesh.position.set(tree.x,groundHeight(tree.x,-tree.y),-tree.y);
   mesh.castShadow=mesh.receiveShadow=true;
   group.add(mesh);
+  const points=[],positions=mesh.geometry.attributes.position;
+  for(let i=0;i<positions.count;i++){
+    const p=new THREE.Vector3().fromBufferAttribute(positions,i).add(mesh.position);
+    if(p.y>tree.crownZ-.64*tree.radius)points.push(p);
+  }
+  return points;
+}
+
+// Extend the actual exported limbs, not an independent second set of trunks.
+// Each pair of fine shoots grows from the same fork. Flowers and fruit are
+// attached to their ends, so they also work before budburst and after leaf fall.
+function shoots(group,wood){
+  const limbs=[],tips=new Map(),clusters={ash:[],whitebeam:[]};
+  const up=new THREE.Vector3(0,1,0),o=new THREE.Object3D();
+  function branch(a,b,width){
+    const axis=b.clone().sub(a);
+    o.position.lerpVectors(a,b,.5);
+    o.scale.set(width,axis.length(),width);
+    o.quaternion.setFromUnitVectors(up,axis.normalize());
+    o.updateMatrix();limbs.push(o.matrix.clone());
+  }
+  for(const [tree,points] of wood){
+    const {x,y,crownZ,radius,seed}=tree,center=new THREE.Vector3(x,crownZ,-y);
+    const r=seeded(seed*811),kind=treeType(tree),ends=[];
+    tips.set(tree,ends);
+    if(!points.length)continue;
+    for(let i=0;i<48;i++){
+      const a=i*2.399+r()*.49,b=(i*17%48)/47*1.58-.62,w=Math.sqrt(1-b*b);
+      const ray=new THREE.Vector3(Math.cos(a)*w,b*.79,Math.sin(a)*w).multiplyScalar(radius*(.79+.16*r()));
+      const target=center.clone().addScaledVector(ray,.59);
+      target.y-=radius*.13;
+      let base,nearest=Infinity;
+      for(const p of points){
+        const dist=p.distanceToSquared(target);
+        if(dist<nearest){base=p;nearest=dist;}
+      }
+      const end=center.clone().add(ray),fork=base.clone().lerp(end,.46);
+      fork.y-=radius*.05*r();
+      branch(base,fork,.008*radius);
+      for(const side of [-1,1]){
+        const offset=new THREE.Vector3(-Math.sin(a),r()-.47,Math.cos(a)).multiplyScalar(side*radius*(.07+.10*r()));
+        const mid=fork.clone().lerp(end,.56).addScaledVector(offset,.74);
+        branch(fork,mid,.0048*radius);
+        for(const k of [.48,1.3]){
+          const tip=end.clone().addScaledVector(offset,k);
+          tip.y+=radius*(r()-.42)*.12;
+          const d=tip.distanceTo(center);
+          if(d>radius*.98)tip.lerp(center,1-radius*.98/d);
+          branch(mid,tip,.0028*radius);
+          ends.push(tip);
+          if(r()<.59)clusters[kind].push({tip,order:r(),yaw:tau*r(),size:.78+.36*r()});
+        }
+      }
+    }
+  }
+  const bark=finish(new THREE.MeshLambertMaterial({color:'#695944'}),'bark',true);
+  const mesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(.42,1,1,5,1,true),bark,limbs.length);
+  limbs.forEach((m,i)=>mesh.setMatrixAt(i,m));
+  mesh.name='Feine Winterzweige';mesh.receiveShadow=true;group.add(mesh);
+  // Reuse a single small three-dimensional cluster in each draw call.
+  function cluster(kind,name,color,size,drop){
+    const parts=Array.from({length:10},(_,i)=>{
+      const a=i*2.4,d=Math.sqrt(i)*.12;
+      return new THREE.IcosahedronGeometry(.15,0).translate(Math.sin(a)*d,drop*(.28-.52*d),Math.cos(a)*d);
+    });
+    const mat=finish(new THREE.MeshLambertMaterial({color}),'foliage',true);
+    const list=clusters[kind].sort((a,b)=>a.order-b.order);
+    const flowers=new THREE.InstancedMesh(mergeGeometries(parts),mat,list.length);
+    list.forEach(({tip,yaw,size:s},i)=>{
+      o.position.copy(tip);o.scale.setScalar(size*s);o.rotation.set(.28,yaw,.16);
+      o.updateMatrix();flowers.setMatrixAt(i,o.matrix);
+    });
+    flowers.name=name;flowers.receiveShadow=true;group.add(flowers);
+    return density(flowers);
+  }
+  const ash=cluster('ash','Eschenblüten','#67384a',.074,1);
+  const blossoms=cluster('whitebeam','Mehlbeerblüten','#fff3d4',.162,1);
+  const fruit=cluster('whitebeam','Mehlbeerfrüchte','#d64a1a',.099,-1);
+  return {tips,setBloom:season=>{
+    ash(season.ash.flowers);blossoms(season.whitebeam.flowers);fruit(season.whitebeam.fruit);
+  }};
 }
 
 export class Vegetation{
@@ -299,16 +427,19 @@ export class Vegetation{
     this.dusk={value:0};this.wind={value:0};
     let grass;
     model.traverse(o=>{if(o.isMesh&&o.material.name.includes('Gras ·'))grass=o.material;});
-    fitBranches(model,data.trees);
+    const wood=fitBranches(model,data.trees);
     cemeteryStone(model,data);
-    porchBranches(this.group);
+    wood.set(porchTree,porchBranches(this.group));
+    const {tips,setBloom}=shoots(this.group,wood);
+    this.setBloom=setBloom;
     data={...data,trees:[...data.trees,porchTree]};
     const plan=createGrounds(this.group,data,grass,this.dusk,low);
-    treeLines(this.group,plan);
-    const shrubs=planting(this.group,plan,data,model);
-    this.material=finish(new THREE.MeshLambertMaterial({map:leafTexture(),side:THREE.DoubleSide,alphaTest:.31}),'foliage',true);
-    const wind=this.wind,shade=this.material.onBeforeCompile;
-    this.material.onBeforeCompile=(s,renderer)=>{
+    this.setWoodland=treeLines(this.group,plan);
+    const {shrubs,setBeds}=planting(this.group,plan,data,model);
+    this.setBeds=setBeds;
+    const material=finish(new THREE.MeshLambertMaterial({map:leafTexture(),side:THREE.DoubleSide,alphaTest:.31}),'foliage',true);
+    const wind=this.wind,shade=material.onBeforeCompile;
+    material.onBeforeCompile=(s,renderer)=>{
       shade(s,renderer);s.uniforms.leafTime=wind;
       s.vertexShader='uniform float leafTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
         float phase=instanceMatrix[3].x*.58+instanceMatrix[3].z*.69;
@@ -317,8 +448,8 @@ export class Vegetation{
         transformed.z+=sin(leafTime*.56+phase)*.019;
       `);
     };
-    this.material.customProgramCacheKey=()=> 'olof:wind';
-    const foliage=[],trees=[...data.trees,...shrubs];
+    material.customProgramCacheKey=()=> 'olof:wind';
+    const foliage={ash:[],whitebeam:[],evergreen:[]},trees=[...data.trees,...shrubs];
     const lobes=trees.map(t=>{
       const r=seeded(t.seed*211);
       return Array.from({length:17},(_,j)=>{
@@ -337,10 +468,23 @@ export class Vegetation{
       const bound=Math.max(1,Math.hypot(x,y,z)),rad=t.radius/bound;
       const size=(.78+.61*r())*(bush?t.radius*.81:Math.min(1.09,t.radius*.39));
       const color=new THREE.Color(varieties[t.seed%varieties.length]).multiplyScalar((bush?.7:.89)*(.86+.33*y+.33*r()));
-      foliage.push([t.x+x*rad,t.crownZ+y*rad*(.72+.165*Math.sin(t.seed)),-t.y+z*rad,size,size*.94,r()*tau,(r()-.5)*2.12,(r()-.5)*2.3,color]);
+      const p=new THREE.Vector3(t.x+x*rad,t.crownZ+y*rad*(.72+.165*Math.sin(t.seed)),-t.y+z*rad);
+      const buds=tips.get(t);
+      if(buds?.length){
+        // Fill the outskirts first. In a sparse spring crown each spray
+        // should be close to a real shoot rather than floating in a gap.
+        p.lerp(buds[(j*73+t.seed)%buds.length],j<192?.94:.18+.76*r());
+      }
+      foliage[bush?'evergreen':treeType(t)].push([p.x,p.y,p.z,size,size*.94,r()*tau,(r()-.5)*2.12,(r()-.5)*2.3,color]);
     }
-    this.leafCount=foliage.length;
-    this.leaves=scatter(this.group,new THREE.PlaneGeometry(),this.material,'Verzweigte Laubkronen',foliage,true);
+    const plane=new THREE.PlaneGeometry();
+    this.canopies=Object.entries(foliage).map(([kind,items])=>{
+      const mat=material.clone();
+      mat.onBeforeCompile=material.onBeforeCompile;mat.customProgramCacheKey=material.customProgramCacheKey;
+      const name={ash:'Eschenlaub',whitebeam:'Mehlbeerlaub',evergreen:'Immergrüne Sträucher'}[kind];
+      const mesh=scatter(this.group,plane,mat,name,items,true);
+      return {kind,mesh,setDensity:density(mesh)};
+    });
     const r=seeded(4287),blades=[];
     for(let j=0;j<29000&&blades.length<14000;j++){
       const x=(r()-.5)*90,z=(r()-.5)*81;
@@ -361,13 +505,32 @@ export class Vegetation{
       `);
     };
     gm.customProgramCacheKey=()=> 'olof:grass-wind';
-    this.grassCount=blades.length;
-    this.grass=scatter(this.group,new THREE.PlaneGeometry(),gm,'Gräser am Weg',blades,false);
+    this.grass=scatter(this.group,plane,gm,'Gräser am Weg',blades,false);
+    this.setGrass=density(this.grass);
+    this.low=low;
   }
   setQuality(low){
-    this.leaves.count=Math.floor(this.leafCount*(low?.52:1));
-    this.grass.count=Math.floor(this.grassCount*(low?.31:1));
-    this.leaves.castShadow=!low;
+    this.low=low;
+    if(this.season)this.updatePlanting();
+  }
+  setDate(date,minutes){
+    this.season=phenology(date,minutes);
+    this.updatePlanting();
+  }
+  updatePlanting(){
+    const {season,low}=this,{winter}=season;
+    surfaceWeather.uWinter.value=winter;
+    this.setWoodland(season.woodland);
+    this.setBloom(season);
+    this.setBeds(season.beds);
+    for(const {kind,mesh,setDensity} of this.canopies){
+      const {leaves,tint}=season[kind]??{leaves:1,tint:[1-.15*winter,1-.24*winter,1-.08*winter]};
+      mesh.material.color.setRGB(...tint);
+      setDensity(leaves*(low?.52:1));
+      mesh.castShadow=!low;
+    }
+    this.grass.material.color.setRGB(1+.18*winter,1-.23*winter,1-.1*winter);
+    this.setGrass((low?.31:1)*(1-.62*winter));
   }
   tick(dt,day,speed=2.4){this.wind.value+=dt*Math.min(2.6,.4+speed*.25);this.dusk.value=1-day;}
 }
