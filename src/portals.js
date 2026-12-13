@@ -100,7 +100,7 @@ function install(parent,spec,materials){
   function set(value){
     const next=T.MathUtils.clamp(value,0,1);
     if(phase===next)return false;
-    // Cube shadows need twelve passes. Refresh them in small angular
+    // Each point shadow needs six passes. Refresh them in small angular
     // increments, while the actual hinge follows the film on every frame.
     const refresh=Math.round(phase*26)!==Math.round(next*26)||next===0||next===1;
     phase=next;
@@ -159,9 +159,7 @@ export function buildPortals(parent,onChange=()=>{}){
   const materials={plaster,wood,iron:metal('#302c29',.55),brass:metal('#92714b',.64)};
   const doors=specs.map(spec=>install(parent,spec,materials));
   function update(method,...args){
-    let refresh=false;
-    for(const door of doors)if(door[method](...args))refresh=true;
-    if(refresh)onChange();
+    for(let i=0;i<doors.length;i++)if(doors[i][method](...args))onChange(specs[i]);
   }
   return {
     flight:t=>update('flight',t),

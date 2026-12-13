@@ -1,5 +1,5 @@
 import {PointLight,Vector3,MathUtils} from 'three';
-import {bakeWindows,skyField} from './window-light.js';
+import {bakeWindows,bakeVault,skyField} from './window-light.js';
 
 // Positions of the brass bodies, also used to install the Blender details.
 // Each has two tiers of eight flames at 52 and 107 cm above the body.
@@ -66,9 +66,11 @@ export function churchLights(scene,model){
     const light=new PointLight('#ffd199',0,chandelierRange,2);
     light.name='Kronleuchter';
     light.position.set(x,y+.795,z);
+    light.userData.strength=x>8?5.15:5.1;
     scene.add(light);
     return light;
   });
+  skyField.bounce.value=bakeVault(fixtures);
   const shadowed=[fixtures[1],fixtures[3],fixtures[6]];
   for(const light of shadowed){
     light.shadow.mapSize.set(512,512);
@@ -84,8 +86,18 @@ export function churchLights(scene,model){
   let elapsed=0,groups=[],lastFestival,lastAdvent=null;
   const flicker=i=>.017*Math.sin(elapsed*7.37+i*1.7)+.012*Math.sin(elapsed*11.83+i*4.5)
     +.014*Math.sin(elapsed*3.13+i);
-  function refreshShadows(){
-    for(const light of shadowed)if(light.castShadow)light.shadow.needsUpdate=true;
+  function refreshShadows(door){
+    for(const light of shadowed){
+      if(!light.castShadow)continue;
+      // Only a nearby leaf can affect the cached six faces. In particular,
+      // moving the west door must never invalidate the chancel shadow.
+      if(door){
+        const {x,y,z}=light.position;
+        const nearest=Math.hypot(x-door.x,y-door.head,z-door.z)-door.half;
+        if(nearest>=light.distance)continue;
+      }
+      light.shadow.needsUpdate=true;
+    }
   }
   function quality(high){
     for(const light of shadowed)light.castShadow=high;
@@ -112,11 +124,14 @@ export function churchLights(scene,model){
     altar.visible=lit;
     altar.material.color.setRGB(3.9,1.56,.31).multiplyScalar((1+flicker(4))*dusk);
     for(const mesh of chandelierFlames)mesh.material.emissiveIntensity=1.65+dusk*1.45;
+    let output=0,power=0;
     for(let i=0;i<fixtures.length;i++){
       const light=fixtures[i];
-      const strength=light.position.x>8?4.6:5.1;
-      light.intensity=strength*(.34+.66*dusk)*(1+.31*flicker(i));
+      light.intensity=light.userData.strength*(.34+.66*dusk)*(1+.31*flicker(i));
+      output+=light.intensity;
+      power+=light.userData.strength;
     }
+    skyField.reflected.value.copy(fixtures[0].color).multiplyScalar(output/power);
     for(let i=0;i<groups.length;i++){
       const {strength,permanent}=groups[i];
       const level=permanent?.55+.45*dusk:lit?dusk:0;

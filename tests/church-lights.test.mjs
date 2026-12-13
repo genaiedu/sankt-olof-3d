@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {Box3,Scene,ShaderLib,Texture,Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {buildPortals} from '../src/portals.js';
 import {detailChurch} from '../src/architecture.js';
 import {churchLights} from '../src/church-lights.js';
 import {skyField} from '../src/window-light.js';
@@ -112,6 +113,24 @@ test('the diffuse sky faces the windows, disappears at night and never changes t
   assert(shader.fragmentShader.includes('texture(uSkyMap,'));
 });
 
+test('vault bounce follows the chandeliers and stops at closed partitions',()=>{
+  set('2026-02-02');
+  const map=skyField.bounce.value;
+  const {data,width,height}=map.image;
+  const sample=(x,y,z)=>data[(2*x+21)+width*(2*y+height*(2*z+13))]/255;
+  assert(sample(0,0,0)>.1&&sample(0,0,0)<.25);
+  assert(sample(15,1,1)>0);
+  assert.equal(sample(-1,1,9),0);
+  assert.equal(sample(19,1,0),0);
+  assert.equal(sample(0,8,0),0);
+  const ratio=()=>skyField.reflected.value.r/named('Kronleuchter').reduce((n,l)=>n+l.intensity,0);
+  const night=ratio();
+  set('2026-02-02',1,.4);
+  assert.equal(skyField.bounce.value,map);
+  assert(Math.abs(ratio()-night)<1e-8);
+  assert(skyField.reflected.value.r>skyField.reflected.value.b);
+});
+
 test('twilight is continuous and pausing does not accumulate flicker',()=>{
   let prev;
   for(let i=0;i<=200;i++){
@@ -124,4 +143,15 @@ test('twilight is continuous and pausing does not accumulate flicker',()=>{
   const frozen=lamps.map(l=>l.intensity);
   for(let i=0;i<100;i++)set('2026-12-13');
   assert.deepEqual(lamps.map(l=>l.intensity),frozen);
+});
+
+test('opening the west door refreshes only the nearby chandelier shadow',()=>{
+  const portals=buildPortals(model,rig.refreshShadows);
+  rig.quality(true);
+  for(const light of lamps)light.shadow.needsUpdate=false;
+  portals.flight(77);
+  const updated=lamps.filter(l=>l.shadow.needsUpdate);
+  assert.equal(updated.length,1);
+  assert(updated[0].position.x<0);
+  rig.quality(false);
 });

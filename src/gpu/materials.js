@@ -150,10 +150,13 @@ export function installMaterials(renderer,scene,sky,vegetation){
   renderer.library.lightNodes.set(PointLight,ChurchLight);
   installFog(scene);
   const exterior=lights([sky.sun,sky.hemi]);
-  const field=texture3D(skyField.map.value,positionWorld.mul(uniform(skyField.scale.value)).add(uniform(skyField.offset.value)));
+  const cell=positionWorld.mul(uniform(skyField.scale.value)).add(uniform(skyField.offset.value));
+  const field=texture3D(skyField.map.value,cell);
+  const bounce=texture3D(skyField.bounce.value,cell).r.mul(normalWorld.y.mul(.35).add(.65));
   const direction=field.xyz.mul(255).sub(128).div(127);
   const energy=field.w.mul(5).mul(max(.06,direction.dot(normalWorld).mul(.57).add(.36)));
-  const skyLight=new IrradianceNode(uniform(skyField.tint.value).mul(energy).mul(roomMask));
+  const indirect=uniform(skyField.tint.value).mul(energy).add(uniform(skyField.reflected.value).mul(bounce));
+  const skyLight=new IrradianceNode(indirect.mul(roomMask));
   const weather=liveGroup(surfaceWeather),wind=live(vegetation.wind);
   const done=new Map();
   function convert(source){

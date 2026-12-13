@@ -620,9 +620,9 @@ async function init(){
     updateDetail=interiorDetail(model,panels);
     panes=details.getObjectByName('Gewölbte Fensteröffnungen').material;
     panes.uniforms.daylight.value=atmosphere.day;
-    portals=buildPortals(details,()=>{
+    portals=buildPortals(details,door=>{
       sun.shadow.needsUpdate=true;
-      lighting?.refreshShadows();
+      lighting?.refreshShadows(door);
     });
     if(furniture)installFurnishings(details,furniture);
     scene.add(model);

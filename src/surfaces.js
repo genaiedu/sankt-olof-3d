@@ -52,9 +52,11 @@ const windowLight=lamps.replace('getPointLightInfo( pointLight, geometryPosition
     }`).replace('vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );',`
     vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );
     if(${roomTest}){
-      vec4 field=texture(uSkyMap,vSite*uSkyScale+uSkyOffset);
+      vec3 cell=vSite*uSkyScale+uSkyOffset;
+      vec4 field=texture(uSkyMap,cell);
       vec3 direction=(field.xyz*255.-128.)/127.;
       vec3 surface=inverseTransformDirection(geometryNormal,viewMatrix);
+      irradiance+=uReflected*texture(uVault,cell).r*(.65+.35*surface.y);
       irradiance+=uSkyTint*(5.*field.w)*max(.06,.36+.57*dot(direction,surface));
     }`);
 const indoors=windowLight.replace('PointLight pointLight;',`
@@ -200,9 +202,10 @@ export function finish(material,kind='',outside=false,uniforms={},code=''){
   material.onBeforeCompile=shader=>{
     shader.uniforms.uGrain={value:surfaceMap()};
     if(!outside){
-      Object.assign(shader.uniforms,{uSkyMap:skyField.map,uSkyScale:skyField.scale,
+      Object.assign(shader.uniforms,{uSkyMap:skyField.map,uVault:skyField.bounce,
+        uReflected:skyField.reflected,uSkyScale:skyField.scale,
         uSkyOffset:skyField.offset,uSkyTint:skyField.tint});
-      shader.fragmentShader='uniform highp sampler3D uSkyMap;\nuniform vec3 uSkyScale,uSkyOffset,uSkyTint;\n'+shader.fragmentShader;
+      shader.fragmentShader='uniform highp sampler3D uSkyMap,uVault;\nuniform vec3 uSkyScale,uSkyOffset,uSkyTint,uReflected;\n'+shader.fragmentShader;
     }
     Object.assign(shader.uniforms,uniforms);
     const vary='varying vec3 vSite;\n';
