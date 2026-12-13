@@ -189,12 +189,36 @@ body:has(#film-dialog[open]){overflow:hidden}
 #film-title{font:italic 500 clamp(31px,4.2vw,43px)/1.08 Garamond,serif;letter-spacing:-.02em;margin:.32em 0 .22em}
 #film-form p{margin:0;text-wrap:pretty}
 #film-form .film-intro{font-size:15px;margin-bottom:18px;color:var(--muted)}
-.year-film-link{display:flex;align-items:center;gap:10px;min-height:44px;margin:-4px 0 15px;padding:8px 11px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:5px;text-decoration:none}
-.year-film-link svg{width:24px;flex:none;color:var(--red)}
-.year-film-link span{font-size:15px;font-weight:600;line-height:1.2}
-.year-film-link small{margin-left:auto;color:var(--muted);white-space:nowrap;font-size:13px;font-variant-numeric:lining-nums}
-.year-film-link:is(:hover,:focus-visible){border-color:var(--red)}
-@media(max-width:375px){.year-film-link{padding:7px;gap:6px;flex-wrap:wrap}.year-film-link span{font-size:14px}.year-film-link small{font-size:12px}}
+/* The feature film has its own player, independent of the 3D controls. */
+.year-film-link,.year-film-open{
+  display:flex;align-items:center;gap:11px;text-decoration:none;border-radius:5px;
+  color:var(--button-ink);background:var(--button-bg);font:600 16px/1.2 Fira,sans-serif
+}
+.year-film-link{min-height:58px;margin:14px 0 20px;padding:9px 14px}
+.year-film-link svg{width:30px;flex:none}
+.year-film-link em{display:block;font:italic 500 18px/1.07 Garamond,serif;margin-top:2px}
+.year-film-link small{margin-left:auto;white-space:nowrap;font-size:14px;font-variant-numeric:lining-nums}
+.year-film-open{position:absolute;top:46px;left:0;pointer-events:auto;min-height:42px;gap:6px;
+  padding:9px 13px;font-size:14px;white-space:nowrap;box-shadow:0 2px 9px #0003}
+.year-film-open svg{width:15px;height:15px;flex:none}
+.year-film-open span{font-weight:400}
+:is(.year-film-link,.year-film-open):is(:hover,:focus-visible){background:var(--button-hover)}
+:is(.year-film-link,.year-film-open):focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.tour-view .stage.unobstructed .year-film-open{pointer-events:none}
+@media(max-width:760px){
+  .year-film-open{top:44px;min-height:42px;padding:8px 10px;font-size:13px}
+  .year-film-link{margin:10px 0 14px}
+}
+@media(max-width:408px){.year-film-open span{display:none}}
+@media(max-width:350px){
+  .year-film-open{font-size:12px;padding-inline:6px;gap:3px}
+  .year-film-open svg{width:11px}
+  .year-film-link{padding:8px;gap:7px;font-size:14px}
+  .year-film-link svg{width:24px}
+  .year-film-link small{font-size:12px}
+}
+@media(max-width:319px){.year-film-open{top:94px}}
+@media(max-height:480px){.year-film-link{margin:7px 0 10px;min-height:46px;padding-block:6px}}
 #film-form label{display:grid;gap:4px;font-size:14px;font-weight:600;min-width:0}
 #film-form input:not([type=checkbox]),#film-form select{display:block;min-width:0;width:100%;height:44px;
   padding:7px 10px;background:var(--white);color:var(--ink);border:1px solid var(--line);border-radius:5px;font-weight:400;font-size:16px}

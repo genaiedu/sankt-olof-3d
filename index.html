@@ -60,7 +60,12 @@
     </aside>
     <section class="stage unobstructed" aria-label="Interaktive dreidimensionale Kirchenansicht">
       <div id="viewport" tabindex="0" aria-label="3D-Ansicht. Im Film mit Leertaste pausieren, mit M die Musik und mit T die Titel umschalten und mit F zum Vollbild wechseln. Mit Ziehen umsehen. Im Gehmodus: oben und unten gehen vor und zurück, links und rechts drehen. Escape gibt die Maus frei."></div>
-      <div class="stage-top"><span class="view-label" id="view-label">Drohnenflug · Sankt Olof</span><button class="badge" id="flight-sources">Rekonstruktion · angenähert</button></div>
+      <div class="stage-top"><span class="view-label" id="view-label">Drohnenflug · Sankt Olof</span>
+        <a class="year-film-open" href="./jahresfilm/?start=1&amp;v=sternenacht" aria-label="Jahresfilm ansehen, 12 Minuten">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2 18 10 4 18Z" fill="currentColor"/></svg>
+          Jahresfilm<span> · 12 Min.</span>
+        </a>
+        <button class="badge" id="flight-sources">Rekonstruktion · angenähert</button></div>
       <details class="time-controls" id="time-controls">
         <summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg><span id="weather-title">Datum &amp; Wetter</span><output id="clock-label">14:00</output></summary>
         <div class="time-body">
@@ -132,12 +137,12 @@
   <dialog id="film-dialog" aria-labelledby="film-title">
     <form id="film-form" autocomplete="off">
       <div class="film-kicker"><strong>SANKT OLOF</strong> <span>ÖSTERLEN · SCHWEDEN</span></div>
-      <h1 id="film-title">Ein Tag in Sankt Olof</h1>
-      <p class="film-intro">In neun Minuten vergehen 24 Stunden. Du siehst die Kirche innen und außen bei Tag und Nacht. Der dritte Flug führt über die Dächer. Kirchenraum und Festschmuck sind frei nachgebildet.</p>
       <a class="year-film-link" href="./jahresfilm/?start=1&amp;v=sternenacht" aria-label="Jahresfilm Ein Jahr in Österlen ansehen, 12 Minuten">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 7.8v8.4L16.8 12z" fill="currentColor"/></svg>
-        <span>Ein Jahr in Österlen</span><small>Film · 12 Min.</small>
+        <span>Jahresfilm ansehen<em>Ein Jahr in Österlen</em></span><small>12 Min.</small>
       </a>
+      <h1 id="film-title">Ein Tag in Sankt Olof</h1>
+      <p class="film-intro">Beim interaktiven Rundflug vergehen 24 Stunden in neun Minuten. Wähle Datum, Uhrzeit und Wetter für deinen Besuch.</p>
       <label id="view-choice" hidden>Startansicht<select id="film-view"><option value="">Rundflug</option></select></label>
       <div class="film-pair">
         <label>Wunschdatum<input type="date" id="film-date" min="2000-01-01" max="2099-12-31" required></label>
