@@ -15,6 +15,8 @@ Die [WebGPU-Testfassung](https://genaiedu.github.io/sankt-olof-3d/webgpu.html) l
 
 Ein Klick auf die Bildrate öffnet die Auflösung, den längsten Bildabstand im letzten Messfenster von rund 1,5 Sekunden und den Wechsel zur anderen Grafiktechnik. Mit **G** lässt sich die Anzeige ein- und ausblenden. Bei 60 Bildern pro Sekunde beträgt der ideale Bildabstand etwa 16,7 Millisekunden. Einzelne lange Abstände können kurzes Ruckeln erklären. Nach dem Laden und bei einem Wechsel der Qualität kann das erstmalige Berechnen der Grafikeffekte länger dauern.
 
+Vor dem Rundflug zeichnet die Anwendung sechs kleine Ansichten hinter dem Ladebild. Der Browser bereitet dabei die Innenausstattung, die beweglichen Türbeschläge und das Fensterlicht vor. Die Musik und die Filmzeit starten anschließend. Für einen [Test des ersten Einflugs](https://genaiedu.github.io/sankt-olof-3d/webgpu.html?grafik=webgl&t=57&datum=2026-12-13&zeit=08:00&wetter=sonne&kino=1) die Bildrate aufklappen und die Werte beim Absinken am Westgiebel und bei der Türöffnung verfolgen.
+
 Für den direkten Vergleich am selben Gerät eignen sich der [Überflug mit WebGPU](https://genaiedu.github.io/sankt-olof-3d/webgpu.html?datum=2026-06-05&zeit=11:00&wetter=sonne) und der [Überflug mit WebGL 2](https://genaiedu.github.io/sankt-olof-3d/webgpu.html?grafik=webgl&datum=2026-06-05&zeit=11:00&wetter=sonne). Die beiden Fassungen nacheinander bei gleicher Fenstergröße und Grafikqualität starten. Die automatische Auflösung kann sich je nach Auslastung ändern. Die WebGPU-Fassung verwendet Multisampling zur Kantenglättung und eigene Materialien für Licht, Wetter und Sternenhimmel. Die zusätzliche Kontaktverschattung und der Lichtsaum der hohen WebGL-Stufe sind in der Testfassung nicht aktiv.
 
 `npm run build` erzeugt beide HTML-Seiten und gemeinsame Medien unter `dist/`. Mit `npm run preview` lassen sich beide Fassungen lokal vergleichen.
@@ -79,6 +81,8 @@ Am [7. Juni 1749](https://sv.wikisource.org/wiki/Carl_von_Linn%C3%A9s_resa_till_
 - Die niedrigen Einfassungen, Sträucher und Nadelgehölze am Waldsaum sind im Modell immergrün. Die Blüten auf den Gräbern, das Gras und der Laubwald haben eigene Jahresverläufe.
 
 ### Sonne und Fenster
+
+Die [Nordseite](https://genaiedu.github.io/sankt-olof-3d/?t=49&zeit=08:00&wetter=sonne) zeigt zwei Spitzbögen unter einem Rundfenster. Seitlich davon liegen zwei kleine, geschwungene Glasfelder. Die beiden hohen [Westfenster](https://genaiedu.github.io/sankt-olof-3d/?t=68&zeit=08:00&wetter=sonne) haben jeweils einen durchgehenden Spitzbogen mit einem geraden Mittelpfosten. Die Innenansicht [direkt hinter dem Westportal](https://genaiedu.github.io/sankt-olof-3d/?t=82&zeit=08:00&wetter=sonne) zeigt, wie sich die Laibungen zum Kirchenschiff hin weiten.
 
 Datum und Uhrzeit gelten für die schwedische Ortszeit. Der Film rechnet intern mit verstrichener Zeit, auch am Wochenende der Zeitumstellung. Im Menü „Datum & Wetter“ stehen die geometrische Sonnenhöhe, der Azimut von Norden über Osten, Aufgang, Untergang und Tageslänge. Die Sonne folgt dem [Verfahren nach Meeus](https://gml.noaa.gov/grad/solcalc/calcdetails.html). Bei einem freien Horizont gilt eine geometrische Höhe von −50 Bogenminuten als Aufgang oder Untergang. Für die sichtbare Sonnenscheibe und das einfallende Licht ist eine mittlere atmosphärische Brechung berücksichtigt. Dämmerungsgrenzen liegen bei −6°, −12° und −18°.
 

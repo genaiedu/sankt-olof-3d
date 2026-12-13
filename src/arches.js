@@ -1,3 +1,4 @@
+import {stonePattern,leadLines} from './tracery.js';
 import * as T from 'three';
 import {windowGlass} from './glazing.js';
 
@@ -55,6 +56,22 @@ export function filterParts(mesh,remove){
 }
 
 const close=(x,y)=>Math.abs(x-y)<.003;
+// These are the individual mullions and iron bars in the packed Blender
+// base. Remove only parts within a window, never the metalwork on the doors.
+const apertures=[
+  ...[-6,6].flatMap(z=>[-7,-1,5].filter(x=>x!==-1||z<0).map(x=>['z',z,x,.9,2.1,5.9])),
+  ...[-3,3].flatMap(z=>[10.1,14].map(x=>['z',z,x,.775,1.7,4.8])),
+  ...[-3,3].map(z=>['x',-10,z,.65,4.2,6.8]),
+  ['x',-4,10.3,.775,1.9,5.5],['x',2,8,.675,2.2,5.1],['x',21,0,.55,1.6,3.5]
+];
+function oldWindowPart(lo,hi,size,c,iron){
+  return apertures.some(([axis,plane,x,r,base,top])=>{
+    const u=axis==='x'?'z':'x',offset=Math.abs(c[axis]-plane);
+    return lo.y>base-.05&&hi.y<top+.03&&Math.abs(c[u]-x)<r&&
+      (iron?offset<.02&&size[axis]<.04&&Math.min(size[u],size.y)<.04:
+        offset>.27&&offset<.33&&size[u]<.11&&size[axis]<.11&&size.y>1);
+  });
+}
 function retired(lo,hi,size,c){
   // Nave, choir, sacristy and porch, including the three independent
   // sections of the southern entrance below the new bell gable.
@@ -115,7 +132,15 @@ export function rebuildOpenings(model,group,batch){
     const name=o.material.name;
     if(name.includes('Kalkputz · CC0')){
       materials.plaster=o.material;
-      filterParts(o,retired);
+      filterParts(o,(...p)=>retired(...p)||oldWindowPart(...p,false));
+    }else if(name==='Naturstein'){
+      // Rebuild only the 14 straight slabs under the old, narrower openings.
+      materials.sill=o.material;
+      filterParts(o,(lo,hi,size,c)=>close(size.y,.15)&&apertures.some(([axis,plane,x,r,base])=>{
+        const u=axis==='x'?'z':'x';
+        return close(c[axis],plane)&&close(c[u],x)&&close(c.y,base-.06)&&
+          close(size[axis],.98)&&close(size[u],2*r+.28);
+      }));
     }else if(name==='Fensterglas'){
       o.visible=false;
     }else if(name.includes('Vertiefungen')){
@@ -126,6 +151,7 @@ export function rebuildOpenings(model,group,batch){
         (lo.x>-10.65&&hi.x<-9.35&&hi.z<-5.25&&lo.y>8.11&&hi.y<8.65));
     }else if(name==='Schmiedeeisen'){
       filterParts(o,(lo,hi,size,c)=>
+        oldWindowPart(lo,hi,size,c,true)||
         (close(c.x,-10.115)&&close(c.z,0)&&close(c.y,9.25))||
         (close(c.x,-10.662)&&close(Math.abs(c.z-6.02),.37)&&close(size.z,.095))||
         (close(c.x,-10.488)&&close(Math.abs(c.z+6),.27)&&close(size.y,.10))||
@@ -135,7 +161,7 @@ export function rebuildOpenings(model,group,batch){
   if(!materials.plaster)return;
   // End the exterior plinth inside each side wall of the porch.
   for(const s of [-1,1])batch.add('Außensockel','box',materials.plaster,-1+s*6.15,.18,6.28,6.30,.36,.10);
-  const wall=new Surface(),trim=new Surface(),glass=new Surface(),windows=[];
+  const wall=new Surface(),trim=new Surface(),glass=new Surface(),stone=new Surface(),lead=new Surface(),windows=[];
   let cross,plane,half;
   function vertex(surface,u,h,d,nu,nh,nd,x=u,y=h){
     return cross?surface.vertex(plane-d,h,u,-nd,nh,nu,x*.5,1-y*.5):
@@ -215,40 +241,89 @@ export function rebuildOpenings(model,group,batch){
       prev={...row,begin};
     }
   }
-  function round(x,y,r){
-    return Array.from({length:65},(_,i)=>{
-      const t=Math.PI*(1-i/32),nx=Math.cos(t),ny=Math.sin(t);
-      return {x:x+nx*r,y:y+ny*r,nx,ny};
+  // The inside is a continuous splayed reveal. The external moulding
+  // steps back towards a single tracery screen in the middle of the wall.
+  function windowOpening(x,r,base,top,simple,ceiling){
+    const outward=cross?(plane===2||plane===21?-1:1):Math.sign(plane);
+    const path=archPath(x,r,base,top,1.3*r,32);
+    const {stone:frame,holes,apex,R}=stonePattern(x,r,base,top,simple,archPath);
+    const section=(ratio,depth)=>{
+      const radius=r*ratio,head=top-(1-ratio)*r*1.3;
+      return {points:archPath(x,radius,base,head,1.3*radius,32),d:outward*depth};
+    };
+    // At the west end the reveals take up more of the outer arch.
+    const inset=R/r-.01,step=(1-inset)/3;
+    const bands=[section(1,-half),section(inset,-.075),section(inset,.103),
+      section(inset+step,.112),section(inset+step,.187),section(1-step,.20),
+      section(1-step,.276),section(1,half)];
+    for(let k=1;k<bands.length;k++){
+      const [a,b]=outward>0?[bands[k-1],bands[k]]:[bands[k],bands[k-1]];
+      let prev;
+      for(let j=0;j<a.points.length;j++){
+        const p=a.points[j],q=b.points[j];
+        const nz=(p.nx*(q.x-p.x)+p.ny*(q.y-p.y))/(b.d-a.d);
+        const scale=1/Math.hypot(1,nz);
+        const v=(t,d)=>vertex(wall,t.x,t.y,d,-p.nx*scale,-p.ny*scale,nz*scale,d,t.y);
+        const l=v(p,a.d),h=v(q,b.d);
+        if(prev&&!(p.tip&&prev.tip))wall.quad(prev.l,l,h,prev.h);
+        prev={l,h,tip:p.tip};
+      }
+    }
+    pier(x-r,x+r,0,base);cap(x-r,x+r,base);
+    // Flat inside sill and a projecting stone drip. The side windows have
+    // two further courses, visible against the white wall on photos 02/05.
+    function sill(y,depth,width,height,thickness){
+      const pos=cross?[plane-outward*depth,y,x]:[x,y,plane+outward*depth];
+      batch.add('Fensterbänke','box',materials.sill??materials.plaster,...pos,
+        cross?thickness:width,height,cross?width:thickness);
+    }
+    sill(base-.023,.026,2*r+.07,.078,2*half+.15);
+    if(!simple){
+      sill(base-.108,half+.051,2*r+.16,.092,.146);
+      sill(base-.194,half+.074,2*r+.25,.08,.173);
+    }
+    for(const side of [-1,1])span(wall,path,ceiling,side*half,side,true);
+    if(!simple){
+      // A thin projecting hood stops at the springing, with two short returns.
+      const overhang=.19*r,hood=archPath(x,r+overhang,base,top+1.3*overhang).slice(1,-1);
+      bead(hood,outward*half,.031,outward);
+      for(const s of [-1,1]){
+        const u=x+s*(r+overhang),h=hood[0].y;
+        const pos=cross?[plane-outward*(half+.023),h,u+s*.061]:[u+s*.061,h,plane+outward*(half+.023)];
+        batch.add('Tropfkanten der Seitenfenster','box',materials.plaster,...pos,cross?.082:.174,.064,cross?.174:.082);
+      }
+    }
+    const position=frame.attributes.position,normal=frame.attributes.normal;
+    for(let i=0;i<position.count;i++){
+      const u=position.getX(i),v=position.getY(i);
+      const n=vertex(stone,u,v,position.getZ(i)-.0625,normal.getX(i),normal.getY(i),normal.getZ(i));
+      stone.faces.push(n);
+    }
+    frame.dispose();
+    // The lead is embedded just outside the clear glass. Both faces of a
+    // strip share a material and all fourteen frames share a single batch.
+    leadLines(holes,simple,(ax,ay,bx,by)=>{
+      const k=.006/Math.hypot(bx-ax,by-ay),dx=(by-ay)*k,dy=(ax-bx)*k;
+      const v=(a,b)=>vertex(lead,a,b,outward*.006,0,0,outward);
+      lead.quad(v(ax+dx,ay+dy),v(bx+dx,by+dy),v(bx-dx,by-dy),v(ax-dx,ay-dy),outward<0);
     });
+    span(glass,archPath(x,R,base,apex),base,0,outward,false);
+    const centre=cross?[plane+outward*half,base,x]:[x,base,plane-outward*half];
+    windows.push({centre,normal:cross?[-outward,0,0]:[0,0,outward],r,height:top-base,
+      profile:simple?'west':'tracery',lights:holes.length});
   }
   function opening([x,r,base,top,kind],ceiling){
+    if(base>0)return windowOpening(x,r,base,top,kind==='simple',ceiling);
     const path=archPath(x,r,base,top);
-    const window=base>0;
     const profiles=kind==='portal'?[[0,.068],[.105,.060],[.21,.052],[.315,.045],[.415,.034]]:
       [[0,.066],[.10,.043],[.18,.026]];
     reveal(path,-half,half);
-    if(window){
-      pier(x-r,x+r,0,base);cap(x-r,x+r,base);
-      // Orient the whole window outward for the inside/outside reflection.
-      const outward=cross?(plane===2||plane===21?-1:1):Math.sign(plane);
-      span(glass,path,base,0,outward,false);
-      // The shafts use the same apertures and interior reveals as the
-      // glass. This includes the west windows, porch and sacristy.
-      const centre=cross?[plane+outward*half,base,x]:[x,base,plane-outward*half];
-      windows.push({centre,normal:cross?[-outward,0,0]:[0,0,outward],r,height:top-base});
-    }
     for(const side of [-1,1]){
       span(wall,path,ceiling,side*half,side,true);
       for(const [offset,rad] of profiles){
         const p=offset===0?path:archPath(x,r+offset,base,top+offset*1.3);
         bead(p,side*half,rad,side);
       }
-      if(!window)continue;
-      const simple=kind==='simple',d=side*(half-(simple?.015:.025));
-      const cy=top-r*.91,cr=r*.34,peak=simple?top-.22:cy-cr*.74;
-      // The centre stone mullion is retained from the base mesh.
-      for(const s of [-1,1])bead(archPath(x+s*r*.46,r*(simple?.40:.41),base+.032,peak),d,simple?.028:.046,side,true);
-      if(!simple)bead(round(x,cy,cr),d,.047,side,true);
     }
   }
   function section(axis,at,lo,hi,ceiling,holes,depth=.65){
@@ -261,22 +336,27 @@ export function rebuildOpenings(model,group,batch){
     pier(start,hi,0,ceiling);
     end(lo,0,ceiling,-1);end(hi,0,ceiling,1);cap(lo,hi,ceiling);
   }
-  const nave=x=>[x,.9,2.1,5.9],west=z=>[z,.65,4.2,6.8,'simple'];
+  // The lateral panes on 02 and 05 are wider in proportion to their
+  // height than the high west windows in 04. Keep the existing sill levels.
+  const nave=x=>[x,1.21,2.1,5.9],west=z=>[z,.73,4.2,6.8,'simple'];
   section('z',-6,-10,8,7.8,[nave(-7),nave(-1),nave(5)]);
   section('z',6,-10,8,7.8,[nave(-7),[-1,1,0,3.2],nave(5)]);
   section('x',-10,-6,6,7.8,[west(-3),[0,.9,0,3.15,'portal'],west(3)]);
   section('x',8,-6,6,7.8,[[0,2.4,0,4.7]],.85);
   for(const z of [-3,3]){
-    section('z',z,8,16,6,[[10.1,.775,1.7,4.8],[14,.775,1.7,4.8]]);
+    section('z',z,8,16,6,[[10.1,.94,1.7,4.8],[14,.94,1.7,4.8]]);
     section('z',z,16,21,4.4,z>0?[[18.5,.55,0,2.3,'portal']]:[]);
   }
   section('x',16,-3,3,6,[[-2.1,.60,0,2.3]]);
   section('x',21,-3,3,4.4,[[0,.55,1.6,3.5]]);
-  section('x',-4,6,12,7.8,[[10.3,.775,1.9,5.5]]);
-  section('x',2,6,12,7.8,[[8,.675,2.2,5.1]]);
+  section('x',-4,6,12,7.8,[[10.3,1.06,1.9,5.5]]);
+  section('x',2,6,12,7.8,[[8,.86,2.2,5.1]]);
   section('z',12,-4,2,4.42,[[-1,1.05,0,3.5,'portal']]);
   wall.finish(group,'Mauerwerk und Bogenlaibungen',materials.plaster);
   trim.finish(group,'Bogenprofile und Maßwerk',materials.plaster);
+  stone.finish(group,'Fenster · Steinmaßwerk',materials.plaster);
+  const metal=new T.MeshStandardMaterial({color:'#3c3835',metalness:.37,roughness:.65,side:T.DoubleSide});
+  lead.finish(group,'Fenster · Bleiruten',metal);
   const panes=glass.finish(group,'Gewölbte Fensteröffnungen',windowGlass(),false);
   panes.userData.windows=windows;
   panes.receiveShadow=false;panes.userData.noOcclusion=true;panes.renderOrder=1;

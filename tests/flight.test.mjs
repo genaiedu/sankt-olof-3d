@@ -305,8 +305,18 @@ test('reconstructed GLB with portals, vaults, furnishings and bell gable',async 
   });
   await t.test('the installed soffits follow both circular arcs all the way to the spring',()=>{
     const wall=added.getObjectByName('Mauerwerk und Bogenlaibungen');
+    // The jambs stay vertical up to the same spring line at all depths.
+    // Probe the interior splay, the throat and both exterior rebates.
+    const windows=[];
+    for(const [x,z,axis,r,top,sign,throat] of [[5,6,'z',1.21,5.9,1,.84],[14,-3,'z',.94,4.8,-1,.84],
+      [-10,-3,'x',.73,6.8,-1,.71],[-4,10.3,'x',1.06,5.5,-1,.84],[2,8,'x',.86,5.1,1,.84],[21,0,'x',.55,3.5,1,.84]]){
+      const step=(1-throat)/3;
+      for(const [d,scale] of [[-.20,(1+throat)/2],[0,throat],[.15,throat+step],[.24,1-step]]){
+        windows.push([x+(axis==='x'?sign*d:0),z+(axis==='z'?sign*d:0),axis,r*scale,top-1.3*r*(1-scale)]);
+      }
+    }
     for(const [x,z,axis,r,top] of [[-1,6,'z',1,3.2],[-1,12,'z',1.05,3.5],[-10,0,'x',.9,3.15],
-        [8,0,'x',2.4,4.7],[16,-2.1,'x',.60,2.3],[5,6,'z',.9,5.9],[14,-3,'z',.775,4.8]]){
+        [8,0,'x',2.4,4.7],[16,-2.1,'x',.60,2.3],...windows]){
       for(const f of [-.998,-.979,-.96,-.77,-.32,-.01,.05,.44,.84,.97,.99,.998]){
         const p=new Vector3(x,top-1.3*r-.03,z);p[axis==='x'?'z':'x']+=r*f;
         ray.set(p,new Vector3(0,1,0));ray.far=4;
@@ -318,7 +328,8 @@ test('reconstructed GLB with portals, vaults, furnishings and bell gable',async 
     ray.far=3;
   });
   await t.test('continuous vaulted ceilings and smoothly shaded masonry ribs',()=>{
-    for(const name of ['Bemalte Gewölbekappen','Kreuzrippen und Schildbögen','Gurtbögen und helle Fugen','Bogenprofile und Maßwerk']){
+    for(const name of ['Bemalte Gewölbekappen','Kreuzrippen und Schildbögen','Gurtbögen und helle Fugen','Bogenprofile und Maßwerk',
+      'Mauerwerk und Bogenlaibungen','Fenster · Steinmaßwerk','Fenster · Bleiruten']){
       const mesh=added.getObjectByName(name),v=new Vector3();
       const {normal,position}=mesh.geometry.attributes;
       assert(position.count>1000);
@@ -511,20 +522,57 @@ test('reconstructed GLB with portals, vaults, furnishings and bell gable',async 
     }
     ray.far=3;
   });
+  await t.test('one divided arch at the west end and twin lancets, roundel and side lights elsewhere',()=>{
+    const glass=added.getObjectByName('Gewölbte Fensteröffnungen');
+    const stone=added.getObjectByName('Fenster · Steinmaßwerk');
+    const lead=added.getObjectByName('Fenster · Bleiruten');
+    assert(stone.castShadow&&lead.castShadow);
+    assert.equal(added.getObjectByName('Fensterbänke').count,38);
+    for(const {centre,normal,r,height,profile,lights} of glass.userData.windows){
+      const out=new Vector3(...normal),across=new Vector3(-out.z,0,out.x);
+      const west=normal[0]===-1&&centre[0]<-9;
+      assert.equal(profile,west?'west':'tracery');
+      assert.equal(lights,west?2:5);
+      const hit=(object,u,y)=>{
+        const p=new Vector3(...centre).addScaledVector(out,-.07).addScaledVector(across,u*r);
+        p.y+=height-y*r;
+        ray.set(p,out);ray.far=.8;
+        return ray.intersectObject(object,false).length>0;
+      };
+      for(const sign of [-1,1]){
+        // In the upper third, a straight west post separates the two lights.
+        // On the sides the centre is open and the spandrels are pierced.
+        for(const [x,y] of west?[[.18,.69],[.45,1.26]]:[[.18,.72],[.58,.88],[.40,1.38]]){
+          assert(hit(glass,sign*x,y));
+          assert(!hit(stone,sign*x,y),'clear light '+centre+' '+[x,y]);
+        }
+        assert(hit(stone,sign*.01,1.63),'mullion at '+centre);
+        assert.equal(hit(stone,sign*.012,.78),west);
+        if(!west){
+          assert(hit(stone,sign*.407,.75),'stone ring at '+centre);
+          assert(hit(lead,0,.68),'vertical bar in roundel');
+        }
+      }
+    }
+    ray.far=3;
+  });
   await t.test('clear sunlight can only reach the chancel through an open section of the tracery',async()=>{
     const {celestial,celestialDirection,apparentAltitude}=await import('../src/daylight.js');
     const {sun}=celestial('2026-03-20',720);
     const dir=new Vector3(...celestialDirection({...sun,altitude:apparentAltitude(sun.altitude)}));
     const masonry=added.getObjectByName('Mauerwerk und Bogenlaibungen');
     const trim=added.getObjectByName('Bogenprofile und Maßwerk');
+    const stone=added.getObjectByName('Fenster · Steinmaßwerk');
+    const lead=added.getObjectByName('Fenster · Bleiruten');
     const panes=added.getObjectByName('Gewölbte Fensteröffnungen');
     function cast(x,y){
       const target=new Vector3(x,y,3);
       ray.set(target.clone().addScaledVector(dir,-y/dir.y),dir);
       ray.far=9;
-      return ray.intersectObjects([masonry,trim,panes],false).map(h=>h.object);
+      return ray.intersectObjects([masonry,trim,stone,lead,panes],false).map(h=>h.object);
     }
     assert.deepEqual(cast(10.39,2.84),[panes]);
+    assert(cast(10.1,2.84).includes(stone),'the centre post casts a shadow');
     assert(cast(11.56,2.84).includes(masonry));
     assert(cast(10.39,1.76).includes(masonry),'sill occludes low part at oblique incidence');
     ray.far=3;
