@@ -127,7 +127,7 @@ function treeLines(group,plan){
     grow(d*Math.cos(a),d*Math.sin(a),8+r()*14,r()>.81?2:0);
   }
   for(let i=0;i<3;i++){
-    const m=finish(new THREE.MeshLambertMaterial({map:treeTexture(i),side:THREE.DoubleSide,alphaTest:.39}),'',true);
+    const m=finish(new THREE.MeshLambertMaterial({map:treeTexture(i),side:THREE.DoubleSide,alphaTest:.39}),'foliage',true);
     const crown=scatter(group,new THREE.PlaneGeometry(),m,'Feldgehölze und Waldsaum',trees[i],false);
     // Keep side-on tree cards softly lit instead of producing black vertical bands.
     const prepare=m.onBeforeCompile;
@@ -306,7 +306,7 @@ export class Vegetation{
     const plan=createGrounds(this.group,data,grass,this.dusk,low);
     treeLines(this.group,plan);
     const shrubs=planting(this.group,plan,data,model);
-    this.material=finish(new THREE.MeshLambertMaterial({map:leafTexture(),side:THREE.DoubleSide,alphaTest:.31}),'',true);
+    this.material=finish(new THREE.MeshLambertMaterial({map:leafTexture(),side:THREE.DoubleSide,alphaTest:.31}),'foliage',true);
     const wind=this.wind,shade=this.material.onBeforeCompile;
     this.material.onBeforeCompile=(s,renderer)=>{
       shade(s,renderer);s.uniforms.leafTime=wind;
@@ -350,7 +350,7 @@ export class Vegetation{
       const h=(.047+r()**3*.091)*(verge?2.45:1);
       blades.push([x,groundHeight(x,z)+h*.44,z,.18+r()*.22,h,r()*Math.PI,0,0,new THREE.Color().setScalar(.65+.37*r())]);
     }
-    const gm=finish(new THREE.MeshLambertMaterial({map:grassTexture(),side:THREE.DoubleSide,alphaTest:.32}),'',true);
+    const gm=finish(new THREE.MeshLambertMaterial({map:grassTexture(),side:THREE.DoubleSide,alphaTest:.32}),'foliage',true);
     const grassShader=gm.onBeforeCompile;
     gm.onBeforeCompile=(shader,renderer)=>{
       grassShader(shader,renderer);shader.uniforms.grassTime=wind;
@@ -369,5 +369,5 @@ export class Vegetation{
     this.grass.count=Math.floor(this.grassCount*(low?.31:1));
     this.leaves.castShadow=!low;
   }
-  tick(dt,day){this.wind.value+=dt;this.dusk.value=1-day;}
+  tick(dt,day,speed=2.4){this.wind.value+=dt*Math.min(2.6,.4+speed*.25);this.dusk.value=1-day;}
 }

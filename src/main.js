@@ -15,7 +15,10 @@ import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { pointBlocked } from './navigation.js';
 import { Atmosphere } from './atmosphere.js';
-import { restoreMaterials } from './surfaces.js';
+import { weatherPanel } from './weather-panel.js';
+import { swedishNow } from './weather.js';
+import { precipitation } from './precipitation.js';
+import { restoreMaterials, surfaceWeather } from './surfaces.js';
 import { organView, deskView, fontView } from './instruments.js';
 import { pulpitView } from './pulpit.js';
 import { buildPortals } from './portals.js';
@@ -70,7 +73,7 @@ async function goPhotos(){
   if($('sources-dialog').open)$('sources-dialog').close();pauseScene();$('photographs').scrollIntoView({block:'start',behavior:'instant'});$('photo-toggle').focus({preventScroll:true});
 }
 
-let portals,panes;
+let portals,panes,weather,precip;
 let renderer,scene,camera,controls,model,sun,hemi,pmrem,clock,composer,ao,bloom,soften,atmosphere,vegetation;
 let ready=false,mode='orbit',place='overview',yaw=0,pitch=0,indoors=false,frameCount=0,lastStats=0;
 let playing=false,skyMinute=-1,turnVelocity=0,timeElapsed=0,interiorBlend=0;
@@ -153,12 +156,15 @@ function applyQuality() {
 }
 function applyLight() {
   if(!atmosphere)return;
-  const values=atmosphere.setTime(prefs.date,prefs.time);skyMinute=Math.floor(prefs.time);
+  const {date,time}=weather?.live?swedishNow():prefs;
+  const month=Number(date.slice(5,7));
+  surfaceWeather.uWinter.value=weather?.live?[1,1,.8,.42,0,0,0,0,.05,.38,.84,1][month-1]:0;
+  const values=atmosphere.setTime(date,time);skyMinute=Math.floor(time);
   if(panes)panes.uniforms.daylight.value=atmosphere.day;
-  $('clock-label').textContent=clockText(prefs.time);$('clock-input').value=clockText(prefs.time);$('time').value=Math.floor(prefs.time);$('date').value=prefs.date;
-  const events=solarEvents(prefs.date);$('sun-events').textContent=`Aufgang ${clockText(events.sunrise)} · Untergang ${clockText(events.sunset)} · Ortszeit Sankt Olof`;
+  $('clock-label').textContent=clockText(time);$('clock-input').value=clockText(time);$('time').value=Math.floor(time);$('date').value=date;
+  const events=solarEvents(date);$('sun-events').textContent=`Aufgang ${clockText(events.sunrise)} · Untergang ${clockText(events.sunset)} · Ortszeit Sankt Olof`;
   const phase=values.sun.altitude>.09?'Tag':values.sun.altitude>-.10?'Dämmerung':'Nacht';
-  $('light-phase').textContent=phase;viewport.dataset.solarAltitude=(values.sun.altitude*180/Math.PI).toFixed(2);viewport.dataset.sunDirection=atmosphere.sunDirection.toArray().join(',');viewport.dataset.moonDirection=atmosphere.moonDirection.toArray().join(',');viewport.dataset.moonAltitude=(values.moon.altitude*180/Math.PI).toFixed(2);viewport.dataset.clock=clockText(prefs.time);
+  $('light-phase').textContent=phase;viewport.dataset.solarAltitude=(values.sun.altitude*180/Math.PI).toFixed(2);viewport.dataset.sunDirection=atmosphere.sunDirection.toArray().join(',');viewport.dataset.moonDirection=atmosphere.moonDirection.toArray().join(',');viewport.dataset.moonAltitude=(values.moon.altitude*180/Math.PI).toFixed(2);viewport.dataset.clock=clockText(time);
   $('moon-info').textContent=`Mond: ${Math.round(values.illumination.fraction*100)} % beleuchtet · ${values.moon.altitude>0?'über':'unter'} dem Horizont`;
   applyInteriorLighting();
   for(const l of nightLights){l.intensity=l.userData.strength*(1-atmosphere.day);}
@@ -169,11 +175,12 @@ function applyInteriorLighting() {
   if(!atmosphere)return;
   atmosphere.applyInterior(interiorBlend);
   const light=interiorLightValues(atmosphere.day,interiorBlend);
-  for(const l of windowLights)l.intensity=l.userData.candle?(l.position.x>12?(1-atmosphere.day)*3.1:4+(1-atmosphere.day)*9):l.userData.strength*light.window;
+  for(const l of windowLights)l.intensity=l.userData.candle?(l.position.x>12?(1-atmosphere.day)*3.1:4+(1-atmosphere.day)*9):l.userData.strength*light.window*(1-.38*atmosphere.overcast);
   // Let the eye adapt to the darker nave and the historic choir photograph
   // on the same ramp as the lens, before any pixels are cross-faded.
   const adapt=match?.shot.leg===11?.72:match?.shot.leg===13?.83:1;
-  scene.fog.density=.00485-(match?.shot.leg===0?.0032*match.weight:0);
+  scene.fog.density=.00485+.022*(weather?.state.fog||0)**1.5-(match?.shot.leg===0?.0032*match.weight:0);
+  if(ao)ao.ssaoMaterial.uniforms.mistDensity.value=scene.fog.density-.00485;
   renderer.toneMappingExposure*=1+(adapt-1)*(match?.weight||0);
   viewport.dataset.interiorBlend=interiorBlend.toFixed(5);
   viewport.dataset.exposure=renderer.toneMappingExposure.toFixed(5);
@@ -235,10 +242,10 @@ function updateFlight(dt){
   }else{
     const frame=sampleFlight(flightTime,camera.aspect);camera.position.copy(frame.position);setLook(frame.look.toArray());
     portals.flight(flightTime);
-    match=frame.comparison;showComparison?.(match);
-    const clockFrame=flightClock(flightStartDate,flightTime);prefs.time=clockFrame.time;const dateChanged=prefs.date!==clockFrame.date;prefs.date=clockFrame.date;if(dateChanged||Math.floor(prefs.time)!==skyMinute)applyLight();
+    match=weather.original?frame.comparison:null;showComparison?.(match);
+    const clockFrame=flightClock(flightStartDate,flightTime);prefs.time=clockFrame.time;const dateChanged=prefs.date!==clockFrame.date;prefs.date=clockFrame.date;if(!weather.live&&(dateChanged||Math.floor(prefs.time)!==skyMinute))applyLight();
     $('view-label').textContent=`Rundflug ${frame.flight} von 2 · Sankt Olof`;
-    caption=flightCaption(frame.leg,flightTime);
+    caption=flightCaption(frame.leg,flightTime,weather.live,weather.state.cover);
     const inside=insideBuilding(camera.position)&&camera.position.y<7.5;if(inside!==indoors)setInteriorLighting(inside);
     viewport.dataset.flightLeg=String(frame.leg);viewport.dataset.flightNumber=String(frame.flight);
   }
@@ -379,17 +386,29 @@ function stepWalk(dt) {
 function loop(){
   requestAnimationFrame(loop);if(!renderer||document.hidden||!sceneVisible)return;
   const delta=clock.getDelta(),elapsed=mode==='flight'&&frameCount>0?delta:Math.min(delta,.25),dt=Math.min(elapsed,.05);
-  if(playing&&mode!=='flight'&&ready&&!document.querySelector('dialog[open]')){
+  if(playing&&mode!=='flight'&&ready&&!weather.live&&!document.querySelector('dialog[open]')){
     prefs.time+=elapsed*Number($('time-speed').value);timeElapsed+=elapsed;
     if(prefs.time>=1440){prefs.time-=1440;prefs.date=nextDate(prefs.date);}
     if(Math.floor(prefs.time)!==skyMinute)applyLight();
     if(timeElapsed>3){savePrefs();timeElapsed=0;}
   }
   if(ready){if(mode==='walk')stepWalk(dt);else if(mode==='flight')updateFlight(elapsed);else controls.update();frameLens();updateMap();}
-  if(ready){interiorBlend=blendInterior(interiorBlend,indoors,elapsed);applyInteriorLighting();}
-  const motion=matchMedia('(prefers-reduced-motion:reduce)').matches?0:dt;
-  if(ready)interiorFX(flightPaused&&mode==='flight'?0:motion,atmosphere,interiorBlend,!ao.enabled);
-  atmosphere?.tick(motion,camera);vegetation?.tick(motion,atmosphere.day);
+  if(ready){
+    const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const motion=reduced||(flightPaused&&mode==='flight')?0:dt;
+    if(weather.tick(elapsed,reduced))applyLight();
+    const conditions=weather.state;
+    surfaceWeather.uSnow.value=conditions.cover;surfaceWeather.uWet.value=conditions.rain;
+    if(!weather.live)surfaceWeather.uWinter.value=conditions.cover;
+    panes.uniforms.wind.value.set(conditions.windX,conditions.windZ);
+    panes.uniforms.wet.value=conditions.rain;panes.uniforms.elapsed.value+=motion;
+    atmosphere.applyWeather(conditions,motion);
+    interiorBlend=blendInterior(interiorBlend,indoors,elapsed);applyInteriorLighting();
+    interiorFX(motion,atmosphere,interiorBlend,!ao.enabled);
+    atmosphere.tick(motion,camera);
+    vegetation.tick(motion,atmosphere.day,Math.hypot(conditions.windX,conditions.windZ));
+    precip(motion,conditions,atmosphere.day,!ao.enabled);
+  }
   if(composer)composer.render();else renderer.render(scene,camera);frameCount++;
   if(performance.now()-lastStats>1600){viewport.dataset.fps=(frameCount*1000/(performance.now()-lastStats)).toFixed(1);frameCount=0;$('status').textContent=ready?(mode==='walk'?(indoors?'Im Kirchenraum':'Auf dem Kirchhof'):'Modell bereit'):'Modell lädt';lastStats=performance.now();}
 }
@@ -425,6 +444,13 @@ async function init(){
       }
       return startStillFilm();
     }
+    // Fetch in parallel with local geometry, before the first shader compilation.
+    weather=weatherPanel(cinema?'film':query.get('wetter'),live=>{
+      if(!ready)return;
+      if(live&&mode!=='flight'&&playing)pauseTime();
+      applyLight();showControls();
+    });
+    if(!weather.original&&!weather.live&&query.has('blick'))prefs.time=780;
     renderer=new THREE.WebGLRenderer({canvas,context,antialias:true,alpha:false,powerPreference:'high-performance'});
     renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     viewport.append(renderer.domElement);renderer.domElement.setAttribute('aria-hidden','true');
@@ -476,6 +502,9 @@ async function init(){
     interiorFX=sanctuaryLight(scene,model,windowLights);
     vegetation=new Vegetation(scene,landscape,model,lowQuality());
     vegetation.setQuality(lowQuality());
+    precip=precipitation(scene);
+    weather.tick(0,true);
+    applyLight();
     clock.start();
     ready=true;$('walk').disabled=false;$('flight').disabled=false;$('progress').value=100;$('loading').hidden=true;
     const view=query.get('blick');

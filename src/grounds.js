@@ -152,6 +152,14 @@ const soil=`
   float entry=exp(-dot(west,west))+exp(-dot(south,south));
   totalEmissiveRadiance+=vec3(.225,.111,.038)*entry*uDusk;
   float woodland=mix(texture2D(uGrove,p/320.+.5).r,1.,smoothstep(134.,159.,outer));
+  // Tracks, paths and the two entrances hold less snow than the turf.
+  float traffic=clamp(path*.74+verge*.86+entry*.43+accessPath*.6,0.,1.);
+  grass=mix(grass,vec3(.87,.75,.54)*dot(grass,vec3(.36,.63,.18)),uWinter*.58);
+  grass*=1.-uWet*(.24+.24*traffic+.19*mottling.g);
+  float depth=uSnow-.665*traffic+.62*mottling.g+.26*broad.r+.31*fine.r;
+  float powder=smoothstep(.04,.77,depth)*smoothstep(0.,.20,uSnow);
+  vec3 snow=vec3(.73,.805,.89)*(.96+.15*mottling.r+.08*fine.g);
+  grass=mix(grass,snow,powder);
   diffuseColor.rgb=grass*contact*woodland;
 `;
 
@@ -181,7 +189,7 @@ const farms=[
 function homesteads(group){
   const batch=new Batch(group),rand=seeded(10);
   const wall=finish(new THREE.MeshStandardMaterial({roughness:.92}),'',true);
-  const roof=finish(new THREE.MeshStandardMaterial({roughness:.87}),'',true);
+  const roof=finish(new THREE.MeshStandardMaterial({roughness:.87}),'farmRoof',true);
   const box=(m,...p)=>batch.add('Gehöfte in der Ferne','box',m,...p);
   const ends=[],colors=[];
   for(const [x,z,w,d,angle] of farms){

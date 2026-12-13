@@ -90,6 +90,6 @@ export function sanctuaryLight(scene,model,lights){
     if(!volume.visible)return;
     volume.children[1].visible=!low;
     uniforms.sunlight.value.copy(sky.sunDirection);
-    uniforms.weight.value=blend*sky.day;
+    uniforms.weight.value=blend*sky.day*sky.direct;
   };
 }

@@ -144,8 +144,55 @@ const finishes={
     totalEmissiveRadiance*=.69+.51*pane+.1*pat.r;
   `
 };
+// Shared by the church tiles, the grounds, headstones and foliage. A change
+// of weather updates three floats, without rebuilding meshes or shader programs.
+export const surfaceWeather={uSnow:{value:0},uWet:{value:0},uWinter:{value:0}};
+const accumulation=`
+  vec3 slope=inverseTransformDirection(normalize(vNormal),viewMatrix);
+  vec3 drift=texture2D(uGrain,vSite.xz*.094+vSite.y*.032).rgb-.5;
+  // The tile strips on opposite roof slopes have opposite winding.
+  float catchment=smoothstep(.10,.71,slope.y+drift.r*.47);
+  float settled=catchment*smoothstep(.0,.84,uSnow+drift.g*.54)*smoothstep(0.,.16,uSnow);
+  diffuseColor.rgb*=1.-uWet*(.16+.2*catchment);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.75,.816,.872)*(1.+drift.g*.13),settled);
+`;
+const winterLeaves=`
+  vec2 upright=vec2(vSite.x+.54*vSite.z,.89*vSite.y-.38*vSite.z);
+  vec3 fleck=texture2D(uGrain,upright*.19).rgb-.5;
+  float branches=texture2D(uGrain,vec2(vSite.x+vSite.z,vSite.y)*.47).b-.5;
+  float leafLight=dot(diffuseColor.rgb,vec3(.27,.60,.13));
+  diffuseColor.rgb=mix(diffuseColor.rgb,leafLight*vec3(.93,.815,.685)*(1.+branches*.8),uWinter*.84);
+  diffuseColor.rgb*=1.-.21*uWet;
+  float dust=uSnow*smoothstep(-.19,.33,fleck.r*.6+fleck.b*.64+branches);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.55,.615),dust*.78);
+`;
+// Count only the portion of a sight line outside the three occupied volumes.
+// This keeps the nave clear while fog is still visible through the glazing.
+const roomLengths=`
+  float indoorsFraction(vec3 ray,vec3 lower,vec3 upper){
+    vec3 inv=1./(ray+mix(vec3(-.00001),vec3(.00001),step(vec3(0.),ray)));
+    vec3 a=(lower-cameraPosition)*inv,b=(upper-cameraPosition)*inv;
+    vec3 lo=min(a,b),hi=max(a,b);
+    return max(0.,min(1.,min(hi.x,min(hi.y,hi.z)))-max(0.,max(lo.x,max(lo.y,lo.z))));
+  }
+`;
+const roomFog=THREE.ShaderChunk.fog_fragment.replace('float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );',`
+    float optical=fogDensity*vFogDepth;
+    if(fogDensity>.005){
+      vec3 ray=vSite-cameraPosition;
+      float clear=indoorsFraction(ray,vec3(-10.,0.,-6.),vec3(8.,7.8,6.))
+        +indoorsFraction(ray,vec3(8.,0.,-3.),vec3(21.,6.,3.))
+        +indoorsFraction(ray,vec3(-4.,0.,6.),vec3(2.,7.8,12.));
+      optical-=min(1.,clear)*vFogDepth*(fogDensity-.00485);
+    }
+    float fogFactor=1.-exp(-optical*optical);`);
+
 export function finish(material,kind='',outside=false,uniforms={},code=''){
-  const pattern=finishes[kind]||code;
+  const exposed=kind==='clay'||kind==='farmRoof'||kind==='granite'||(outside&&kind==='rock');
+  const deposit=kind==='clay'?accumulation.replace('slope.y','abs(slope.y)'):accumulation;
+  const weathered=exposed||kind==='grounds'||kind==='foliage';
+  const pattern=(finishes[kind]||code)+(exposed?deposit:kind==='foliage'?winterLeaves:'');
+  if(weathered)uniforms={...uniforms,...surfaceWeather};
   material.onBeforeCompile=shader=>{
     shader.uniforms.uGrain={value:surfaceMap()};
     Object.assign(shader.uniforms,uniforms);
@@ -157,10 +204,14 @@ export function finish(material,kind='',outside=false,uniforms={},code=''){
       #endif
       vSite=(modelMatrix*sitePoint).xyz;
       #include <project_vertex>`);
-    shader.fragmentShader=vary+'uniform sampler2D uGrain;\n'+
+    shader.fragmentShader=vary+roomLengths+'uniform sampler2D uGrain;\n'+
       Object.keys(uniforms).map(key=>'uniform '+(uniforms[key].value?.isTexture?'sampler2D':'float')+' '+key+';\n').join('')+
       shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+pattern)
+        .replace('#include <fog_fragment>',roomFog)
         .replace('#include <lights_fragment_begin>',outside?outdoors:kind==='door'?windowLight:indoors);
+    if(exposed||kind==='grounds')shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor=mix(roughnessFactor,.34,uWet*(1.-uSnow)*.78);`);
   };
   material.customProgramCacheKey=()=>`olof:${kind}:${outside}`;
   return material;

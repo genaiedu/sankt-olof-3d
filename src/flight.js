@@ -161,10 +161,16 @@ const CAPTIONS=[
   const i=Math.floor(mark);
   return {at:times[i]+(mark-i)*FLIGHT_STOPS[i].seconds,title,text};
 });
-export function flightCaption(leg,seconds){
+export function flightCaption(leg,seconds,live=false,snow=0){
   const i=CAPTIONS.findLastIndex(c=>c.at<=seconds);
   const {at,title,text}=CAPTIONS[Math.max(0,i)];
   const end=CAPTIONS[i+1]?.at??FLIGHT_DURATION;
   const opacity=MathUtils.smoothstep(Math.min(i<=0?1:seconds-at,end-seconds),0,.62);
+  if(live){
+    if(title==='Sankt Olof am Abend')return {title:'Zurück nach Sankt Olof',text,opacity};
+    if(title==='Das Langhaus bei Nacht')return {title:'Im Langhaus',text,opacity};
+    if(title==='Morgengrauen')return {title:'Auf dem Kirchhof',text:'Der Rundflug endet vor der Westtür.',opacity};
+  }
+  if(title==='Die roten Dächer'&&snow>.1)return {title:'Die Dachlandschaft',text,opacity};
   return {title,text,opacity};
 }

@@ -7,6 +7,12 @@ export class AlphaAwareSSAOPass extends SSAOPass {
   constructor(...args) {
     super(...args);
     this.cutoutMaterials = new Map();
+    // Otherwise the post-process draws dark silhouettes on distant fog.
+    const shader=this.ssaoMaterial;
+    shader.uniforms.mistDensity={value:0};
+    shader.fragmentShader='uniform float mistDensity;\n'+shader.fragmentShader.replace(
+      '1.0 - occlusion', '1.0 - occlusion * exp(-mistDensity*mistDensity*viewZ*viewZ)'
+    );
   }
 
   normalFor(source) {

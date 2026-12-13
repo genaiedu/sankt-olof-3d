@@ -51,15 +51,26 @@
       <div id="viewport" tabindex="0" aria-label="3D-Ansicht. Im Film mit Leertaste pausieren, mit M die Musik und mit T die Titel umschalten und mit F zum Vollbild wechseln. Mit Ziehen umsehen. Im Gehmodus: oben und unten gehen vor und zurück, links und rechts drehen. Escape gibt die Maus frei."></div>
       <div class="stage-top"><span class="view-label" id="view-label">Drohnenflug · Sankt Olof</span><button class="badge" id="flight-sources">Rekonstruktion · angenähert</button></div>
       <details class="time-controls" id="time-controls">
-        <summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg><span>Uhrzeit &amp; Licht</span><output id="clock-label">14:00</output></summary>
+        <summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg><span id="weather-title">Wetter &amp; Zeit</span><output id="clock-label">14:00</output></summary>
         <div class="time-body">
+          <section class="weather-section" aria-label="Wetter in Sankt Olof">
+            <button type="button" id="local-weather" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>
+              <span aria-live="polite"><strong id="weather-value">Jetzt in Sankt Olof</strong><small id="weather-status">Aktuelles Wetter und Ortszeit übernehmen</small></span>
+            </button>
+            <button id="weather-retry" type="button" hidden>Erneut versuchen</button>
+            <div id="weather-presets" role="group" aria-label="Wetter wählen"></div>
+            <p class="weather-source">Wettermodell von <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a><br><span class="weather-info">Beim Abruf erhält der Dienst deine IP-Adresse. Abgefragt wird nur der Ort der Kirche.</span><span class="weather-current">Als 3D-Szene nachgebildet. Aktualisierung alle 15 Minuten. „Film“ beendet den Abruf.</span></p>
+          </section>
+          <div class="simulation-time">
           <div class="time-heading"><span id="light-phase">Tag</span><label>Ortszeit<input id="clock-input" type="time" value="14:00"></label></div>
           <label class="sr-only" for="time">Uhrzeit des Tages in Minuten</label><input id="time" type="range" min="0" max="1439" step="1" value="840">
           <div class="time-ticks" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24 Uhr</span></div>
           <div class="sky-presets" role="group" aria-label="Lichtzeit wählen"><button data-sky="dawn">Aufgang</button><button data-sky="day">Tag</button><button data-sky="sunset">Untergang</button><button data-sky="night">Nacht</button></div>
           <label class="date-label" for="date">Datum<input id="date" type="date" min="2000-01-01" max="2099-12-31" value="2026-05-10"></label>
           <div class="timelapse"><button id="time-play" aria-pressed="false">Zeitraffer starten</button><label class="sr-only" for="time-speed">Geschwindigkeit des Zeitraffers</label><select id="time-speed" aria-label="Geschwindigkeit"><option value="4" selected>24 h in 2 Flügen · 6 min</option><option value="1.2">24 h in 20 min</option><option value="6">24 h in 4 min</option><option value="12">24 h in 2 min</option><option value="24">24 h in 1 min</option></select></div>
-          <p class="tour-time-note">Während der beiden Rundflüge folgt die Uhr der Flugzeit: zusammen genau 24 Stunden. In der freien Erkundung kannst du sie selbst einstellen.</p>
+          </div>
+          <p class="tour-time-note">Die zwei Rundflüge zeigen 24 Stunden. Beim freien Erkunden kannst du die Uhr stellen.</p>
           <p id="sun-events">Sonnenstand wird berechnet …</p>
           <p id="moon-info" class="moon-info"></p>
         </div>

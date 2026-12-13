@@ -9,10 +9,13 @@ const noise=`float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758
 
 export class Atmosphere {
   constructor(scene,renderer) {
+    this.clearHaze=new THREE.Color();this.mistColor=new THREE.Color();
+    this.dayMist=new THREE.Color('#bec6c8');this.nightMist=new THREE.Color('#263141');
+    this.direct=1;this.overcast=0;this.cloudDrift=new THREE.Vector2();
     this.scene=scene;this.renderer=renderer;this.inside=false;this.elapsed=0;this.day=1;this.sunDirection=new THREE.Vector3();this.moonDirection=new THREE.Vector3();
     this.sky=new Sky();this.sky.scale.setScalar(1100);this.sky.name='Atmosphäre · Tag, Dämmerung, Nacht';this.sky.material.toneMapped=true;this.sky.renderOrder=10;
-    Object.assign(this.sky.material.uniforms,{nightAmount:{value:0},cloudTime:{value:0},hazeColor:{value:scene.fog.color}});
-    this.sky.material.fragmentShader='uniform vec3 hazeColor;uniform float nightAmount;uniform float cloudTime;'+noise+this.sky.material.fragmentShader;
+    Object.assign(this.sky.material.uniforms,{nightAmount:{value:0},cloudShift:{value:this.cloudDrift},cloudCover:{value:.4},mist:{value:0},hazeColor:{value:scene.fog.color}});
+    this.sky.material.fragmentShader='uniform vec3 hazeColor;uniform float nightAmount;uniform vec2 cloudShift;uniform float cloudCover,mist;'+noise+this.sky.material.fragmentShader;
     this.sky.material.fragmentShader=this.sky.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );',`
       vec3 nightSky=mix(vec3(.026,.039,.068),vec3(.0018,.004,.013),smoothstep(0.,.75,direction.y));
       vec3 blueSky=mix(vec3(.39,.55,.72),vec3(.038,.169,.38),pow(clamp(direction.y,0.,1.),.35));
@@ -22,10 +25,11 @@ export class Atmosphere {
       retColor=mix(retColor*.5,blueSky,.82*(1.-smoothstep(.97,.9996,cosTheta)));
       retColor=mix(retColor,nightSky,nightAmount);
       vec2 plane=direction.xz/max(direction.y+.078,.078);
-      vec2 cloudP=plane*1.25+vec2(cloudTime*.005,cloudTime*.001);
+      vec2 cloudP=plane*1.25+cloudShift;
       float body=fbm(cloudP), wisps=fbm(cloudP*4.74+body*.71);
       float mass=body+.28*(wisps-.49);
-      float clouds=smoothstep(.444,.641,mass)*smoothstep(.007,.16,direction.y);
+      float threshold=.444+(.4-cloudCover)*.61;
+      float clouds=smoothstep(threshold,threshold+.197,mass)*smoothstep(.007,.16,direction.y);
       float silver=pow(max(0.,cosTheta),13.);
       float edge=clamp(3.2*(mass-fbm(cloudP+vSunDirection.xz*.19))+.62,0.,1.);
       vec3 cloudLight=mix(vec3(.29,.335,.428),vec3(1.12,1.095,1.035),edge);
@@ -35,7 +39,11 @@ export class Atmosphere {
       cloudLight+=vec3(.92,.615,.34)*silver*edge;
       cloudLight=mix(cloudLight,vec3(.017,.024,.044),nightAmount);
       retColor=mix(retColor,cloudLight,clouds*.92);
-      retColor=mix(hazeColor,retColor,smoothstep(-.018,.16,direction.y));
+      float sheet=smoothstep(.57,.98,cloudCover);
+      vec3 grey=mix(vec3(.48,.57,.67),vec3(.006,.011,.021),nightAmount);
+      vec3 stratus=grey*(.46+.84*body+.39*wisps+.06*edge);
+      retColor=mix(retColor,stratus,sheet);
+      retColor=mix(hazeColor,retColor,smoothstep(-.018,.16+mist*.3,direction.y)*(1.-.91*mist));
       gl_FragColor=vec4(retColor,1.);
     `);
     this.sky.material.uniforms.turbidity.value=3.1;this.sky.material.uniforms.rayleigh.value=2.1;this.sky.material.uniforms.mieCoefficient.value=.005;this.sky.material.uniforms.mieDirectionalG.value=.82;
@@ -66,6 +74,7 @@ export class Atmosphere {
       this.sun.color.set('#a6c4ef');
       this.sun.intensity=this.night*.24*v.illumination.fraction*smooth(-.01,.2,this.moonDirection.y);
     }
+    this.clearPower=this.sun.intensity;
     this.sun.shadow.needsUpdate=this.sun.intensity>0||!this.sun.shadow.map;
     this.moon.material.uniforms.sunlight.value.copy(this.sunDirection);this.moon.material.uniforms.visibleStrength.value=.45+.55*(1-this.day);
     this.moon.visible=this.moonDirection.y>-.015;
@@ -73,18 +82,33 @@ export class Atmosphere {
     const axis=new THREE.Vector3(0,Math.sin(55.63489*Math.PI/180),-Math.cos(55.63489*Math.PI/180));this.stars.quaternion.setFromAxisAngle(axis,v.instant.valueOf()/86164090.5*Math.PI*2);
     this.scene.fog.color.set('#adc1cc').lerp(new THREE.Color('#172239'),1-this.day);
     if(this.sunDirection.y<.12&&this.sunDirection.y>-.18)this.scene.fog.color.lerp(new THREE.Color('#df9e7a'),smooth(-.18,-.02,this.sunDirection.y)*(1-smooth(-.02,.12,this.sunDirection.y))*.55);
+    this.clearHaze.copy(this.scene.fog.color);
     this.applyInterior(this.inside);
     return v;
+  }
+  applyWeather(w,dt) {
+    const u=this.sky.material.uniforms;
+    u.cloudCover.value=w.cloud;u.mist.value=w.fog;
+    this.cloudDrift.x-=w.windX*dt*.0022;this.cloudDrift.y-=w.windZ*dt*.0022;
+    this.overcast=smooth(.42,.99,w.cloud);
+    this.direct=(1-this.overcast*.97)*(1-.9*w.fog);
+    this.sun.intensity=this.clearPower*this.direct;
+    this.stars.material.uniforms.night.value=this.night*.9*this.direct;
+    this.moon.visible=this.moonDirection.y>-.015&&this.direct>.12;
+    this.moon.material.uniforms.visibleStrength.value=(.45+.55*(1-this.day))*this.direct;
+    this.mistColor.copy(this.nightMist).lerp(this.dayMist,this.day);
+    this.scene.fog.color.copy(this.clearHaze).lerp(this.mistColor,Math.max(w.fog,this.overcast*.74));
   }
   applyInterior(inside) {
     this.inside=inside;const d=this.day,light=interiorLightValues(d,Number(inside));
     this.scene.environmentIntensity=light.environment;
-    this.hemi.intensity=light.hemisphere;
+    this.hemi.intensity=light.hemisphere*(1+this.overcast*d*.48);
     this.hemi.color.set('#7292bd').lerp(new THREE.Color('#d4e6f3'),d);this.hemi.groundColor.set('#1b2430').lerp(new THREE.Color('#aca081'),d);
+    this.hemi.color.lerp(this.mistColor,this.overcast*.52);
     this.renderer.toneMappingExposure=light.exposure;
   }
   tick(dt,camera) {
-    this.elapsed+=dt;this.sky.position.copy(camera.position);this.sky.material.uniforms.cloudTime.value=this.elapsed;
+    this.elapsed+=dt;this.sky.position.copy(camera.position);
     this.moon.position.copy(camera.position).addScaledVector(this.moonDirection,800);this.stars.position.copy(camera.position);
     this.stars.material.uniforms.pixelRatio.value=this.renderer.getPixelRatio();
   }
