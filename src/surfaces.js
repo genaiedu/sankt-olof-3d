@@ -35,7 +35,15 @@ function surfaceMap(){
 // Opaque walls cannot transmit the interior lamps. Restrict their contribution
 // to the actual nave, porch and chancel. The threshold returns still catch light.
 const lamps=THREE.ShaderChunk.lights_fragment_begin;
-const indoors=lamps.replace('PointLight pointLight;',`
+// The seven 12 m window sources represent broad apertures. Limit the
+// inverse-square peak at the adjacent mullions without dimming the nave.
+const windowLight=lamps.replace('getPointLightInfo( pointLight, geometryPosition, directLight );',`
+    getPointLightInfo( pointLight, geometryPosition, directLight );
+    if(pointLight.distance==12.0){
+      vec3 delta=pointLight.position-geometryPosition;
+      directLight.color*=smoothstep(0.,2.8,dot(delta,delta));
+    }`);
+const indoors=windowLight.replace('PointLight pointLight;',`
   vec3 room=vSite;
   if ((room.x > -10.14 && room.x < 8.16 && abs(room.z)<6.13 && room.y<7.68)
     ||(room.x > 8.0 && room.x < 21.1 && abs(room.z)<3.12 && room.y<(room.x<16.0?5.98:4.39))
@@ -152,7 +160,7 @@ export function finish(material,kind='',outside=false,uniforms={},code=''){
     shader.fragmentShader=vary+'uniform sampler2D uGrain;\n'+
       Object.keys(uniforms).map(key=>'uniform '+(uniforms[key].value?.isTexture?'sampler2D':'float')+' '+key+';\n').join('')+
       shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+pattern)
-        .replace('#include <lights_fragment_begin>',outside?outdoors:indoors);
+        .replace('#include <lights_fragment_begin>',outside?outdoors:kind==='door'?windowLight:indoors);
   };
   material.customProgramCacheKey=()=>`olof:${kind}:${outside}`;
   return material;

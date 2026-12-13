@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {windowGlass} from './glazing.js';
 
 // Arch halves are true circular arcs. Uniform angular spacing keeps the
 // first course tangent to the jamb and preserves the pointed apex.
@@ -116,7 +117,7 @@ export function rebuildOpenings(model,group,batch){
       materials.plaster=o.material;
       filterParts(o,retired);
     }else if(name==='Fensterglas'){
-      materials.glass=o.material;o.visible=false;
+      o.visible=false;
     }else if(name.includes('Vertiefungen')){
       filterParts(o,(lo,hi)=>hi.x<-10);
     }else if(name.startsWith('Rote Dachziegel')){
@@ -212,7 +213,9 @@ export function rebuildOpenings(model,group,batch){
     reveal(path,-half,half);
     if(window){
       pier(x-r,x+r,0,base);cap(x-r,x+r,base);
-      span(glass,path,base,0,1,false);
+      // Orient the whole window outward for the inside/outside reflection.
+      const outward=cross?(plane===2||plane===21?-1:1):Math.sign(plane);
+      span(glass,path,base,0,outward,false);
     }
     for(const side of [-1,1]){
       span(wall,path,ceiling,side*half,side,true);
@@ -254,5 +257,6 @@ export function rebuildOpenings(model,group,batch){
   section('z',12,-4,2,4.42,[[-1,1.05,0,3.5,'portal']]);
   wall.finish(group,'Mauerwerk und Bogenlaibungen',materials.plaster);
   trim.finish(group,'Bogenprofile und Maßwerk',materials.plaster);
-  glass.finish(group,'Gewölbte Fensteröffnungen',materials.glass,false);
+  const panes=glass.finish(group,'Gewölbte Fensteröffnungen',windowGlass(),false);
+  panes.receiveShadow=false;panes.userData.noOcclusion=true;panes.renderOrder=1;
 }

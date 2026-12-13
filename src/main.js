@@ -18,6 +18,7 @@ import { Atmosphere } from './atmosphere.js';
 import { restoreMaterials } from './surfaces.js';
 import { organView, deskView, fontView } from './instruments.js';
 import { pulpitView } from './pulpit.js';
+import { buildPortals } from './portals.js';
 import { detailChurch } from './architecture.js';
 import { fittedCollisions } from './fittings.js';
 import { Vegetation } from './vegetation.js';
@@ -69,6 +70,7 @@ async function goPhotos(){
   if($('sources-dialog').open)$('sources-dialog').close();pauseScene();$('photographs').scrollIntoView({block:'start',behavior:'instant'});$('photo-toggle').focus({preventScroll:true});
 }
 
+let portals,panes;
 let renderer,scene,camera,controls,model,sun,hemi,pmrem,clock,composer,ao,bloom,soften,atmosphere,vegetation;
 let ready=false,mode='orbit',place='overview',yaw=0,pitch=0,indoors=false,frameCount=0,lastStats=0;
 let playing=false,skyMinute=-1,turnVelocity=0,timeElapsed=0,interiorBlend=0;
@@ -117,9 +119,9 @@ const stations={
   nave:{label:'Im Langhaus',pos:[-7,1.66,3],look:[12,2.4,0],tag:'Der Kirchenraum',title:'Zwei Schiffe. Ein Raum.',text:'Das im 15. Jahrhundert hinzugefügte Langhaus hat zwei Schiffe. Pfeiler tragen die Gewölbe. Ihre Bemalung ist hier ornamental angenähert; genaue Motive lassen sich in den Fotografien prüfen.'},
   choir:{label:'Im Chor',pos:[10.94,1.66,0],look:[15,2.34,0],tag:'Der Hochaltar',title:'Der Flügelaltar',text:'Im Mittelschrein drängen sich die Menschen unter den drei Kreuzen. Auf den beiden Seitenflügeln stehen je acht Figuren in zwei Reihen. Der Altar entstand um die Mitte des 15. Jahrhunderts.'},
   altarbild:{label:'Die Kreuzigung',pos:[12.64,1.66,0],look:[15.04,2.67,0],tag:'Im Mittelschrein',title:'Die Kreuzigung',text:'Im Zentrum steht das Kreuz Christi. Die beiden kleineren Kreuze ragen links und rechts über die Figurengruppen hinaus. Der blaue Grund hebt die vergoldeten Bögen und die farbigen Gewänder hervor.'},
-  portal:{label:'Vor dem Südportal',pos:[-1.42,1.66,16.75],look:[-1,1.78,12],tag:'Südportal',title:'Unter dem Glockengiebel',text:'Mehrere gestaffelte Spitzbögen rahmen den Eingang. Durch die offenen Türen blickt man quer durch die Vorhalle bis ins Langhaus.'},
-  vorhalle:{label:'In der Vorhalle',pos:[-.67,1.66,10.26],look:[-1,1.68,6],tag:'Am Südportal',title:'Vom Kirchhof ins Langhaus',text:'Die Vorhalle verbindet den Kirchhof mit dem südlichen Schiff. Hinter dem inneren Spitzbogen öffnet sich der Blick zu den beiden Mittelpfeilern.'},
-  westportal:{label:'Vor dem Westportal',pos:[-14.6,1.66,.35],look:[-10,1.74,0],tag:'Auf dem Kirchhof',title:'Das Westportal',text:'Durch das Westportal blickt man entlang der Mittelachse der Kirche. Die beiden Pfeiler teilen das Langhaus in zwei Schiffe.'},
+  portal:{label:'Vor dem Südportal',pos:[-1.42,1.66,16.75],look:[-1,1.78,12],tag:'Südportal',title:'Unter dem Glockengiebel',text:'Mehrere gestaffelte Spitzbögen rahmen den Eingang. Beim Näherkommen öffnen sich die beiden Türflügel zur Vorhalle.'},
+  vorhalle:{label:'In der Vorhalle',pos:[-.67,1.66,10.26],look:[-1,1.68,6],tag:'Am Südportal',title:'Vom Kirchhof ins Langhaus',text:'Die Vorhalle verbindet den Kirchhof mit dem südlichen Schiff. Gehe auf die innere Tür zu, um ins Langhaus zu gelangen.'},
+  westportal:{label:'Vor dem Westportal',pos:[-14.6,1.66,.35],look:[-10,1.74,0],tag:'Auf dem Kirchhof',title:'Das Westportal',text:'Unter dem Spitzbogen schließt die Holztür rund ab. Wenn du auf sie zugehst, gibt sie den Blick ins Langhaus frei.'},
   westgiebel:{label:'Am Westgiebel',pos:[-21.15,11.86,-1.62],look:[-10.23,10.47,.05],tag:'Über dem Westportal',title:'Acht Spitzbogennischen',text:'In den beiden breiten Mittelfeldern sitzen je zwei kleine Spitzbögen unter einer runden Blende. Nur das linke Feld hat ein kleines Fenster.'},
   giebel:{label:'Am Glockengiebel',pos:[2.45,10.75,28.2],look:[-1,9.35,12.2],tag:'Südportal',title:'Die Öffnung im Giebel.',text:'Hinter dem Spitzbogen sitzen zwei Felder aus Holzlamellen. Darüber ist ein rundes Ornament zu erkennen. Die kleineren Bögen daneben sind Nischen im Mauerwerk.'},
   kanzel:{label:'An der Kanzel',...pulpitView,tag:'Am Chorbogen',title:'Die Kanzel',text:'Über den Aufgang an der Wand gelangt man in den Kanzelkorb. Zwischen den hellen Pilastern stehen vergoldete Figuren in Bogennischen. Der breite Schalldeckel darüber lenkt die Stimme ins Langhaus.'},
@@ -142,7 +144,7 @@ function applyQuality() {
   if(vegetation)vegetation.setQuality(low);
   for(const [i,l] of nightLights.entries()){
     l.castShadow=!low&&i<3;
-    // These lights and the masonry never move. Reuse the six cube faces.
+    // Reuse the six shadow faces between changes to the doors.
     l.shadow.intensity=i===2?.44:.59;
     l.shadow.autoUpdate=false;l.shadow.needsUpdate=true;
   }
@@ -152,6 +154,7 @@ function applyQuality() {
 function applyLight() {
   if(!atmosphere)return;
   const values=atmosphere.setTime(prefs.date,prefs.time);skyMinute=Math.floor(prefs.time);
+  if(panes)panes.uniforms.daylight.value=atmosphere.day;
   $('clock-label').textContent=clockText(prefs.time);$('clock-input').value=clockText(prefs.time);$('time').value=Math.floor(prefs.time);$('date').value=prefs.date;
   const events=solarEvents(prefs.date);$('sun-events').textContent=`Aufgang ${clockText(events.sunrise)} · Untergang ${clockText(events.sunset)} · Ortszeit Sankt Olof`;
   const phase=values.sun.altitude>.09?'Tag':values.sun.altitude>-.10?'Dämmerung':'Nacht';
@@ -184,7 +187,7 @@ function insideBuilding(p) {
   return (p.x>-10.2&&p.x<8.3&&Math.abs(p.z)<6.3)||(p.x>=8&&p.x<21.3&&Math.abs(p.z)<3.3)||(p.x>-4.3&&p.x<2.3&&p.z>=6&&p.z<12.4);
 }
 function blocked(x,z) {
-  return pointBlocked(x,z,colliders);
+  return pointBlocked(x,z,colliders)||portals.blocks(x,z);
 }
 function setLook(look) {camera.lookAt(...look);yaw=camera.rotation.y;pitch=camera.rotation.x;}
 function frameLens(){
@@ -212,6 +215,7 @@ function frameLens(){
   if(Math.abs(camera.fov-target)>.0001){camera.fov=target;camera.updateProjectionMatrix();}
 }
 function setMode(next) {
+  if(next!=='flight')portals?.flight(0);
   if(mode==='flight'&&next!=='flight'){flightPaused=true;pauseTime();match=null;showComparison?.(null);}
   mode=next;musicButton.hidden=next!=='flight'||!music;showControls();if(controls)controls.enabled=next==='orbit';clearInput();document.body.classList.toggle('tour-view',next==='flight');document.body.classList.remove('explore-view');$('free-intro').hidden=true;
   for(const id of ['time','clock-input','date','time-play','time-speed'])$(id).disabled=next==='flight';for(const b of document.querySelectorAll('[data-sky]'))b.disabled=next==='flight';
@@ -230,6 +234,7 @@ function updateFlight(dt){
     $('view-label').textContent='Fotofilm · 3D auf diesem Gerät nicht verfügbar';
   }else{
     const frame=sampleFlight(flightTime,camera.aspect);camera.position.copy(frame.position);setLook(frame.look.toArray());
+    portals.flight(flightTime);
     match=frame.comparison;showComparison?.(match);
     const clockFrame=flightClock(flightStartDate,flightTime);prefs.time=clockFrame.time;const dateChanged=prefs.date!==clockFrame.date;prefs.date=clockFrame.date;if(dateChanged||Math.floor(prefs.time)!==skyMinute)applyLight();
     $('view-label').textContent=`Rundflug ${frame.flight} von 2 · Sankt Olof`;
@@ -360,9 +365,10 @@ function stepWalk(dt) {
   if(f||turn)$('reticle').hidden=false;
   if(f||turn)stage.classList.remove('detail-clear');
   const steering=steeringStep(yaw,turnVelocity,turn,dt);yaw=steering.yaw;turnVelocity=steering.velocity;camera.rotation.set(pitch,yaw,0,'YXZ');
+  const speed=(keys.has('ShiftLeft')||keys.has('ShiftRight')?3.4:2.1)*dt;
+  move.set(-Math.sin(yaw),0,-Math.cos(yaw)).multiplyScalar(speed*f);
+  portals.walk(camera.position,move,dt);
   if(f){
-    const speed=(keys.has('ShiftLeft')||keys.has('ShiftRight')?3.4:2.1)*dt;
-    move.set(-Math.sin(yaw),0,-Math.cos(yaw)).multiplyScalar(speed*f);
     // Separate axes allow sliding along walls; small substeps prevent tunnelling.
     const n=Math.max(1,Math.ceil(move.length()/.08));
     for(let i=0;i<n;i++){if(!blocked(camera.position.x+move.x/n,camera.position.z))camera.position.x+=move.x/n;if(!blocked(camera.position.x,camera.position.z+move.z/n))camera.position.z+=move.z/n;}
@@ -457,7 +463,15 @@ async function init(){
     const [gltf,landscape,photos]=await Promise.all([churchPromise,landscapePromise,photoMaps,collisionPromise,environmentPromise]);
     model=gltf.scene;
     restoreMaterials(model,renderer);
-    detailChurch(model,photos);
+    const details=detailChurch(model,photos);
+    panes=details.getObjectByName('Gewölbte Fensteröffnungen').material;
+    panes.uniforms.daylight.value=atmosphere.day;
+    portals=buildPortals(details,()=>{
+      sun.shadow.needsUpdate=true;
+      if(atmosphere.day<1){
+        for(const light of nightLights.slice(0,2))if(light.castShadow)light.shadow.needsUpdate=true;
+      }
+    });
     scene.add(model);
     interiorFX=sanctuaryLight(scene,model,windowLights);
     vegetation=new Vegetation(scene,landscape,model,lowQuality());

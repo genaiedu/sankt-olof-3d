@@ -1,3 +1,5 @@
+import {buildPortals} from '../src/portals.js';
+import {pointBlocked} from '../src/navigation.js';
 import {porchTree} from '../src/porch-tree.js';
 import {porchBranches} from '../src/vegetation.js';
 import {groundHeight} from '../src/grounds.js';
@@ -376,6 +378,93 @@ test('reconstructed GLB with portals, vaults, furnishings and bell gable',async 
       }
     }
     ray.far=3;
+  });
+  await t.test('all fourteen apertures have a single clear pane facing the churchyard',()=>{
+    const glass=added.getObjectByName('Gewölbte Fensteröffnungen');
+    assert(glass.material.transparent&&!glass.material.depthWrite&&glass.userData.noOcclusion);
+    assert(!glass.castShadow&&!glass.receiveShadow);
+    const windows=[[-10,3,4.2,-1,0],[-10,-3,4.2,-1,0],[-4,10.3,1.9,-1,0],
+      [2,8,2.2,1,0],[21,0,1.6,1,0]];
+    for(const x of [-7,-1,5,10.1,14])for(const s of [-1,1]){
+      if(x!==-1||s<0)windows.push([x,s*(x<8?6:3),x<8?2.1:1.7,0,s]);
+    }
+    assert.equal(windows.length,14);
+    for(const [x,z,base,dx,dz] of windows){
+      const out=new Vector3(dx,0,dz);
+      // Start inside the reveal to avoid the organ behind the west window.
+      const p=new Vector3(x-.43*dx+.223*Math.abs(dz),base+.57,z-.43*dz+.223*Math.abs(dx));
+      ray.set(p,out);ray.far=.86;
+      const hits=ray.intersectObject(model,true).filter(h=>h.object.visible);
+      assert.equal(hits.length,1,'no opaque infill at '+[x,z]);
+      assert.equal(hits[0].object,glass);
+      assert(hits[0].face.normal.dot(out)>.999);
+    }
+    ray.far=3;
+  });
+  const doors=buildPortals(added);
+  const gates=[['Westportal',.9,3.15,80.25,344],['Vorhalle',1,3.2,151.6,245.5],['Südportal',1.05,3.5,158.3,238.9]];
+  await t.test('closed leaves, stops and plaster seal the pointed heads from both sides',()=>{
+    doors.flight(0);
+    model.updateMatrixWorld(true);
+    for(const [id,r,top,...passes] of gates){
+      const gate=added.getObjectByName(id);
+      for(const side of [-1,1]){
+        const dir=new Vector3(0,0,-side).applyQuaternion(gate.quaternion);
+        function through(u,y){
+          ray.set(gate.localToWorld(new Vector3(u,y,side*1.35)),dir);
+          return ray.intersectObject(gate,true)[0];
+        }
+        for(const f of [-.97,-.86,-.72,-.44,-.13,0,.13,.44,.72,.86,.97]){
+          const crown=top-1.3*r+r*Math.sqrt(1.345**2-(Math.abs(f)+.345)**2);
+          for(let y=.04;y<crown;y+=.071)assert(through(f*r,y),id+' leaks at '+[f*r,y]);
+          assert(through(f*r,crown-.01),id+' leaks at the top');
+        }
+        assert.equal(through(0,top-.10).object.name,'Verputztes Bogenfeld');
+        for(const time of passes){
+          doors.flight(time);gate.updateMatrixWorld(true);
+          for(const u of [-.42,0,.42])assert(!through(u,1.85),id+' clear at '+time);
+          assert(through(0,top-.10));
+        }
+        doors.flight(0);gate.updateMatrixWorld(true);
+      }
+    }
+  });
+  await t.test('all six passages stay clear, time jumps and pauses preserve the door angles',()=>{
+    const west=added.getObjectByName('Westportal').getObjectByName('Linker Flügel');
+    doors.flight(77);
+    const angle=west.rotation.y;
+    assert(angle<0&&angle>-Math.PI/2);
+    for(const time of [77,78,79,240,77,77])doors.flight(time);
+    assert.equal(west.rotation.y,angle);
+    for(let i=0;i<=FLIGHT_DURATION*40;i++){
+      const time=i/40,{position:p}=sampleFlight(time);
+      doors.flight(time);
+      if(p.y<3)assert(!doors.blocks(p.x,p.z),'camera hits leaf at '+time);
+    }
+    for(const [id] of gates)assert(Math.abs(added.getObjectByName(id).getObjectByName('Rechter Flügel').rotation.y)<1e-8);
+  });
+  await t.test('walking opens the nearest door on approach, holds it and closes after exit',()=>{
+    for(const [id] of gates)for(const side of [-1,1]){
+      doors.flight(0);
+      const gate=added.getObjectByName(id);
+      const at=d=>gate.localToWorld(new Vector3(0,1.66,.26+side*d));
+      const blocked=p=>doors.blocks(p.x,p.z);
+      const drive=new Vector3(0,0,-side*.105).applyQuaternion(gate.quaternion);
+      const idle=new Vector3();
+      doors.walk(at(1.2),idle,1.8);
+      assert(blocked(at(0)),id+' stays closed at rest');
+      for(let i=0;i<32;i++)doors.walk(at(4-i*.105),drive,.05);
+      for(let i=0;i<45;i++)doors.walk(at(0),idle,.05);
+      assert(!blocked(at(0)),id+' holds while standing in doorway');
+      for(let i=0;i<40;i++)doors.walk(at(-3),idle,.05);
+      assert(blocked(at(0)),id+' closes after passage');
+    }
+    const p=sampleFlight(FLIGHT_DURATION).position,step=new Vector3(.105,0,0);
+    for(let i=0;i<30;i++){
+      doors.walk(p,step,.05);
+      if(!doors.blocks(p.x+step.x,p.z)&&!pointBlocked(p.x+step.x,p.z,boxes))p.add(step);
+    }
+    assert(p.x>-10,'walk straight into the nave from the last film frame');
   });
   assert(flightBlocked(new Vector3(.1,.8,0),boxes));
 });

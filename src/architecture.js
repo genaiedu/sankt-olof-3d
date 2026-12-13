@@ -64,7 +64,7 @@ export function detailChurch(model,photos=[]){
   const mat=(color,kind,roughness=.86,metalness=0)=>finish(new THREE.MeshStandardMaterial({color,roughness,metalness}),kind);
   const pipe=mat('#4b4943','',.46,.48),oak=mat('#67402b','timber'),lime=mat('#e2dbca','lime'),
     stone=mat('#a39988','rock'),dark=mat('#403b32','timber'),paint=mat('#37504c','timber'),
-    gold=mat('#bd9354','',.38,.67),ivory=mat('#bfb395','timber'),bronze=mat('#56402d','',.57,.52);
+    ivory=mat('#bfb395','timber');
   const box=(m,...p)=>batch.add('Profile und Beschläge','box',m,...p);
   const rod=(m,...p)=>batch.add('Metallarbeiten','rod',m,...p);
 
@@ -104,7 +104,7 @@ export function detailChurch(model,photos=[]){
     const face=new THREE.Mesh(g,m);face.castShadow=face.receiveShadow=true;group.add(face);
   }
 
-  // Stone thresholds, open leaves recessed along the jambs and strap hinges.
+  // The door leaves and shaped heads are installed separately in portals.js.
   function portal(x,z,dir,width){
     const at=(u,y,v)=>[x+Math.cos(dir)*u+Math.sin(dir)*v,y,z-Math.sin(dir)*u+Math.cos(dir)*v];
     // Continuous paving from the brick floor to the gravel. Even the joints
@@ -116,13 +116,6 @@ export function detailChurch(model,photos=[]){
         w,.044,length,dir,tilt,0,j?0xf9f6f0:0xffffff);
     }
     for(const s of [-1,1]){
-      const u=s*(width/2-.078);
-      for(let i=0;i<7;i++)box(oak,...at(u,1.022,.262-i*.133),.081,2,.131,dir,0,0,i%3===0?0xeee4d5:0xffffff);
-      for(const h of [.26,1.13,1.81]){
-        box(bronze,...at(u-s*.05,h,-.127),.024,.059,.84,dir);
-        for(let i=0;i<4;i++)batch.add('Türnägel','ball',bronze,...at(u-s*.067,h,.18-i*.19),.032,.032,.032);
-      }
-      box(oak,...at(u,2.043,-.139),.114,.078,.953,dir);
       box(stone,...at(s*(width/2+.24),.135,.31),.44,.27,.25,dir);
     }
   }
