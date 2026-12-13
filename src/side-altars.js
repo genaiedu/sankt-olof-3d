@@ -130,8 +130,10 @@ export function sideAltars(group,batch,photos){
     table(.863,.836);
     box(oak,0,1.006,.195,.606,.142,.368);
     box(oak,0,1.556,.07,.533,.965,.126);
-    image('Anna selbdritt',anna,0,1.534,.136,.494,.913,
-      [[676,571],[1124,530],[1128,1303],[675,1291]],(x,y)=>
+    // The right-hand taper also appears in the foreground of the photo.
+    // Fit the painted panel inside it, leaving the two live candles in 3D.
+    image('Anna selbdritt',anna,0,1.534,.136,.375,.913,
+      [[695,571],[1041,540],[1002,1300],[683,1291]],(x,y)=>
         .008+.079*oval(x,y,821,727,81,104)+.066*oval(x,y,942,764,66,79)
         +.102*oval(x,y,893,886,149,150)+.075*oval(x,y,912,1137,125,175));
     for(const s of [-1,1])candle(.315*s,.928,.646);

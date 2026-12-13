@@ -53,7 +53,7 @@ function glowGeometry(){
   const geo=new BufferGeometry();
   geo.setAttribute('position',new Float32BufferAttribute(vertices,3));
   geo.setAttribute('color',new Float32BufferAttribute(colors,3));
-  geo.setIndex(indices);
+  geo.setIndex(indices);geo.computeVertexNormals();
   return geo;
 }
 

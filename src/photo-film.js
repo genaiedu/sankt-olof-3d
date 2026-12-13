@@ -17,7 +17,7 @@ export const shots=[
   [11,'Der Hochaltar','Der große Flügelaltar entstand um die Mitte des 15. Jahrhunderts.'],
   [12,'Farben am Gewölbe','Die roten und weißen Bänder folgen dem Schwung der Rippen.'],
   [13,'Das Kruzifix','Das dunkle Holz des Kreuzes hebt sich von der hellen Wand ab.'],
-  [2,'Der Glockengiebel','Holzlamellen füllen die große Öffnung über dem Südportal.'],
+  [2,'Die Schallöffnung','Hinter den Holzlamellen über dem Südportal hängen die Glocken.'],
   [0,'Über Sankt Olof','Von oben sieht man die Mauer, die den Kirchhof umschließt.']
 ];
 export function photoFrame(seconds,duration){

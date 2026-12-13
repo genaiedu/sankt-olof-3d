@@ -66,6 +66,12 @@ test('all 25 permanent candles burn day and night, including Advent',()=>{
   assert.equal(choir.count,16);
   assert.equal(nave.count,9);
   assert.equal(glow.count,25);
+  assert.equal(glow.geometry.attributes.normal.count,glow.geometry.attributes.position.count);
+  // Exclude the unlit photographic duplicate behind the real right taper.
+  const anna=model.getObjectByName('Anna selbdritt').geometry.attributes.uv;
+  for(let i=0;i<anna.count;i++){
+    if((1-anna.getY(i))*1920>=1074)assert(anna.getX(i)*1280<1018);
+  }
   for(const name of ['Annenaltar','Marienaltar','Trinitätsaltar','Kanzel','Taufstein']){
     assert.equal(sites.filter(s=>s.name===name).length,name==='Taufstein'?1:2,name);
   }

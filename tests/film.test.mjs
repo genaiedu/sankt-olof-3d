@@ -201,6 +201,25 @@ test('the same film cues reflect the sun in Skåne instead of a fixed start hour
   assert.equal(filmCaptions(localInstant('2026-06-24',1320))(0,182).title,'Sankt Olof am Morgen');
 });
 
+test('the bell chamber is explained when the louvres are in frame, also in the photo film',async()=>{
+  const {shots}=await import('../src/photo-film.js');
+  const check=({title,text})=>{
+    assert.match(title+' '+text,/Schallöffnung/);
+    assert.match(text,/Hinter .*hängen die Glocken/);
+  };
+  for(const start of [localInstant('2026-03-21',960),localInstant('2026-12-13',480)]){
+    const cue=filmCaptions(start);
+    for(const seconds of [169.38,407.52]){
+      const caption=cue(0,seconds);
+      check(caption);
+      assert.equal(caption.opacity,1);
+    }
+    assert.match(cue(0,175).text,/Holzlamellen.*Klang/);
+  }
+  const [,title,text]=shots.find(([id,label])=>id===2&&label==='Die Schallöffnung');
+  check({title,text});
+});
+
 test('titles stay short and stable across a day change for all decorated starts',()=>{
   for(const f of churchYear(2026)){
     for(const minute of [0,450,1320]){
