@@ -182,3 +182,18 @@ Auch zwischen den Zeitmarken folgt die Fahrt der Musik. In leisen Passagen gleit
 Im laufenden Film gleicht die Kamera kleine Zeitabweichungen mit höchstens 3,5 Prozent Tempoänderung aus. Die Musik spielt dabei mit ihrer ursprünglichen Geschwindigkeit weiter. Erst bei einem bewussten Sprung, beim Einstieg oder nach einer längeren Ladeunterbrechung wird die Tonspur bei Bedarf neu ausgerichtet.
 
 Die Pegelkurve in `src/score-levels.json` stammt aus der fertigen Stereomischung. Alle zwei Sekunden wird die mittlere Leistung über sechs Sekunden mit einem Hann-Fenster bestimmt. `src/score-motion.js` glättet und begrenzt den Einfluss auf die Bewegung. Nach einer Änderung der Tonspur erzeugt `node tests/derive-dynamics.mjs` die Kurve mit FFmpeg neu. Bei einer geänderten Komposition müssen auch die musikalischen Zeitmarken in `src/flight.js` neu gesetzt werden.
+
+## Festschmuck und Kirchhof im Jahreslauf
+
+Die beiden siebenarmigen Leuchter gehören zur festen Ausstattung. Die Wahl des Datums wechselt ausschließlich den Festschmuck. Die Blumen, Schleifen, Garben, Gedenklichter und Christbäume sind gestalterische Annäherungen. Die unterschiedlichen Austriebszeiten von Esche und Mehlbeere sind ein Modell für Südschweden. Sie beschreiben keine Beobachtung einzelner Bäume vor Ort.
+
+Die Station „Bäume im Jahreslauf“ zeigt dieselbe Krone zum Beispiel am 5. Juni, 24. Oktober und 19. Januar. Beim Näherkommen ergänzen eigene dreidimensionale Triebe die Baumkronen. Sie sitzen auf den Endpunkten der Zweige. Die Fernansicht verwendet vereinfachte Blüten- und Fruchtstände. Bei Innenaufnahmen entfällt die zusätzliche Nahdarstellung im Freien.
+
+Zum Nachbauen nach `npm ci` die gespeicherte Datei `blender/build_seasons.py` in einer neuen Blender-Standardszene ausführen. Anschließend im Projektordner die Modelle für die Webseite komprimieren und optional die Übersicht anlegen.
+
+```sh
+npx gltf-transform meshopt blender/seasons.raw.glb public/assets/seasons.glb --level high
+node blender/show_seasons.mjs
+```
+
+Die Übersicht `Vorschau/Sankt-Olof-Jahreszeiten.glb` stellt die 20 Teile zum Betrachten in unterschiedlichen Maßstäben nebeneinander. Die Webfassung platziert sie in den vorgesehenen Größen. Die Tests laden die komprimierten Modelle, prüfen beide Kerzenreihen bei allen Festen und wechseln Jahreszeit, Entfernung und Grafikqualität.

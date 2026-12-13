@@ -3,6 +3,7 @@ import {startOptions,feastOptions} from './start.js';
 import {shrineViews} from './side-altars.js';
 import {filmWeather} from './film-weather.js';
 import {installFurnishings,furnishingParts} from './furnishings.js';
+import {seasonParts} from './season-parts.js';
 import {interiorDetail} from './interior-detail.js';
 import {seasonalDisplay} from './festive.js';
 import {decorationLabel,festival} from './church-year.js';
@@ -532,6 +533,7 @@ function loop(){
     display.detail(camera.position,overhead);
     interiorFX(motion,atmosphere,interiorBlend,prefs.quality!=='high',display.advent());
     atmosphere.tick(motion,camera);
+    vegetation.detail?.(camera.position,indoors,zoom);
     vegetation.tick(motion,atmosphere.day,Math.hypot(conditions.windX,conditions.windZ));
     precip(motion,conditions,atmosphere.day,prefs.quality!=='high');
   }
@@ -618,9 +620,12 @@ async function init(){
     const woodwork=loader.loadAsync(asset('furnishings.glb'))
       .then(({scene})=>furnishingParts(scene))
       .catch(error=>{console.warn('Grundausstattung wird verwendet.',error);return null;});
+    const seasons=loader.loadAsync(asset('seasons.glb'))
+      .then(({scene})=>seasonParts(scene))
+      .catch(error=>{console.warn('Vereinfachte Pflanzen und Festdekorationen werden verwendet.',error);return null;});
     const churchPromise=loader.loadAsync(asset('sankt-olof.glb'),e=>{if(e.total){const v=Math.min(90,Math.round(e.loaded/e.total*90));$('progress').value=v;$('load-text').textContent=`Gebäude und Materialien laden … ${v} %`;}});
-    const [gltf,landscape,photos,film,comparisons,furniture]=await Promise.all([
-      churchPromise,landscapePromise,photoMaps,weatherPromise,comparisonPromise,woodwork,collisionPromise,environmentPromise
+    const [gltf,landscape,photos,film,comparisons,furniture,year]=await Promise.all([
+      churchPromise,landscapePromise,photoMaps,weatherPromise,comparisonPromise,woodwork,seasons,collisionPromise,environmentPromise
     ]);
     photoStops=comparisons?.visible??[];
     setFilmStart(filmStart);
@@ -646,10 +651,10 @@ async function init(){
     if(furniture)installFurnishings(details,furniture);
     scene.add(model);
     interiorFX=sanctuaryLight(scene,model,windowLights);
-    vegetation=new Vegetation(scene,landscape,model,lowQuality());
+    vegetation=new Vegetation(scene,landscape,model,lowQuality(),year);
     vegetation.setQuality(lowQuality());
     precip=precipitation(scene,gpu?.rainMaterial);
-    display=seasonalDisplay(scene);
+    display=seasonalDisplay(scene,year);
     weather.tick(0,true);
     applyLight(filmStart);
     if(gpu){

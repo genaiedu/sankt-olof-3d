@@ -22,6 +22,8 @@ export function phenology(date,minutes=0){
   whitebeam.flowers=season(5.65,5.94,6.33,6.76);
   // A few fruits can persist on leafless shoots across the new year.
   whitebeam.fruit=ramp(8.7,9.45)*(1-.84*ramp(10.49,12.95))+.16*(1-ramp(1,2.55));
+  ash.litter=season(9.26,10.36,10.85,12.41);
+  whitebeam.litter=season(10.16,11.38,11.61,12.98);
   const woodland=crown(season(4.32,5.6,10.05,11.53),1-ramp(5,6.7),ramp(9.32,10.78),[3.28,.66,.42]);
   return {ash,whitebeam,woodland,winter:1-season(2.84,5.21,9.25,12.04),
     beds:season(3.49,5.25,9.2,10.8)};

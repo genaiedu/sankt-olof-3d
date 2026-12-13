@@ -1,3 +1,4 @@
+import {seasonDetails} from './season-parts.js';
 import {porchTree} from './porch-tree.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -349,7 +350,7 @@ export function porchBranches(group){
 // Extend the actual exported limbs, not an independent second set of trunks.
 // Each pair of fine shoots grows from the same fork. Flowers and fruit are
 // attached to their ends, so they also work before budburst and after leaf fall.
-function shoots(group,wood){
+function shoots(group,wood,kit){
   const limbs=[],tips=new Map(),clusters={ash:[],whitebeam:[]};
   const up=new THREE.Vector3(0,1,0),o=new THREE.Object3D();
   function branch(a,b,width){
@@ -399,9 +400,9 @@ function shoots(group,wood){
   mesh.name='Feine Winterzweige';mesh.receiveShadow=true;group.add(mesh);
   // Reuse a single small three-dimensional cluster in each draw call.
   function cluster(kind,name,color,size,drop){
-    const parts=Array.from({length:10},(_,i)=>{
+    const parts=Array.from({length:kit?5:10},(_,i)=>{
       const a=i*2.4,d=Math.sqrt(i)*.12;
-      return new THREE.IcosahedronGeometry(.15,0).translate(Math.sin(a)*d,drop*(.28-.52*d),Math.cos(a)*d);
+      return (kit?new THREE.OctahedronGeometry(.195,0):new THREE.IcosahedronGeometry(.15,0)).translate(Math.sin(a)*d,drop*(.28-.52*d),Math.cos(a)*d);
     });
     const mat=finish(new THREE.MeshLambertMaterial({color}),'foliage',true);
     const list=clusters[kind].sort((a,b)=>a.order-b.order);
@@ -422,7 +423,7 @@ function shoots(group,wood){
 }
 
 export class Vegetation{
-  constructor(scene,data,model,low){
+  constructor(scene,data,model,low,kit){
     this.group=new THREE.Group();this.group.name='Kirchhof und Kulturlandschaft';scene.add(this.group);
     this.dusk={value:0};this.wind={value:0};
     let grass;
@@ -430,10 +431,12 @@ export class Vegetation{
     const wood=fitBranches(model,data.trees);
     cemeteryStone(model,data);
     wood.set(porchTree,porchBranches(this.group));
-    const {tips,setBloom}=shoots(this.group,wood);
+    const {tips,setBloom}=shoots(this.group,wood,kit);
     this.setBloom=setBloom;
     data={...data,trees:[...data.trees,porchTree]};
     const plan=createGrounds(this.group,data,grass,this.dusk,low);
+    const extras=seasonDetails(this.group,tips,plan,data,kit);
+    this.detail=extras.detail;this.setTwigs=extras.set;
     this.setWoodland=treeLines(this.group,plan);
     const {shrubs,setBeds}=planting(this.group,plan,data,model);
     this.setBeds=setBeds;
@@ -522,6 +525,7 @@ export class Vegetation{
     surfaceWeather.uWinter.value=winter;
     this.setWoodland(season.woodland);
     this.setBloom(season);
+    this.setTwigs(season,low);
     this.setBeds(season.beds);
     for(const {kind,mesh,setDensity} of this.canopies){
       const {leaves,tint}=season[kind]??{leaves:1,tint:[1-.15*winter,1-.24*winter,1-.08*winter]};

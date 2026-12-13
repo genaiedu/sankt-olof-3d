@@ -12,7 +12,7 @@ const treeX=12.81,trees=[-1.10,1.10];
 
 // Coordinates follow the communion rail, the two stone plinths and the
 // existing mensa. All additions except the firs stand on existing furniture.
-export function festiveGroup({ids,candles,label}){
+export function festiveGroup({ids,candles,label},kit){
   const has=id=>ids.has(id);
   const root=new T.Group();
   root.name='Festschmuck · '+label;
@@ -24,6 +24,7 @@ export function festiveGroup({ids,candles,label}){
     box:()=>new T.BoxGeometry(1,1,1),...seasonalShapes
   };
   function add(kind,color,x,y,z,w,h,d,rotation){
+    if(kind==='leaf'&&kit)kind='Leaf';
     if(!batches.has(kind))batches.set(kind,[]);
     obj.position.set(x,y,z);obj.scale.set(w,h,d);
     if(rotation?.isQuaternion)obj.quaternion.copy(rotation);
@@ -48,6 +49,15 @@ export function festiveGroup({ids,candles,label}){
   }
   // Blossom faces the nave. Stagger the petals in depth for the side views.
   function flower(x,y,z,color,r){
+    if(kit){
+      const kind=has('easter')?'Lily':color===blue?'Cornflower':
+        (has('pentecost')||has('olof')||has('christmas')||has('memorial'))?'Rose':'Daisy';
+      const face=new T.Vector3(-1,.27+.44*Math.abs(sin(x*7+z*4)),.43*sin(z*31+y*5)).normalize();
+      const rot=new T.Quaternion().setFromUnitVectors(up,face);
+      rot.multiply(new T.Quaternion().setFromAxisAngle(up,z*19+x*7));
+      add(kind,color,x,y,z,r,r,r,rot);
+      return;
+    }
     for(let i=0;i<7;i++){
       const a=i*tau/7;
       ball(color,x+.1*r*sin(a),y+.54*r*cos(a),z+.54*r*sin(a),
@@ -56,9 +66,12 @@ export function festiveGroup({ids,candles,label}){
     ball('#e2a738',x-r*.16,y,z,r*.32);
   }
   function bouquet(x,y,z,colors){
-    rod('#a58145',x,y+.023,z,.116,.046);
-    ball('#c8a05f',x,y+.12,z,.098,.12);
-    rod(gold,x,y+.20,z,.079,.032);
+    if(kit)add('Vase',0xffffff,x,y,z,1,1,1);
+    else{
+      rod('#a58145',x,y+.023,z,.116,.046);
+      ball('#c8a05f',x,y+.12,z,.098,.12);
+      rod(gold,x,y+.20,z,.079,.032);
+    }
     for(let i=0;i<21;i++){
       const a=i*2.4,r=Math.sqrt(i/21)*.192;
       const xx=x+r*cos(a),zz=z+r*sin(a),yy=y+.52-r*.88+random()*.048;
@@ -85,6 +98,12 @@ export function festiveGroup({ids,candles,label}){
     }
   }
   function ribbons(x,y,z,colors){
+    if(kit){
+      const scale=y>2?.76:.93;
+      add('Ribbon',colors[z<0?0:1],x,y,z,scale,scale,scale,[0,x>0?0:z===9&&x>-.99?Math.PI:0,0]);
+      ball(gold,x+(x<0&&x>-.99?.074:-.074)*scale,y,z,.014*scale);
+      return;
+    }
     for(const sign of sides){
       const a=sign*.29;
       box(colors[sign===1?1:0],x,y-.235,z+sin(a)*.24,.015,.50,.078,-a);
@@ -142,6 +161,16 @@ export function festiveGroup({ids,candles,label}){
       for(let j=0;j<n;j++){
         const a=tau*j/n+tier*1.9,reach=r*(.84+.15*random());
         const tip=[x+reach*cos(a),y-.07+random()*.1,z+reach*sin(a)];
+        if(kit){
+          // A drooping spray runs from the trunk to the ornament, in metres.
+          const v=new T.Vector3(tip[0]-x,tip[1]-y-.156,tip[2]-z),size=v.length();
+          const q=new T.Quaternion().setFromEuler(new T.Euler(0,-a,Math.asin(v.y/size),'YXZ'));
+          stem(green[j%3],[x,y+.156,z],tip,r*.19,true);
+          add('Fir',j%3===0?0xdde8d1:0xffffff,x,y+.156,z,size,size,reach*1.14,q);
+          if(j%2===0)flame(tip[0],tip[1]+.028,tip[2],.013);
+          else if(tier%2===0)add('Bauble',j%3?red:gold,tip[0],tip[1]-.044,tip[2],.042,.042,.042);
+          continue;
+        }
         stem(green[j%3],[x,y+.255,z],tip,r*.302,true);
         for(let l=0;l<6;l++){
           const side=(l%2?1:-1)*.52,t=.19+.091*l;
@@ -153,7 +182,8 @@ export function festiveGroup({ids,candles,label}){
         else if(tier%2===0)ball(j%3?red:gold,tip[0],tip[1]-.044,tip[2],.043);
       }
     }
-    for(let i=0;i<8;i++){
+    if(kit)add('Star',0xffffff,x,2.87,z,1,1,1);
+    else for(let i=0;i<8;i++){
       const a=i*tau/8,r=i%2?.103:.178;
       stem(gold,[x,2.87,z],[x,2.87+r*cos(a),z+r*sin(a)],.048,true);
     }
@@ -219,13 +249,16 @@ export function festiveGroup({ids,candles,label}){
       for(let j=0;j<28;j++){
         const a=j*2.4,h=.46+.23*random(),dx=.17*cos(a),dz=.17*sin(a),c=j%2?gold:'#c28532';
         stem(c,[centre-dx*.55,table,z-dz*.55],[centre+dx,table+h,z+dz],.006);
-        ball(c,centre+dx,table+h,z+dz,.016,.076,.016,[dz,0,-dx]);
+        if(kit)add('Ear',c,centre+dx,table+h,z+dz,1,1,1,
+          new T.Quaternion().setFromUnitVectors(up,new T.Vector3(dx*1.55,h,dz*1.55).normalize()));
+        else ball(c,centre+dx,table+h,z+dz,.016,.076,.016,[dz,0,-dx]);
       }
       // Crossed stems span about 25 cm at the base. Bind them at
       // their intersection rather than leaving a band inside the bundle.
       rod(red,centre,table+.217,z,.071,.042);
       for(const side of sides)stem(red,[centre-.067,table+.217,z],[centre-.155,table+.041,z+side*.08],.013);
-      for(let j=0;j<4;j++)ball(j%3?'#ae2923':'#99b332',14.025,table+.064,z+j*.142*s-.18*s,.068);
+      for(let j=0;j<4;j++)add(kit?'Apple':'ball',j%3?'#ae2923':'#99b332',
+        14.025,table+(kit ? .060 : .064),z+j*.142*s-.18*s,.068,.068,.068,[0,j*1.3,0]);
     }
   }
   if(has('memorial')){
@@ -233,15 +266,17 @@ export function festiveGroup({ids,candles,label}){
       bouquet(14.13,table,s*.43,[white]);
       for(let j=0;j<8;j++){
         const z=s*(.11+.19*j);
-        rod('#aa3b29',11.81,1.027,z,.056,.11);
+        if(kit)add('Lamp',0xffffff,11.81,.973,z,1,1,1);
+        else rod('#aa3b29',11.81,1.027,z,.056,.11);
         flame(11.81,1.114,z,.016);
       }
     }
   }
   for(const [kind,instances] of batches){
-    const geometry=shape[kind]();
+    const prototype=kit?.[kind];
+    const geometry=prototype?prototype.geometry:shape[kind]();
     const vertexColors=!!geometry.attributes.color;
-    const material=kind==='light'?new T.MeshBasicMaterial({vertexColors}):
+    const material=prototype?prototype.material:kind==='light'?new T.MeshBasicMaterial({vertexColors}):
       kind==='contact'?new T.MeshBasicMaterial({vertexColors,transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true}):
       kind==='halo'?new T.MeshBasicMaterial({vertexColors,transparent:true,blending:T.AdditiveBlending,
         depthWrite:false,side:T.DoubleSide,forceSinglePass:true}):
@@ -249,15 +284,28 @@ export function festiveGroup({ids,candles,label}){
         metalness:kind==='cup'?.68:0,side:vertexColors?T.DoubleSide:T.FrontSide});
     const mesh=new T.InstancedMesh(geometry,material,instances.length);
     mesh.name=root.name+' · '+kind;
+    mesh.userData.seasonPart=!!prototype;
+    if(prototype&&(kind==='Fir'||kind==='Ear')){
+      // Keep both trees and both sheaves complete at every distance.
+      const fir=kind==='Fir';
+      const coarse=fir?new T.ConeGeometry(.26,1,6).rotateZ(-Math.PI/2).translate(.5,0,0):
+        new T.IcosahedronGeometry(1,0).scale(.018,.075,.018);
+      const color=new T.Color(fir?'#315937':0xffffff);
+      const colors=new T.Float32BufferAttribute(new Float32Array(coarse.attributes.position.count*3),3);
+      for(let i=0;i<colors.count;i++)colors.setXYZ(i,color.r,color.g,color.b);
+      coarse.setAttribute('color',colors);
+      mesh.userData={seasonPart:true,full:geometry,coarse,limit:fir?12:9};
+    }
     instances.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);});
     mesh.castShadow=mesh.receiveShadow=kind!=='light'&&kind!=='halo'&&kind!=='contact';
     if(kind==='spray')mesh.castShadow=false; // the core provides a solid, stable shadow
+    if(prototype&&['Fir','Ear','Leaf','Rose','Daisy','Cornflower','Lily'].includes(kind))mesh.castShadow=false;
     root.add(mesh);
   }
   return root;
 }
 
-export function seasonalDisplay(scene){
+export function seasonalDisplay(scene,kit){
   let lastDate,group,event;
   function show(date){
     if(lastDate===date)return event.label;
@@ -266,20 +314,28 @@ export function seasonalDisplay(scene){
     if(event?.label===next.label)return event.label;
     if(group){
       scene.remove(group);
-      for(const mesh of group.children){mesh.dispose();mesh.geometry.dispose();mesh.material.dispose();}
+      for(const mesh of group.children){
+        mesh.dispose();
+        mesh.userData.coarse?.dispose();
+        if(!mesh.userData.seasonPart){mesh.geometry.dispose();mesh.material.dispose();}
+      }
     }
     event=next;
-    group=event.label?festiveGroup(event):null;
+    group=event.label?festiveGroup(event,kit):null;
     if(group)scene.add(group);
     return event.label;
   }
   show.detail=(position,overhead)=>{
     if(!group)return;
     group.visible=!overhead;
-    if(overhead||!show.advent())return;
+    if(overhead)return;
     const distance=Math.hypot(position.x-centre,position.y-1.54,position.z);
     for(const mesh of group.children){
       const geo=mesh.geometry,coarse=geo.userData.distantCount;
+      if(mesh.userData.limit){
+        if(distance>mesh.userData.limit+2)mesh.geometry=mesh.userData.coarse;
+        else if(distance<mesh.userData.limit)mesh.geometry=mesh.userData.full;
+      }
       if(coarse){
         if(distance>9)geo.setDrawRange(0,coarse);
         else if(distance<7.5)geo.setDrawRange(0,geo.index.count);

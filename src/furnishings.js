@@ -4,7 +4,7 @@ import {organBay} from './instruments.js';
 import {endShift} from './fittings.js';
 
 // Expand meshopt's normalized attributes before applying the Blender transforms.
-function unpackParts(scene,names){
+export function unpackParts(scene,names){
   scene.updateMatrixWorld(true);
   const parts={};
   for(const name of names){
