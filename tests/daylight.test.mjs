@@ -97,3 +97,78 @@ test('the same solar ephemeris drives local events, twilight, sky and shadows',(
     }
   }
 });
+
+import catalog from '../src/stars.json' with {type:'json'};
+const testSky=()=>{
+  const scene=new Scene();scene.fog=new FogExp2();
+  return new Atmosphere(scene,{getPixelRatio:()=>1.5});
+};
+test('catalog positions and all constellation lines use the same stars',()=>{
+  const {points,lines}=testSky().stars;
+  const position=points.geometry.getAttribute('position');
+  assert.equal(position.count,5047);
+  assert.equal(new Set(catalog.stars.map(row=>row[0])).size,position.count);
+  assert.equal(Object.keys(catalog.figures).length,88);
+  assert.equal(lines.geometry.getAttribute('position'),position);
+  assert.equal(lines.geometry.index.count,2*743);
+  const links=lines.geometry.index.array;
+  for(let i=0;i<links.length;i+=2){
+    assert(links[i]<position.count&&links[i+1]<position.count);
+    assert.notEqual(links[i],links[i+1]);
+    assert.equal(points.geometry.attributes.node.getX(links[i]),1);
+    assert.equal(points.geometry.attributes.node.getX(links[i+1]),1);
+  }
+  assert(catalog.figures.Ori.some(p=>p.map(i=>catalog.stars[i][0]).join(',')==='26727,26311,25930'));
+});
+test('sky follows local time, season and church orientation, including the direction of rotation',()=>{
+  // Reference alt/az computed separately with USNO GMST, Capitaine et al.
+  // (2003) eq. 40 and scalar spherical trigonometry, no refraction.
+  const sky=testSky(),{stars}=sky,rad=Math.PI/180;
+  const position=stars.points.geometry.attributes.position;
+  for(const [date,minute,hip,alt,az] of [
+    ['2026-12-13',0,11767,56.152,359.374],
+    ['2026-12-13',0,32349,15.511,159.323],
+    ['2026-12-13',0,27989,41.317,168.904],
+    ['2026-12-13',180,32349,14.759,204.060],
+    ['2026-12-13',180,27989,33.711,225.490],
+    ['2026-06-21',60,11767,55.165,.729],
+    ['2026-06-21',60,32349,-49.807,340.049],
+    ['2026-06-21',60,27989,-26.951,359.040]
+  ]){
+    sky.setTime(localInstant(date,minute));
+    const i=catalog.stars.findIndex(s=>s[0]===hip);
+    const v=new Vector3().fromBufferAttribute(position,i).normalize().applyQuaternion(stars.quaternion);
+    assert(Math.abs(Math.asin(v.y)/rad-alt)<.01,'altitude of HIP '+hip);
+    const bearing=(Math.atan2(-v.x,v.z)/rad+90+SITE.bearing+360)%360;
+    assert(Math.abs(bearing-az)<.01,'azimuth of HIP '+hip);
+  }
+  const camera={position:new Vector3(8,19,-23)};
+  sky.tick(0,camera);
+  assert(stars.position.equals(camera.position));
+  assert.equal(stars.uniforms.pixelRatio.value,1.5);
+});
+test('only deep night reveals figures and the same weather masks both sky layers',()=>{
+  const sky=testSky(),{stars}=sky;
+  sky.setTime(localInstant('2026-12-13',720));
+  assert(!stars.visible&&!stars.lines.visible);
+  sky.setTime(localInstant('2026-06-21',60));
+  assert(stars.visible&&!stars.lines.visible);
+  const midnight=localInstant('2026-12-13',0);
+  for(const [alt,expected] of [[-18,0],[-21,.5],[-24,1]]){
+    stars.setTime(midnight,alt);
+    assert.equal(stars.lineStrength,expected);
+  }
+  sky.setTime(midnight);
+  for(const w of ['wolken','regen','schnee','nebel']){
+    sky.applyWeather(presets[w],.1);
+    assert(!stars.visible&&!stars.lines.visible);
+  }
+  sky.applyWeather(presets.sonne,.1);
+  assert(stars.visible&&stars.lines.visible);
+  assert.equal(stars.lineStrength,1);
+  for(const mesh of [stars.lines,stars.points]){
+    assert.equal(mesh.material.uniforms.cloudShift,sky.sky.material.uniforms.cloudShift);
+    assert.equal(mesh.material.uniforms.cloudCover,sky.sky.material.uniforms.cloudCover);
+    assert(mesh.material.depthTest&&!mesh.material.depthWrite);
+  }
+});

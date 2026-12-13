@@ -121,6 +121,7 @@ $('time-controls').addEventListener('toggle',showControls);
 document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',showControls));
 const move=new THREE.Vector3();const target=new THREE.Vector3();
 const stations={
+  sterne:{label:'Sternenhimmel',pos:[-2.6,1.66,29],look:[-.89,25.5,9.07],tag:'Blick nach Norden',title:'Über dem Glockengiebel',text:'Bei klarer Nacht steht der Polarstern über dem Giebel. Ziehe im Bild, um dich umzusehen. Unter „Wetter & Zeit“ kannst du eine Winternacht und „Sonne“ für klaren Himmel wählen.'},
   overview:{label:'Außenansicht',pos:[-26,11.4,26],look:[1,5.9,1.8],tag:'Architektur',title:'Ein auffälliger Umriss.',text:'Weiße Wände, rote Dächer und gestufte Giebel prägen den heutigen Bau. Die ältesten Teile sind Chor und Sakristei.'},
   nave:{label:'Im Langhaus',pos:[-7,1.66,3],look:[12,2.4,0],tag:'Der Kirchenraum',title:'Zwei Schiffe. Ein Raum.',text:'Das im 15. Jahrhundert hinzugefügte Langhaus hat zwei Schiffe. Pfeiler tragen die Gewölbe. Ihre Bemalung ist hier ornamental angenähert; genaue Motive lassen sich in den Fotografien prüfen.'},
   choir:{label:'Im Chor',pos:[10.94,1.66,0],look:[15,2.34,0],tag:'Der Hochaltar',title:'Der Flügelaltar',text:'Im Mittelschrein drängen sich die Menschen unter den drei Kreuzen. Auf den beiden Seitenflügeln stehen je acht Figuren in zwei Reihen. Der Altar entstand um die Mitte des 15. Jahrhunderts.'},
@@ -250,7 +251,7 @@ function frameLens(){
       Math.log(Math.tan(match.lens.fov*half)),match.weight)))/half;
   }
   if(mode==='walk'){
-    target=58;
+    target=place==='sterne'?74+portrait*10:58;
     if(place==='choir'||place==='altarbild'){
       const [x,,z]=stations[place].pos;
       const weight=1-THREE.MathUtils.smoothstep(Math.hypot(p.x-x,p.z-z),.06,1.22);
@@ -266,6 +267,7 @@ function setMode(next) {
   const leavingFilm=mode==='flight'&&next!=='flight';
   if(leavingFilm){flightPaused=true;pauseTime();match=null;showComparison?.(null);}
   mode=next;
+  document.querySelector('.minimap svg').setAttribute('viewBox',next==='walk'&&place==='sterne'?'-27 -17 60 50':'-24 -21 54 44');
   // A visitor walking after midnight should see the new day's decorations.
   if(leavingFilm&&!stillFilm)applyLight(weather?.live?undefined:skyInstant);
   musicButton.hidden=next!=='flight'||!music;showControls();if(controls)controls.enabled=next==='orbit';clearInput();document.body.classList.toggle('tour-view',next==='flight');document.body.classList.remove('explore-view');$('free-intro').hidden=true;
@@ -273,7 +275,7 @@ function setMode(next) {
   $('flight').textContent=next==='flight'?(flightPaused?'Flug fortsetzen':'Flug pausieren'):'Rundflug';$('flight').setAttribute('aria-pressed',String(next==='flight'&&!flightPaused));
   $('walk').hidden=next==='walk';$('orbit').hidden=next==='orbit';$('walking-tools').hidden=next!=='walk';$('touch-pad').hidden=next!=='walk'||(!matchMedia('(pointer:coarse)').matches&&innerWidth>760);
   $('help').textContent=next==='orbit'?'Ziehen zum Drehen · Scrollen zum Zoomen':'↑ / ↓: vor & zurück · ← / →: drehen · Ziehen: umsehen';
-  $('reticle').hidden=next!=='walk'||['choir','altarbild','altar'].includes(place);
+  $('reticle').hidden=next!=='walk'||['choir','altarbild','altar','sterne'].includes(place);
   if(next==='orbit'&&document.pointerLockElement)document.exitPointerLock();
 }
 function updateFlight(dt){
@@ -289,7 +291,7 @@ function updateFlight(dt){
     caption=stillFilm(flightTime);
     $('view-label').textContent='Fotofilm · 3D auf diesem Gerät nicht verfügbar';
   }else{
-    const frame=route(flightTime,camera.aspect);detailWeight=frame.focus||0;subjectWidth=frame.subjectWidth||0;camera.position.copy(frame.position);setLook(frame.look.toArray());
+    const frame=route(flightTime,camera.aspect,atmosphere.stars.lineStrength);detailWeight=frame.focus||0;subjectWidth=frame.subjectWidth||0;camera.position.copy(frame.position);setLook(frame.look.toArray());
     portals.flight(flightTime);
     match=frame.comparison;showComparison?.(match);
 

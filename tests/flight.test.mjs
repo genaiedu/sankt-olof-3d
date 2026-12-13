@@ -695,3 +695,21 @@ test('titles cover the new holds and the transition to the Trinity altar',async(
     assert(miss<.65,name+' outside while titled for '+miss);
   }
 });
+
+test('night views lift the lens on three outdoor phrases without changing the route or photo matches',()=>{
+  for(const aspect of [.52,16/9]){
+    const route=flightRoute(matches,'2026-12-13');
+    const liftAt=new Set();
+    for(let i=0;i<=FLIGHT_DURATION*4;i++){
+      const t=i/4,day=route(t,aspect),night=route(t,aspect,1);
+      assert(night.position.equals(day.position));
+      if(day.look.equals(night.look))continue;
+      assert(!night.comparison?.weight);
+      assert(t>51&&t<73.43||t>212.2&&t<230||t>400.36&&t<424.92);
+      const a=day.look.sub(day.position).normalize(),b=night.look.sub(night.position).normalize();
+      assert(b.y>a.y&&a.angleTo(b)<.41);
+      if(a.angleTo(b)>.3)liftAt.add(night.flight);
+    }
+    assert.deepEqual([...liftAt],[1,2,3]);
+  }
+});

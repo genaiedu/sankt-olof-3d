@@ -147,9 +147,22 @@ function slope(i,{holds,travel}) {
 export function flightRoute(visible=[],date){
   const ids=date?festival(date).ids:new Set();
   const profile=visible.length===0?continuous:visible.length===matches.length?registered:timing(visible);
-  return (seconds,aspect=16/9)=>{
+  return (seconds,aspect=16/9,starVisibility=0)=>{
     const frame=sampleFlight(seconds,aspect,profile);
     const glance=(a,b,c,d)=>MathUtils.smoothstep(seconds,a,b)*(1-MathUtils.smoothstep(seconds,c,d));
+    // On clear nights lift the lens at one exterior phrase per flight.
+    // Preserve the musical timing, flight path, photo matches and doorways.
+    if(starVisibility>0){
+      const lift=23*glance(51,64,66.88,73.43)+20*glance(212.2,219.4,222,230)
+        +22*glance(400.36,413,415.36,424.92);
+      if(lift>0){
+        const d=frame.look.sub(frame.position);
+        const horizontal=Math.hypot(d.x,d.z);
+        const angle=Math.atan2(d.y,horizontal)+MathUtils.degToRad(lift*starVisibility);
+        d.y=horizontal*Math.tan(angle);
+        d.setLength(2.5).add(frame.position);
+      }
+    }
     if(ids.has('lucia')){
       frame.look.y+=.67*glance(235.64,239.2,240.98,244.56);
     }
