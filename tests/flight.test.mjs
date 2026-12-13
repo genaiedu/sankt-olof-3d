@@ -146,9 +146,28 @@ test('reconstructed GLB with portals, vaults, furnishings and bell gable',async 
     model=(await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
       .parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')).scene;
   }finally{delete globalThis.self;delete globalThis.createImageBitmap;}
-  const added=detailChurch(model,Array.from({length:4},()=>new Texture()));
+  const added=detailChurch(model,[908,908,908,900,2111,1921,1920,853,1920].map(height=>new Texture({width:1280,height})));
   model.updateMatrixWorld(true);
   const ray=new Raycaster();
+  await t.test('side altars and painted details face the accessible visitor positions',async()=>{
+    const {shrineViews}=await import('../src/side-altars.js');
+    for(const [id,view] of Object.entries(shrineViews)){
+      const [x,,z]=view.pos;
+      assert(!pointBlocked(x,z,boxes),id+' is clear of the furniture');
+    }
+    for(const [id,name] of [['maria','Maria mit dem Kind'],['madonna','Maria mit dem Kind'],
+        ['olof','Olaf mit Krone und Axt'],['anna','Anna selbdritt']]){
+      const view=shrineViews[id],piece=added.getObjectByName(name);
+      const eye=new Vector3(...view.pos);
+      const centre=new Box3().setFromObject(piece);
+      assert(centre.max.z-centre.min.z>.06,name+' projects from its backing');
+      ray.set(eye,centre.getCenter(new Vector3()).sub(eye).normalize());
+      ray.far=3.5;
+      const hit=ray.intersectObject(added,true)[0];
+      assert(hit?.object===piece,id+' seen through '+hit?.object?.name);
+    }
+    ray.far=3;
+  });
   await t.test('the third flight really passes over each roof, clearing tiles, steps and cross',()=>{
     for(const aspect of [16/9,.4]){
       const seen=new Set();
@@ -695,6 +714,20 @@ test('titles cover the new holds and the transition to the Trinity altar',async(
     }
     assert(shown>=minTime,name+' held in frame for '+shown);
     assert(miss<.65,name+' outside while titled for '+miss);
+  }
+});
+
+test('pans across the wall paintings and side altars stay smooth with or without photographs',()=>{
+  for(const shots of [[],matches]){
+    const route=flightRoute(shots);
+    for(const [from,to] of [[95,106],[119,130],[141,150],[297,306]]){
+      let prev;
+      for(let i=from*40;i<=to*40;i++){
+        const {look,position}=route(i/40),direction=look.sub(position);
+        if(prev)assert(direction.angleTo(prev)*40<Math.PI/6,'continuous pan at '+i/40);
+        prev=direction;
+      }
+    }
   }
 });
 

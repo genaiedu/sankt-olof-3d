@@ -45,6 +45,12 @@
         <button class="place" data-place="westgiebel" aria-pressed="false"><span>12</span><div><strong>Am Westgiebel</strong><small>Die acht Nischen über dem Portal</small></div><b aria-hidden="true">↗</b></button>
         <button class="place" data-place="sterne" aria-pressed="false"><span>13</span><div><strong>Sternenhimmel</strong><small>Vom Kirchhof zum Polarstern</small></div><b aria-hidden="true">↗</b></button>
         <button class="place" data-place="baeume" aria-pressed="false"><span>14</span><div><strong>Bäume im Jahreslauf</strong><small>Die Krone am Südportal</small></div><b aria-hidden="true">↗</b></button>
+        <button class="place" data-place="fresken" aria-pressed="false"><span>15</span><div><strong>Wandmalereien</strong><small>Über dem Chorbogen</small></div><b aria-hidden="true">↗</b></button>
+        <button class="place" data-place="gewaelbe" aria-pressed="false"><span>16</span><div><strong>Das Chorgewölbe</strong><small>Rippen und Blattranken</small></div><b aria-hidden="true">↗</b></button>
+        <button class="place" data-place="maria" aria-pressed="false"><span>17</span><div><strong>Der Marienaltar</strong><small>In der Nordwestecke</small></div><b aria-hidden="true">↗</b></button>
+        <button class="place" data-place="madonna" aria-pressed="false"><span>18</span><div><strong>Maria mit dem Kind</strong><small>Die Figur im Mittelschrein</small></div><b aria-hidden="true">↗</b></button>
+        <button class="place" data-place="olof" aria-pressed="false"><span>19</span><div><strong>Der heilige Olaf</strong><small>Die Figur an der Chorwand</small></div><b aria-hidden="true">↗</b></button>
+        <button class="place" data-place="anna" aria-pressed="false"><span>20</span><div><strong>Der Annenaltar</strong><small>Die Gruppe der Anna selbdritt</small></div><b aria-hidden="true">↗</b></button>
       </div>
       <section class="context" aria-live="polite"><span class="eyebrow" id="context-label">Architektur</span><h2 id="context-title">Ein auffälliger Umriss.</h2><p id="context-text">Weiße Wände, rote Dächer und gestufte Giebel prägen den heutigen Bau. Die ältesten Teile sind Chor und Sakristei.</p><button class="text-link" id="compare-open">Mit Fotografien vergleichen <span aria-hidden="true">↗</span></button></section>
       <a class="official" href="https://www.svenskakyrkan.se/simrishamn/st-olofs-kyrka" target="_blank" rel="noopener">Zur Kirchengemeinde &amp; ihrem 360°-Rundgang ↗</a>
@@ -53,8 +59,14 @@
       <div id="viewport" tabindex="0" aria-label="3D-Ansicht. Im Film mit Leertaste pausieren, mit M die Musik und mit T die Titel umschalten und mit F zum Vollbild wechseln. Mit Ziehen umsehen. Im Gehmodus: oben und unten gehen vor und zurück, links und rechts drehen. Escape gibt die Maus frei."></div>
       <div class="stage-top"><span class="view-label" id="view-label">Drohnenflug · Sankt Olof</span><button class="badge" id="flight-sources">Rekonstruktion · angenähert</button></div>
       <details class="time-controls" id="time-controls">
-        <summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg><span id="weather-title">Wetter &amp; Zeit</span><output id="clock-label">14:00</output></summary>
+        <summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg><span id="weather-title">Datum &amp; Wetter</span><output id="clock-label">14:00</output></summary>
         <div class="time-body">
+          <section class="festival-choice" aria-label="Festschmuck testen">
+            <label for="date">Wunschdatum<input id="date" type="date" min="2000-01-01" max="2099-12-31" required></label>
+            <select id="feast-picker" aria-label="Fest des Kirchenjahres auswählen"></select>
+            <button type="button" id="show-feast">Festschmuck bei Tageslicht ansehen</button>
+            <small class="tour-time-note">Das Wunschdatum legt den Starttag und den Schmuck fest. Die aktuelle Flugposition bleibt beim Datumswechsel erhalten.</small>
+          </section>
           <p id="film-info"></p>
           <section class="weather-section" aria-label="Wetter in Sankt Olof">
             <button type="button" id="local-weather" aria-pressed="false">
@@ -70,7 +82,6 @@
           <label class="sr-only" for="time">Uhrzeit des Tages in Minuten</label><input id="time" type="range" min="0" max="1439" step="1" value="840">
           <div class="time-ticks" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24 Uhr</span></div>
           <div class="sky-presets" role="group" aria-label="Lichtzeit wählen"><button data-sky="dawn">Aufgang</button><button data-sky="day">Tag</button><button data-sky="sunset">Untergang</button><button data-sky="night">Nacht</button></div>
-          <label class="date-label" for="date">Datum<input id="date" type="date" min="2000-01-01" max="2099-12-31" value="2026-05-10"></label>
           <div class="timelapse"><button id="time-play" aria-pressed="false">Zeitraffer starten</button><label class="sr-only" for="time-speed">Geschwindigkeit des Zeitraffers</label><select id="time-speed" aria-label="Geschwindigkeit"><option value="2.6666666666666665" selected>24 h in 3 Flügen · 9 min</option><option value="1.2">24 h in 20 min</option><option value="6">24 h in 4 min</option><option value="12">24 h in 2 min</option><option value="24">24 h in 1 min</option></select></div>
           </div>
           <p class="tour-time-note">Die Uhr läuft je nach Sonnenstand schneller oder langsamer. Insgesamt vergehen 24 Stunden.</p>
@@ -122,7 +133,7 @@
       <p class="film-intro">In neun Minuten vergehen 24 Stunden. Du siehst die Kirche innen und außen bei Tag und Nacht. Der dritte Flug führt über die Dächer. Kirchenraum und Festschmuck sind frei nachgebildet.</p>
       <label id="view-choice" hidden>Startansicht<select id="film-view"><option value="">Rundflug</option></select></label>
       <div class="film-pair">
-        <label>Datum<input type="date" id="film-date" min="2000-01-01" max="2099-12-31" required></label>
+        <label>Wunschdatum<input type="date" id="film-date" min="2000-01-01" max="2099-12-31" required></label>
         <label>Ortszeit in Schweden<input type="time" id="film-time" required></label>
       </div>
       <div class="film-date-tools">
@@ -153,6 +164,9 @@
     <p class="lead">Eine begehbare Annäherung an den heutigen Kirchenraum. Fotografien belegen die Formen; sie ersetzen keine Vermessung.</p>
     <div class="evidence-grid"><section><h3>Durch Quellen belegt</h3><p>Zweischiffiges Langhaus, Treppengiebel, rote Ziegeldächer, bemalte Gewölbe sowie Altäre, Taufstein, Orgel und Kanzel. Chor und Sakristei sind die ältesten Bauteile.</p></section><section><h3>Im Modell angenähert</h3><p>Alle Maße, Wandstärken, Wölbungen, Fensterprofile und die genaue Lage der Ausstattung. Freskenranken, Bankmalerei, Kanzel, Orgel und Taufstein sind vereinfacht. Kirchhof, Bepflanzung, Wege, Felder und Höfe sind frei gestaltet. Die Grabsteine tragen keine Inschriften.</p></section></div>
     <p>Mittelschrein, Seitenflügel und Unterbau sind räumlich nachgebildet. Die Figuren erscheinen als vereinfachte Reliefs mit den Fotografien von David Castor. <a href="https://commons.wikimedia.org/wiki/File:Koret_i_Sankt_Olofs_kyrka.jpg" target="_blank" rel="noopener">Hochaltar</a> · <a href="https://commons.wikimedia.org/wiki/File:Treenigheten_i_Sankt_Olof.jpg" target="_blank" rel="noopener">Trinitätsaltar</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.de" target="_blank" rel="noopener">CC0</a>. Die Gewölbemalerei ist frei nachempfunden.</p>
+    <h3>Seitenaltäre und Wandmalereien</h3>
+    <p>Die Standorte folgen dem <a href="https://www.kyrkoguiderlundsstift.se/skane_049_text.html" target="_blank" rel="noopener">Kirchenführer im Bistum Lund</a>. Die Figuren sind nach vorn gewölbte Fotoreliefs. Die acht Heiligen auf den Marienaltarflügeln sind schematisch dargestellt. Die lokalen Aufnahmen von <a href="https://commons.wikimedia.org/wiki/File:Jungfru_Maria_och_Jesus_i_Sankt_Olof.jpg">Maria mit dem Kind</a> und <a href="https://commons.wikimedia.org/wiki/File:Sankta_Anna_i_Sankt_Olof.jpg">Anna selbdritt</a> stammen von David Castor (CC0).</p>
+    <p>Hans A. Rosbach fotografierte die <a href="https://commons.wikimedia.org/wiki/File:St_Olofs_kyrka_20090622-04.JPG">Ostwand</a>, die <a href="https://commons.wikimedia.org/wiki/File:St_Olofs_kyrka_20090622-12.JPG">Olofsfigur</a> und das <a href="https://commons.wikimedia.org/wiki/File:St_Olofs_kyrka_20090622-29.JPG">Kruzifix</a>. Diese Ausschnitte und ihre Bearbeitungen stehen unter <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>. Die Perspektive und Helligkeit wurden der Wand angepasst. Wo die Aufhängung des Leuchters Malerei verdeckt, ist ein schmaler Streifen spiegelbildlich ergänzt.</p>
     <h3>Die Bäume im Jahreslauf</h3>
     <p><a href="https://sv.wikisource.org/wiki/Carl_von_Linn%C3%A9s_resa_till_Sk%C3%A5ne_1749:_7_juni" target="_blank" rel="noopener noreferrer">Carl von Linné</a> beschrieb 1749 einen Kranz aus Eschen um den Kirchhof. Welche Bäume heute an den einzelnen Stellen stehen, ist offen. Die Verteilung im Modell und die Blühzeiten sind Näherungen für Südschweden.</p>
     <p>Die <a href="https://www.skogen.se/glossary/ask/" target="_blank" rel="noopener noreferrer">Eschen</a> blühen Ende April dunkelviolett am kahlen Zweig. Erst Wochen später treiben die Blätter aus. Als Vorbild für die kleineren Kronen dient die <a href="https://www.skogskunskap.se/aga-skog/fakta-om-skogen/tradslag-i-vara-skogar/oxel/" target="_blank" rel="noopener noreferrer">Schwedische Mehlbeere</a>. Sie blüht im Mai und Juni weiß und trägt ab September orangerote Früchte. Beide Arten verlieren im Herbst ihr Laub.</p>

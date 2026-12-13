@@ -147,6 +147,22 @@ export function rebuildOpenings(model,group,batch){
   }
   function pier(l,r,base,top){
     if(r-l<.0001||top<=base)return;
+    // Set the north choir pier back within the wall thickness. The relief
+    // and its corbel must clear the passage behind the communion rail.
+    if(!cross&&plane===-3&&l<11.5&&r>12.5&&base===0&&top===6){
+      panel(wall,l,base,r,top,-half,-1);
+      panel(wall,l,base,11.46,top,half,1);
+      panel(wall,12.54,base,r,top,half,1);
+      panel(wall,11.46,base,12.54,3.55,.02,1);
+      panel(wall,11.46,3.55,12.54,top,half,1);
+      for(const s of [-1,1]){
+        const v=(y,d)=>vertex(wall,12+s*.54,y,d,-s,0,0,d,y);
+        wall.quad(v(0,.02),v(3.55,.02),v(3.55,half),v(0,half),s>0);
+      }
+      const soffit=(x,d)=>vertex(wall,x,3.55,d,0,-1,0,x,d);
+      wall.quad(soffit(11.46,.02),soffit(12.54,.02),soffit(12.54,half),soffit(11.46,half));
+      return;
+    }
     for(const s of [-1,1])panel(wall,l,base,r,top,s*half,s);
   }
   function end(u,base,top,s){

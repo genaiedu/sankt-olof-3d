@@ -50,7 +50,7 @@ export function weatherPanel(film,start,onChange){
     liveButton.removeAttribute('aria-busy');
     controls.dataset.weather=mode;
     $('weather-value').textContent=live?'Wetter wird geladen …':'Aktuelles Wetter laden';
-    $('weather-title').textContent=live?'Wetter vor Ort':'Wetter & Zeit';
+    $('weather-title').textContent=live?'Datum & Ortswetter':'Datum & Wetter';
     $('weather-retry').hidden=true;
     status.textContent=live?'Abruf bei Open-Meteo …':'Extern von Open-Meteo abrufen';
     if(live){
@@ -66,6 +66,7 @@ export function weatherPanel(film,start,onChange){
   Object.assign(state,target);
   return {
     state,
+    stopLive(){if(mode==='live')choose('film');},
     get live(){return mode==='live';},
     at(instant,date,occasion){
       // Outside the film, never label a different day's data as an

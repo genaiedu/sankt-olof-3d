@@ -1,12 +1,18 @@
 import * as T from 'three';
 import {Surface,filterParts} from './arches.js';
+import {paintedCaps} from './lime-paint.js';
+import {finish} from './surfaces.js';
 
 // Same eight vaults and mural coordinates as the Blender model. Angular
 // spacing concentrates vertices at the steep springs of the ellipses.
 const sine=t=>Math.sin(t*Math.PI/2);
 function height(x,z,u,v){
   const choir=x>8;
-  const dome=(choir?3:3.5)+(choir?3:3.8)*Math.sqrt(Math.max(0,1-(u*u+v*v)*.5));
+  // Four curved webs meet along the diagonal ribs. Retain the springing
+  // heights and the keystone over each lamp, but give each web its own crown.
+  const arch=Math.sqrt(Math.max(0,1-(u*u+v*v)*.5));
+  const web=Math.sqrt((u*u-v*v)**2+.0064)-.08;
+  const dome=(choir?3:3.5)+(choir?3:3.8)*arch+.38*web*arch;
   if(x!==5)return dome;
   // The eastern bays rise together to a console above the chancel arch.
   const blend=T.MathUtils.smoothstep(x+3*u,6.6,7.55)*((1-Math.sign(z)*v)/2)**4;
@@ -22,7 +28,7 @@ function shell(surface,x,z,a){
       const du=height(x,z,u+eps,v)-height(x,z,u-eps,v);
       const dv=height(x,z,u,v+eps)-height(x,z,u,v-eps);
       const normal=new T.Vector3(du/a,-2*eps,dv/3).normalize();
-      const p=surface.vertex(x+a*u,height(x,z,u,v),z+3*v,...normal,(u+1)/2,(v+1)/2);
+      const p=surface.vertex(x+a*u,height(x,z,u,v),z+3*v,...normal,(x>8?.5:0)+(u+1)*.25,(v+1)/2);
       if(j&&i)surface.quad(p-n-2,p-n-1,p,p-1);
     }
   }
@@ -102,21 +108,28 @@ export function rebuildVaults(model,group){
     }
   });
   if(!painting||!red||!pale)return;
-  const caps=new Surface(),brick=new Surface(),lime=new Surface();
+  const caps=new Surface(),brick=new Surface(),lime=new Surface(),grey=new Surface();
   const edges=new Set();
   for(const x of [-7,-1,5,10,14])for(const z of x>8?[0]:[-3,3]){
     const a=x>8?2:3;
     shell(caps,x,z,a);
     const at=(u,v,d)=>new T.Vector3(x+a*u,height(x,z,u,v)-d,z+3*v);
     for(const s of [-1,1]){
-      rib(t=>at(sine(t),s*sine(t),.045),.23,.21,brick,lime);
+      rib(t=>at(sine(t),s*sine(t),.045),.23,.21,s<0&&x<8?grey:brick,lime);
       const along=x+':'+(z+3*s),across=(x+a*s)+':'+z;
-      if(!edges.has(along))rib(t=>at(sine(t),s,.055),.34,.26,null,lime);
+      if(!edges.has(along))rib(t=>at(sine(t),s,.055),.34,.26,grey,lime);
       if(!edges.has(across))rib(t=>at(s,sine(t),.055),.31,.25,brick,lime);
       edges.add(along);edges.add(across);
     }
+    if(x===10){
+      // Eight rays in the first choir bay, visible from the nave.
+      rib(t=>at(sine(t),0,.064),.154,.186,brick,lime);
+      rib(t=>at(0,sine(t),.064),.154,.186,grey,lime);
+    }
   }
-  caps.finish(group,'Bemalte Gewölbekappen',painting);
-  brick.finish(group,'Kreuzrippen und Schildbögen',red);
+  caps.finish(group,'Bemalte Gewölbekappen',paintedCaps(painting));
+  const wash=color=>finish(new T.MeshStandardMaterial({color,roughness:.95,side:red.side}),'lime');
+  brick.finish(group,'Kreuzrippen und Schildbögen',wash('#b06450'));
+  grey.finish(group,'Graublaue Gewölberippen',wash('#999993'));
   lime.finish(group,'Gurtbögen und helle Fugen',pale);
 }

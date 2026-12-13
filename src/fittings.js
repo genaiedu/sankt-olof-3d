@@ -7,6 +7,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {finish} from './surfaces.js';
 import {organBay,instrumentBounds} from './instruments.js';
 import {buildTriptych,gracePanel,altarBounds} from './altarpiece.js';
+import {sideBounds} from './side-altars.js';
 
 // The archived GLB is batched by material. Work in site coordinates, including
 // the node transforms used by Meshopt, before adding the rebuilt fittings.
@@ -58,7 +59,7 @@ export function fittedCollisions(rows){
     if(name==='Südportal'&&Math.abs(max[2]-6.6)<.01)max=[max[0],max[1],7.54];
     result.push({name,min,max});
   }
-  result.push(...instrumentBounds(),...altarBounds(),
+  result.push(...instrumentBounds(),...altarBounds(),...sideBounds,
     {name:'Kanzel · Aufgang',min:[6.73,-3.96,0],max:[7.575,-2.46,2.79]},
     {name:'Kanzel · Korb',min:[5.84,-5.52,.88],max:[7.575,-3.68,2.80]},
     {name:'Kanzel · Lesepult',min:[5.62,-4.58,2.8],max:[6.72,-3.72,3.24]},

@@ -6,6 +6,8 @@ import {buildPulpit} from './pulpit.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {fitChurch,endShift} from './fittings.js';
 import {rebuildVaults} from './vaults.js';
+import {sideAltars} from './side-altars.js';
+import {eastWall} from './lime-paint.js';
 import {rebuildOpenings} from './arches.js';
 
 // Share geometry and materials across all repeated mouldings and fittings.
@@ -58,7 +60,9 @@ export function detailChurch(model,photos=[]){
   const group=new THREE.Group();group.name='Maueranschlüsse, Portale und Innenausbau';
   const batch=new Batch(group);
   rebuildOpenings(model,group,batch);
+  eastWall(group,photos[7]);
   rebuildVaults(model,group);
+  sideAltars(group,batch,photos);
   fitChurch(model,group,batch,photos);
   buildPulpit(group,batch,photos.slice(0,2));
   const mat=(color,kind,roughness=.86,metalness=0)=>finish(new THREE.MeshStandardMaterial({color,roughness,metalness}),kind);

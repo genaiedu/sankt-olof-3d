@@ -155,6 +155,23 @@ export function flightRoute(visible=[],date){
   const profile=visible.length===0?continuous:visible.length===matches.length?registered:timing(visible);
   return (seconds,aspect=16/9,starVisibility=0,night=starVisibility)=>{
     const frame=sampleFlight(seconds,aspect,profile,night);
+    // Keep the music cues and camera path fixed. The pans use the existing
+    // turn through the choir and the two approaches to the side altars.
+    const mural=glance(seconds,96,99.9,102.2,105.8)*(1-(frame.comparison?.weight||0));
+    const king=glance(seconds,119.3,122.4,124.5,128.4);
+    const anna=glance(seconds,141.4,145.5,147.2,149.8);
+    const mary=glance(seconds,297.8,301,302.8,305.6);
+    if(mural+king+anna+mary>0){
+      const d=frame.look.sub(frame.position);
+      const tilt=Math.atan2(d.y,Math.hypot(d.x,d.z))+
+        MathUtils.degToRad(26*mural-3*king-12*anna-6*mary);
+      const pan=Math.atan2(d.z,d.x)+MathUtils.degToRad(
+        -6*mural+king*9*(seconds-123.9)+24*anna+13*mary);
+      const r=2.5*Math.cos(tilt);
+      d.set(r*Math.cos(pan),2.5*Math.sin(tilt),r*Math.sin(pan)).add(frame.position);
+      frame.focus=.58*king+.42*mary;
+      frame.subjectWidth=1.94;
+    }
     // The first two tours each have one short view of the stars.
     // Preserve the musical timing, flight path, photo matches and doorways.
     if(starVisibility>0){
@@ -264,13 +281,14 @@ const CAPTIONS=[
   [6,'Das Westportal','Mehrere zurückgesetzte Bögen rahmen den Eingang.'],
   [8.14,'An der Westwand','Hinter der Tür führt der Weg nach rechts ins südliche Schiff.'],
   [10.15,'Zwei Kirchenschiffe','Die beiden Pfeiler in der Mitte tragen das Gewölbe.'],
-  [11.33,'Das Kreuzrippengewölbe','Über jedem Gewölbefeld treffen sich die Rippen im Scheitel.'],
+  [11.33,'Die Wandmalereien','Figuren und Blüten sind auf dem alten Kalkputz zu erkennen.'],
   [11.93,'Der Chorbogen','Ein niedriger Spitzbogen verbindet das Langhaus mit dem Chor.'],
   [12.58,'Der Hochaltar','Der Flügelaltar zeigt in der Mitte die Kreuzigung.'],
-  [14.39,'Im Chor','Auf jeder Seite des Chors liegen zwei Fenster.','windows'],
+  [14.27,'Der heilige Olaf','An der Nordwand sitzt der gekrönte König mit seiner Axt.'],
   [14.68,'Der Taufstein','Das Becken stammt wohl aus dem frühen 12. Jahrhundert.','font'],
   [15.54,'Das südliche Schiff','Zwischen den Bankreihen geht es zurück zum Quergang.'],
-  [17.82,'Die Vorhalle','Ein eigener Raum verbindet das Langhaus mit dem Südportal.'],
+  [17.63,'Der Annenaltar','Rechts neben der Tür sitzen Anna, Maria und das Kind.'],
+  [18.68,'Die Vorhalle','Ein eigener Raum verbindet das Langhaus mit dem Südportal.'],
   [20,'Das Südportal','Durch die zweite Tür gelangt man hinaus auf den Kirchhof.'],
   [22.49,'Der Glockengiebel','Über dem Eingang füllen Holzlamellen die spitzbogige Öffnung.'],
   [s,'Der zweite Rundflug','Durch die Vorhalle geht es zurück ins Langhaus.','return'],
@@ -287,7 +305,8 @@ const CAPTIONS=[
   [s+14.48,'Der Flügelaltar','Auf jedem Flügel stehen acht Figuren in zwei Reihen.','triptych'],
   [s+15.49,'Blick nach Westen','Vom Chor aus sieht man, wie die Pfeiler das Langhaus teilen.'],
   [s+17,'Das nördliche Schiff','Die bemalten Seiten der Kirchenbänke weisen zum Gang.'],
-  [s+18,'Die Orgel von 1970','Eine Reihe von Pfeifen ragt waagerecht in den Raum.'],
+  [s+18,'Der Marienaltar','Rechts vor der Orgel steht der Schrein mit Maria und dem Kind.'],
+  [s+18.71,'Die Orgel von 1970','Eine Reihe von Pfeifen ragt waagerecht in den Raum.'],
   [s+19.17,'Im Quergang','Zwischen den Pfeilern öffnet sich der Blick zum Seitenaltar.'],
   [s+19.66,'Der Trinitätsaltar','Vor dem Mittelpfeiler hält Gottvater den gekreuzigten Christus.'],
   [s+20.19,'Die Gewölbemalerei','Die roten Ranken an den Rippen sind frei nachgezeichnet.'],
@@ -362,7 +381,6 @@ export function filmCaptions(start){
     const a=phase(filmInstant(start,at)),b=phase(filmInstant(start,CAPTIONS[i+1].at));
     const bright=[a,b].every(v=>['morning','day','evening'].includes(v));
     if(cue==='roof'&&bright)return {...entry,title:'Die roten Dächer'};
-    if(cue==='windows'&&bright)return {...entry,text:'Auf jeder Seite des Chors fällt Licht durch zwei Fenster.'};
     if(cue==='decor'&&occasion)return {...entry,title:occasion[0],text:occasion[1]};
     if(a!==b)return entry;
     const [when,ending]=phrases[a];

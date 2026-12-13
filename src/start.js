@@ -4,6 +4,19 @@ import {swedishNow,presets} from './weather.js';
 
 const $=id=>document.getElementById(id);
 const short=d=>d.slice(8)+'.'+d.slice(5,7)+'.';
+export function feastOptions(select,date){
+  const year=+date.slice(0,4);
+  if(+select.dataset.year!==year){
+    select.dataset.year=year;
+    select.replaceChildren(new Option('Festtag auswählen …',''));
+    const list=new Map();
+    for(const {start,label} of churchYear(year)){
+      list.set(start,list.has(start)?list.get(start)+' · '+label:label);
+    }
+    for(const [key,name] of list)select.add(new Option(short(key)+'  '+name,key));
+  }
+  select.value=Array.from(select.options).some(o=>o.value===date)?date:'';
+}
 export function startOptions(query,stations,webgl){
   const dialog=$('film-dialog'),form=$('film-form');
   const date=$('film-date'),time=$('film-time'),weather=$('film-weather'),photos=$('film-photos');
@@ -38,17 +51,7 @@ export function startOptions(query,stations,webgl){
   function refresh(){
     if(!webgl||!date.value||!date.validity.valid)return;
     const year=+date.value.slice(0,4);
-    if(+events.dataset.year!==year){
-      events.dataset.year=year;
-      events.replaceChildren(new Option('Festtag auswählen …',''));
-      const list=new Map();
-      for(const f of churchYear(year)){
-        const key=f.start;
-        list.set(key,list.has(key)?list.get(key)+' · '+f.label:f.label);
-      }
-      for(const [key,name] of list)events.add(new Option(short(key)+'  '+name,key));
-    }
-    events.value='';
+    feastOptions(events,date.value);
     const {label,candles}=festival(date.value);
     const occasion=$('film-occasion');
     occasion.hidden=!label;

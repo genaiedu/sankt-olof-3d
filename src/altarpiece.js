@@ -13,7 +13,7 @@ const mesh=(parent,name,geo,mat)=>{
   const o=new T.Mesh(geo,mat);
   o.name=name;o.castShadow=o.receiveShadow=true;parent.add(o);return o;
 };
-function painted(texture){
+export function painted(texture){
   // The emissive contribution follows the paint, including all dark recesses.
   return finish(new T.MeshStandardMaterial({
     map:texture,emissiveMap:texture,emissive:new T.Color(.26,.235,.21),
@@ -24,7 +24,7 @@ function painted(texture){
 // Interpolate the four measured corners of each photograph separately.
 // The carved surfaces project forward from the wood. Their edge profiles
 // return to the backing board so that oblique views leave no open seams.
-function relief(parent,name,mat,place,w,h,corners,n,m,model,dimensions=[1230,908]){
+export function relief(parent,name,mat,place,w,h,corners,n,m,model,dimensions=[1230,908]){
   const pos=[],uv=[],indices=[];
   const [[ax,ay],[bx,by],[cx,cy],[dx,dy]]=corners;
   for(let j=0;j<=m;j++){
@@ -48,7 +48,7 @@ function relief(parent,name,mat,place,w,h,corners,n,m,model,dimensions=[1230,908
   geo.setIndex(indices);geo.computeVertexNormals();
   mesh(parent,name,geo,mat);
 }
-const oval=(x,y,cx,cy,rx,ry)=>Math.max(0,1-((x-cx)/rx)**2-((y-cy)/ry)**2)**1.35;
+export const oval=(x,y,cx,cy,rx,ry)=>Math.max(0,1-((x-cx)/rx)**2-((y-cy)/ry)**2)**1.35;
 const softness=(d,r)=>1-T.MathUtils.smoothstep(Math.abs(d),r*.62,r);
 function calvary(x,y){
   let depth=.006;

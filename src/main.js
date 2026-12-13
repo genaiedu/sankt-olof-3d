@@ -1,5 +1,6 @@
 import {sanctuaryLight} from './sanctuary-light.js';
-import {startOptions} from './start.js';
+import {startOptions,feastOptions} from './start.js';
+import {shrineViews} from './side-altars.js';
 import {filmWeather} from './film-weather.js';
 import {seasonalDisplay} from './festive.js';
 import {decorationLabel} from './church-year.js';
@@ -80,7 +81,12 @@ let renderer,scene,camera,controls,model,sun,hemi,pmrem,clock,composer,ao,bloom,
 let ready=false,mode='orbit',place='overview',yaw=0,pitch=0,indoors=false,frameCount=0,lastStats=0;
 let playing=false,skyInstant,detailWeight=0,skyWeight=0,subjectWidth=0,turnVelocity=0,timeElapsed=0,interiorBlend=0;
 let flightTime=0,flightPaused=true,filmStart,filmDate;
-let route=flightRoute(),captions,display,firstFrame=true;
+let route=flightRoute(),captions,display,firstFrame=true,photoStops=[];
+function setFilmStart(instant){
+  filmStart=instant;filmDate=localDate(instant);
+  route=flightRoute(photoStops,filmDate);
+  captions=filmCaptions(filmStart);
+}
 const keys=new Set();const pressedMoves=new Set();const windowLights=[],nightLights=[];let colliders=[];
 let interiorFX;
 let stillFilm=null,showComparison,match=null;
@@ -121,8 +127,9 @@ $('time-controls').addEventListener('toggle',showControls);
 document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',showControls));
 const move=new THREE.Vector3();const target=new THREE.Vector3();
 const stations={
-  baeume:{label:'Bäume im Jahreslauf',pos:[2.4,7.38,22.4],look:[2.53,6.35,15.86],tag:'Kirchhof',title:'Vom Blütenstand zur Frucht',text:'Als Vorbild für diesen Baum dient die Schwedische Mehlbeere. Die genaue Art vor Ort ist ungewiss. Vergleiche unter „Wetter & Zeit“ Anfang Juni, Ende September und Mitte Dezember.'},
-  sterne:{label:'Sternenhimmel',pos:[-2.6,1.66,29],look:[-.89,25.5,9.07],tag:'Blick nach Norden',title:'Über dem Glockengiebel',text:'Bei klarer Nacht steht der Polarstern über dem Giebel. Ziehe im Bild, um dich umzusehen. Unter „Wetter & Zeit“ kannst du eine Winternacht und „Sonne“ für klaren Himmel wählen.'},
+  ...shrineViews,
+  baeume:{label:'Bäume im Jahreslauf',pos:[2.4,7.38,22.4],look:[2.53,6.35,15.86],tag:'Kirchhof',title:'Vom Blütenstand zur Frucht',text:'Als Vorbild für diesen Baum dient die Schwedische Mehlbeere. Die genaue Art vor Ort ist ungewiss. Vergleiche unter „Datum & Wetter“ Anfang Juni, Ende September und Mitte Dezember.'},
+  sterne:{label:'Sternenhimmel',pos:[-2.6,1.66,29],look:[-.89,25.5,9.07],tag:'Blick nach Norden',title:'Über dem Glockengiebel',text:'Bei klarer Nacht steht der Polarstern über dem Giebel. Ziehe im Bild, um dich umzusehen. Unter „Datum & Wetter“ kannst du eine Winternacht und „Sonne“ für klaren Himmel wählen.'},
   overview:{label:'Außenansicht',pos:[-26,11.4,26],look:[1,5.9,1.8],tag:'Architektur',title:'Ein auffälliger Umriss.',text:'Weiße Wände, rote Dächer und gestufte Giebel prägen den heutigen Bau. Die ältesten Teile sind Chor und Sakristei.'},
   nave:{label:'Im Langhaus',pos:[-7,1.66,3],look:[12,2.4,0],tag:'Der Kirchenraum',title:'Zwei Schiffe. Ein Raum.',text:'Das im 15. Jahrhundert hinzugefügte Langhaus hat zwei Schiffe. Pfeiler tragen die Gewölbe. Ihre Bemalung ist hier ornamental angenähert; genaue Motive lassen sich in den Fotografien prüfen.'},
   choir:{label:'Im Chor',pos:[10.94,1.66,0],look:[15,2.34,0],tag:'Der Hochaltar',title:'Der Flügelaltar',text:'Im Mittelschrein drängen sich die Menschen unter den drei Kreuzen. Auf den beiden Seitenflügeln stehen je acht Figuren in zwei Reihen. Der Altar entstand um die Mitte des 15. Jahrhunderts.'},
@@ -199,7 +206,12 @@ function applyLight(at) {
   viewport.dataset.date=date;
   vegetation?.setDate(date,time);
   const values=aimSun(instant);
-  $('clock-label').textContent=clockText(time);$('clock-input').value=clockText(time);$('time').value=Math.floor(time);$('date').value=date;
+  $('clock-label').textContent=clockText(time);$('clock-input').value=clockText(time);$('time').value=Math.floor(time);
+  if($('date').value!==decorationDate&&document.activeElement!==$('date'))$('date').value=decorationDate;
+  if($('feast-picker').dataset.date!==decorationDate){
+    feastOptions($('feast-picker'),decorationDate);
+    $('feast-picker').dataset.date=decorationDate;
+  }
   const events=solarEvents(date);
   $('sun-events').textContent=`Aufgang ${clockText(events.sunrise)} · Untergang ${clockText(events.sunset)} · Tageslänge ${Math.floor(events.duration/60)} h ${events.duration%60} min`;
   viewport.dataset.clock=clockText(time);
@@ -253,6 +265,14 @@ function frameLens(){
   }
   if(mode==='walk'){
     target=place==='sterne'?74+portrait*10:58;
+    if(Object.hasOwn(shrineViews,place)){
+      const [x,,z]=stations[place].pos;
+      const weight=1-THREE.MathUtils.smoothstep(Math.hypot(p.x-x,p.z-z),.08,.82);
+      const fov={fresken:63,gewaelbe:82,olof:54,maria:53,madonna:59,anna:55}[place];
+      const width={fresken:1.75,gewaelbe:1.28,olof:.36,maria:.86,madonna:.64,anna:.47}[place];
+      const fit=2*Math.atan(width/(2*camera.aspect))*180/Math.PI;
+      target=THREE.MathUtils.lerp(58,Math.max(fov,Math.min(fit,115)),weight);
+    }
     if(place==='choir'||place==='altarbild'){
       const [x,,z]=stations[place].pos;
       const weight=1-THREE.MathUtils.smoothstep(Math.hypot(p.x-x,p.z-z),.06,1.22);
@@ -272,11 +292,11 @@ function setMode(next) {
   // A visitor walking after midnight should see the new day's decorations.
   if(leavingFilm&&!stillFilm)applyLight(weather?.live?undefined:skyInstant);
   musicButton.hidden=next!=='flight'||!music;showControls();if(controls)controls.enabled=next==='orbit';clearInput();document.body.classList.toggle('tour-view',next==='flight');document.body.classList.remove('explore-view');$('free-intro').hidden=true;
-  for(const id of ['time','clock-input','date','time-play','time-speed'])$(id).disabled=next==='flight';for(const b of document.querySelectorAll('[data-sky]'))b.disabled=next==='flight';
+  for(const id of ['time','clock-input','time-play','time-speed'])$(id).disabled=next==='flight';for(const b of document.querySelectorAll('[data-sky]'))b.disabled=next==='flight';
   $('flight').textContent=next==='flight'?(flightPaused?'Flug fortsetzen':'Flug pausieren'):'Rundflug';$('flight').setAttribute('aria-pressed',String(next==='flight'&&!flightPaused));
   $('walk').hidden=next==='walk';$('orbit').hidden=next==='orbit';$('walking-tools').hidden=next!=='walk';$('touch-pad').hidden=next!=='walk'||(!matchMedia('(pointer:coarse)').matches&&innerWidth>760);
   $('help').textContent=next==='orbit'?'Ziehen zum Drehen · Scrollen zum Zoomen':'↑ / ↓: vor & zurück · ← / →: drehen · Ziehen: umsehen';
-  $('reticle').hidden=next!=='walk'||['choir','altarbild','altar','sterne'].includes(place);
+  $('reticle').hidden=next!=='walk'||Object.hasOwn(shrineViews,place)||['choir','altarbild','altar','sterne'].includes(place);
   if(next==='orbit'&&document.pointerLockElement)document.exitPointerLock();
 }
 function updateFlight(dt){
@@ -313,6 +333,7 @@ function updateFlight(dt){
 }
 function startFlight(paused=false,offset=0){
   if(!ready)return;
+  if(!stillFilm&&mode!=='flight'&&skyInstant)setFilmStart(skyInstant);
   prepareScore();delete viewport.dataset.flightComplete;
   firstFrame=true;skyInstant=null;flightTime=offset;clock.getDelta();
   flightPaused=paused;setMode('flight');$('view-label').textContent='Rundflug 1 von 3 · Sankt Olof';$('time-speed').value=String(1440/FLIGHT_DURATION);
@@ -526,9 +547,10 @@ async function init(){
     const collisionPromise=fetch(asset('collisions.json')).then(r=>{if(!r.ok)throw Error('Kollisionsdaten fehlen');return r.json();}).then(rows=>{colliders=fittedCollisions(rows).map(b=>new THREE.Box3(new THREE.Vector3(b.min[0],b.min[2],-b.max[1]),new THREE.Vector3(b.max[0],b.max[2],-b.min[1])));});
     // Local details of the altars and pulpit are independent of the optional external gallery.
     const pictureLoader=new THREE.TextureLoader();
-    const photoMaps=Promise.all(['kanzel-1.jpg','kanzel-2.jpg','hochaltar.webp','gnadenstuhl.webp'].map(async filename=>{
+    const photoMaps=Promise.all(['textures/kanzel-1.jpg','textures/kanzel-2.jpg','textures/hochaltar.webp','textures/gnadenstuhl.webp',
+      'textures/maria.jpg','textures/anna.jpg','references/12.jpg','references/10.jpg','references/13.jpg'].map(async filename=>{
       try{
-        const map=await pictureLoader.loadAsync(asset(`textures/${filename}`));
+        const map=await pictureLoader.loadAsync(asset(filename));
         map.colorSpace=THREE.SRGBColorSpace;
         map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
         return map;
@@ -538,8 +560,8 @@ async function init(){
     const [gltf,landscape,photos,film,comparisons]=await Promise.all([
       churchPromise,landscapePromise,photoMaps,weatherPromise,comparisonPromise,collisionPromise,environmentPromise
     ]);
-    route=flightRoute(comparisons?.visible,filmDate);
-    captions=filmCaptions(filmStart);
+    photoStops=comparisons?.visible??[];
+    setFilmStart(filmStart);
     showComparison=comparisons?.show;
     weather=weatherPanel(film,filmStart,live=>{
       if(!ready)return;
@@ -591,7 +613,31 @@ function selectTime(value){
 }
 $('time').addEventListener('input',e=>selectTime(Number(e.target.value)));
 $('clock-input').addEventListener('change',e=>{const [h,m]=e.target.value.split(':').map(Number);if(Number.isFinite(h+m))selectTime(h*60+m);});
-$('date').addEventListener('change',e=>{if(/^20\d\d-\d\d-\d\d$/.test(e.target.value)&&Number.isFinite(Date.parse(e.target.value))){pauseTime();prefs.date=e.target.value;applyLight();savePrefs();}});
+function chooseDate(date){
+  if(!ready||!/^20\d\d-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date)))return;
+  weather.stopLive();
+  if(mode==='flight'){
+    setFilmStart(localInstant(date,localMinutes(filmStart)));
+    skyInstant=null;
+    updateFlight(0);
+  }else{
+    pauseTime();
+    const instant=localInstant(date,prefs.time);
+    prefs.date=date;prefs.time=localMinutes(instant);applyLight(instant);savePrefs();
+  }
+  weather.tick(0,true);
+}
+$('date').onchange=e=>{if(e.target.validity.valid)chooseDate(e.target.value);};
+$('feast-picker').onchange=e=>{if(e.target.value)chooseDate(e.target.value);};
+$('show-feast').onclick=()=>{
+  if(!ready||!$('date').reportValidity())return;
+  const requested=$('date').value;
+  weather.stopLive();
+  if(document.pointerLockElement)document.exitPointerLock();
+  goTo('choir');
+  prefs.date=requested;selectTime(720);
+  $('time-controls').open=false;
+};
 $('time-play').onclick=()=>{if(playing)pauseTime();else startTime();};
 for(const b of document.querySelectorAll('[data-sky]'))b.onclick=()=>{
   const {rise,set}=solarEvents(prefs.date);
