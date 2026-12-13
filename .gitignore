@@ -5,3 +5,7 @@ dist/
 *.raw.glb
 .DS_Store
 test-results/
+
+/public/jahresfilm/sankt-olof.mp4
+/public/jahresfilm/sankt-olof.mp4.tmp
+/public/jahresfilm/*.woff2

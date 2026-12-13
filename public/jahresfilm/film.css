@@ -1,0 +1,44 @@
+@font-face{font-family:Fira;src:url(FiraSans-Regular.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Garamond;src:url(EBGaramond-Italic.woff2) format("woff2");font-style:italic;font-weight:400 800;font-display:swap}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{color-scheme:dark;--ivory:#fffaf0;--gold:#ffdfaa}
+body{background:#05070a;color:var(--ivory);margin:0;font:16px/1.35 Fira,sans-serif}
+main{position:fixed;inset:0;isolation:isolate;overflow:hidden}
+video,#start{position:absolute;inset:0;width:100%;height:100%;display:block}
+video{background:#05070a;object-fit:contain}
+button,select{cursor:pointer;color:inherit;font:inherit;-webkit-tap-highlight-color:transparent}
+#start{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:left;border:0;
+  background:linear-gradient(0deg,#060d16eb 0%,#09152280 33%,#0d131617 73%),url(kirchhof.jpg) center/cover no-repeat;
+  padding:max(5vmin,env(safe-area-inset-top)) max(6vw,env(safe-area-inset-right)) max(8vh,env(safe-area-inset-bottom)) max(6vw,env(safe-area-inset-left))}
+.kicker{text-transform:uppercase;display:flex;align-items:center;gap:1em;font-size:clamp(11px,1.08vw,18px);letter-spacing:.18em;color:var(--gold);text-shadow:0 1px 5px #090902}
+.kicker i{width:3.2em;height:1px;background:currentColor}
+.name{font:italic 500 min(8.7vw,15vh)/1.07 Garamond,serif;letter-spacing:-.025em;margin:.12em 0 .28em -.035em;text-shadow:0 .02em .08em #0005}
+.play,.circle,#chapters,#download{display:flex;align-items:center}
+.play{gap:.86em;font-size:clamp(16px,1.5vw,25px)}
+.play small{opacity:.82;border-left:1px solid #fff6;padding-left:1em}
+.circle{justify-content:center;width:clamp(46px,4.7vw,78px);aspect-ratio:1;border-radius:50%;background:var(--ivory);color:#182332}
+#start:hover .circle{background:var(--gold)}
+.circle svg{width:46%;fill:currentColor}
+#chapters,#download{position:absolute;z-index:2;right:max(18px,env(safe-area-inset-right));top:max(18px,env(safe-area-inset-top));
+gap:10px;padding:0 16px;min-height:44px;background:#0b141fd9;border:1px solid #fff4;border-radius:25px;font-size:15px;transition:opacity .2s}
+#download{left:max(18px,env(safe-area-inset-left));right:auto;text-decoration:none;color:var(--ivory)}
+#chapters svg,#download svg{width:18px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#chapters svg.down{width:13px}
+#chapters select{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+main.quiet :is(#chapters,#download):not(:focus-within):not(:hover){opacity:0;pointer-events:none}
+#start:focus-visible,#download:focus-visible,#chapters:focus-within,video:focus-visible{outline:3px solid var(--gold);outline-offset:-4px}
+#hint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;padding:12px 20px;max-width:90vw;background:#09121dee;border-radius:6px;pointer-events:none}
+@media (max-aspect-ratio:4/5){
+ #start{background-image:linear-gradient(0deg,#060d16 4%,#091522b5 32%,#0d131600 64%),url(kirchhof.jpg);background-position:50% 50%;background-size:cover,auto 100%}
+ .name{font-size:min(15.8vw,11vh);max-width:8em;margin:.25em 0 .48em}
+ .kicker{gap:.75em;letter-spacing:.13em}.kicker i{width:2.4em}
+}
+@media (max-height:430px){#start{padding-bottom:6vh}.kicker{font-size:11px}.circle{width:44px}}
+@media (prefers-reduced-motion:reduce){#chapters{transition:none}}
+
+@media (max-width:369px){
+ #chapters,#download{padding:0 10px;gap:6px;top:max(10px,env(safe-area-inset-top));font-size:14px}
+ #chapters{right:max(10px,env(safe-area-inset-right))}#download{left:max(10px,env(safe-area-inset-left))}
+}
+@media (hover:none){main.quiet :is(#chapters,#download):not(:focus-within){opacity:0;pointer-events:none}}

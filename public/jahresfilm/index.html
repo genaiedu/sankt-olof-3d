@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080b0f">
+  <meta name="description" content="Ein zwölfminütiger Rundflug durch die Jahreszeiten an der Kirche von Sankt Olof in Skåne. Mit Musik und zwölf Monatskapiteln.">
+  <title>Ein Jahr in Österlen · Sankt Olof</title>
+  <link rel="icon" type="image/svg+xml" href="../icon.svg">
+  <link rel="stylesheet" href="film.css">
+  <script defer src="film.js"></script>
+</head>
+<body>
+  <main aria-label="Jahresfilm">
+    <video id="film" controls playsinline preload="metadata" poster="kirchhof.jpg"
+      aria-label="Sankt Olof – Ein Jahr in Österlen. Instrumentalmusik mit eingeblendeten Texten." src="sankt-olof.mp4">
+      <a href="sankt-olof.mp4">MP4 öffnen</a>
+    </video>
+    <button id="start" type="button" aria-label="Ein Jahr in Österlen abspielen" hidden>
+      <span class="kicker">Sankt Olof <i></i> Skåne, Schweden</span>
+      <span class="name">Ein Jahr in Österlen</span>
+      <span class="play"><span class="circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></span>
+      <span id="action">Film abspielen</span> <small>12 Min.</small></span>
+    </button>
+    <a id="download" href="sankt-olof.mp4" download="Sankt-Olof-Ein-Jahr-in-Oesterlen.mp4" aria-label="Gesamten Film als MP4 herunterladen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> MP4 laden
+    </a>
+    <label id="chapters" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2M3 12h2M3 19h2M9 5h12M9 12h12M9 19h12"/></svg>
+      <span id="month">Kapitel</span>
+      <svg class="down" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+      <select aria-label="Monatskapitel wählen" id="jump">
+        <option value="" disabled selected>Monatskapitel</option>
+        <option value="0">Januar · Schnee auf dem Kirchhof</option>
+        <option value="60">Februar · Nebel am Westportal</option>
+        <option value="120">März · Licht aus dem Osten</option>
+        <option value="180">April · Ostermorgen</option>
+        <option value="240">Mai · Pfingsten</option>
+        <option value="300">Juni · Mittsommer in Skåne</option>
+        <option value="360">Juli · Olofstag</option>
+        <option value="420">August · Sommerregen</option>
+        <option value="480">September · Über den Dächern</option>
+        <option value="540">Oktober · Erntedank</option>
+        <option value="600">November · Gedenken und erster Advent</option>
+        <option value="660">Dezember · Luciafest und Weihnachten</option>
+      </select>
+    </label>
+    <p role="status" id="hint" hidden></p>
+  </main>
+</body>
+</html>
