@@ -462,10 +462,10 @@ async function init(){
     prefs.date=filmDate;prefs.time=localMinutes(filmStart);
     if(!context)return startStillFilm();
     const weatherPromise=filmWeather(options);
-    const comparisonPromise=options.photos?comparisonLayer(viewport,asset,$('flight-caption')):null;
     renderer=new THREE.WebGLRenderer({canvas,context,antialias:true,alpha:false,powerPreference:'high-performance'});
     renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     viewport.append(renderer.domElement);renderer.domElement.setAttribute('aria-hidden','true');
+    const comparisonPromise=options.photos?comparisonLayer(viewport,renderer.domElement,asset,$('flight-caption')):null;
     renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;pauseScene();$('loading').hidden=false;fail('Die Grafikverbindung wurde unterbrochen. Bitte lade die Seite neu oder wähle eine sparsame Grafikqualität.');});
     scene=new THREE.Scene();scene.fog=new THREE.FogExp2('#c7d8e1',.00485);
     camera=new THREE.PerspectiveCamera(58,1,.09,1800);camera.rotation.order='YXZ';camera.position.fromArray(stations.overview.pos);camera.lookAt(...stations.overview.look);

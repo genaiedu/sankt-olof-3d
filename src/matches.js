@@ -44,14 +44,13 @@ export function matchFrame(t,times,aspect,holds){
 
 // Decode before entry. If a local file fails or arrives after its cue, stay
 // with the live model for that shot. Never flash a late or incomplete image.
-export async function comparisonLayer(viewport,asset,caption){
+export async function comparisonLayer(viewport,live,asset,caption){
   const pictures=new Map();
   const layer=document.createElement('div'),byline=document.createElement('span');
   layer.className='match-frame';layer.hidden=true;layer.setAttribute('aria-hidden','true');
   byline.className='match-credit';byline.hidden=true;
   viewport.append(layer);caption.prepend(byline);
-  const live=viewport.querySelector('canvas');
-  let current=null,shown=false;
+  let current=null;
   // Settle all five local assets before selecting the route. A missing
   // image leaves a moving camera in that section, even on a slow device.
   await Promise.all(matches.map(async shot=>{
@@ -64,21 +63,19 @@ export async function comparisonLayer(viewport,asset,caption){
     if(!frame||frame.mix<=0){
       if(current){
         layer.hidden=byline.hidden=true;live.style.filter='';
-        layer.replaceChildren();current=null;shown=false;
+        layer.replaceChildren();current=null;
         delete viewport.dataset.comparison;
       }
       return;
     }
     const {shot,lens,mix}=frame;
     if(current!==shot){
-      current=shot;shown=pictures.has(shot);
-      if(shown){
-        layer.replaceChildren(pictures.get(shot));
-        byline.textContent='Originalaufnahme · '+shot.credit;
-        layer.hidden=byline.hidden=false;viewport.dataset.comparison=shot.subject;
-      }
+      if(!pictures.has(shot))return show(null);
+      current=shot;
+      layer.replaceChildren(pictures.get(shot));
+      byline.textContent='Originalaufnahme · '+shot.credit;
+      layer.hidden=byline.hidden=false;viewport.dataset.comparison=shot.subject;
     }
-    if(!shown)return;
     const img=layer.firstChild,size=shortSide();
     img.style.width=100*lens.width+'%';img.style.height=100*lens.height+'%';
     img.style.transform='translate('+(-100*lens.x)+'%,'+(-100*lens.y)+'%)';

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Scene,Vector3} from 'three';
 import {FLIGHT_STOPS,filmCaptions,flightRoute,filmInstant,flightClock} from '../src/flight.js';
-import {matches} from '../src/matches.js';
+import {matches,comparisonLayer} from '../src/matches.js';
 import {filmWeather,filmWeatherURL,weatherTimeline,typicalDay} from '../src/film-weather.js';
 import {presets} from '../src/weather.js';
 import {localInstant} from '../src/daylight.js';
@@ -160,6 +160,41 @@ test('titles stay short and stable across a day change for all decorated starts'
         const {title,text}=cue(0,t);
         assert(title.length<30&&text.length<65,title+' '+text);
       }
+    }
+  }
+});
+
+test('all five local photos fade in and release the renderer, including on replay',async t=>{
+  class Element{
+    style={};dataset={};
+    setAttribute(){}
+    append(node){this.layer=node;}
+    prepend(node){this.credit=node;}
+    replaceChildren(node){this.firstChild=node;}
+  }
+  globalThis.document={createElement:()=>new Element()};
+  globalThis.Image=class extends Element { async decode(){} };
+  t.after(()=>{delete globalThis.Image;delete globalThis.document;});
+  const viewport=new Element(),canvas=new Element(),caption=new Element();
+  viewport.clientWidth=1280;viewport.clientHeight=720;
+  const {show,visible}=await comparisonLayer(viewport,canvas,file=>file,caption);
+  const route=flightRoute(visible);
+  for(let n=0;n<2;n++){
+    for(const shot of matches){
+      const t=FLIGHT_STOPS.slice(0,shot.leg).reduce((s,v)=>s+v.seconds,0)+(shot.leg===0?3.5:0);
+      show(route(t-1.3).comparison);
+      assert.match(canvas.style.filter,/blur/);
+      show(route(t).comparison);
+      assert.equal(viewport.layer.style.opacity,'1');
+      assert.equal(viewport.layer.firstChild.src,shot.file);
+      assert.equal(viewport.dataset.comparison,shot.subject);
+      assert.equal(caption.credit.hidden,false);
+      show(route(t+1.3).comparison);
+      show(route(t+2.1).comparison);
+      assert.equal(canvas.style.filter,'');
+      assert.equal(viewport.layer.hidden,true);
+      assert.equal(viewport.dataset.comparison,undefined);
+      assert.equal(caption.credit.hidden,true);
     }
   }
 });
