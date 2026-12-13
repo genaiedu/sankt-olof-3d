@@ -136,20 +136,22 @@ test('the same film cues reflect the sun in Skåne instead of a fixed start hour
   const winter=filmCaptions(localInstant('2026-12-13',300));
   const summer=filmCaptions(localInstant('2026-06-24',300));
   const evening=filmCaptions(localInstant('2026-06-24',1200));
-  assert.equal(winter(0,182).title,'Sankt Olof bei Nacht');
+  assert.equal(winter(0,182).title,'Sankt Olof im Abendlicht');
   assert.equal(summer(0,182).title,'Sankt Olof bei Tag');
   assert.equal(evening(0,182).title,'Sankt Olof am Morgen');
   assert.equal(winter(0,251).title,'Das Langhaus bei Nacht');
   assert.equal(evening(0,251).title,'Das Langhaus bei Tag');
   assert.equal(winter(0,350).title,'Nacht auf dem Kirchhof');
-  assert.equal(summer(0,350).title,'Morgendämmerung');
+  assert.equal(summer(0,350).title,'Auf dem Kirchhof');
   assert.equal(summer(0,25).title,'Die roten Dächer');
   assert.equal(summer(0,25,1).title,'Die Dachlandschaft');
   assert.doesNotMatch(evening(0,25).title,/roten/);
   assert.doesNotMatch(evening(0,124).text,/fällt Licht/);
-  assert.match(winter(0,268).title,/Lucia/);
+  assert.match(winter(0,240).title,/Lucia/);
+  assert.match(winter(0,275).title,/3. Advent/);
+  assert.match(winter(0,275).text,/Drei der vier/);
   assert.match(summer(0,128).text,/Johannes/);
-  assert.equal(filmCaptions(localInstant('2026-06-24',900))(0,182).title,'Der zweite Rundflug');
+  assert.equal(filmCaptions(localInstant('2026-06-24',900))(0,182).title,'Sankt Olof im Morgenlicht');
 });
 
 test('titles stay short and stable across a day change for all decorated starts',()=>{
@@ -195,6 +197,80 @@ test('all five local photos fade in and release the renderer, including on repla
       assert.equal(viewport.layer.hidden,true);
       assert.equal(viewport.dataset.comparison,undefined);
       assert.equal(caption.credit.hidden,true);
+    }
+  }
+});
+
+import {Matrix4,Box3} from 'three';
+function pieces(date){
+  const scene=new Scene();
+  seasonalDisplay(scene)(date);
+  const parts=[];
+  for(const mesh of scene.children[0].children){
+    const matrix=new Matrix4();
+    mesh.geometry.computeBoundingBox();
+    for(let i=0;i<mesh.count;i++){
+      mesh.getMatrixAt(i,matrix);
+      const p=new Vector3().setFromMatrixPosition(matrix);
+      const size=new Vector3().setFromMatrixScale(matrix);
+      const bounds=mesh.geometry.boundingBox.clone().applyMatrix4(matrix);
+      parts.push({type:mesh.name.split(' · ').at(-1),p,size,bounds});
+    }
+  }
+  return parts;
+}
+const countOn=(parts,x,z,r)=>parts.filter(({p})=>Math.abs(Math.hypot(p.x-x,p.z-z)-r)<.0001).length;
+test('the four Advent candles sit on their own ring, seven Lucia candles on the porch crown',()=>{
+  for(const [i,d] of ['11-29','12-06','12-13','12-20'].entries()){
+    const date='2026-'+d,parts=pieces(date);
+    const lights=parts.filter(p=>p.type==='light');
+    const wax=parts.filter(({type,size})=>type==='rod'&&size.y>.19&&size.y<.31);
+    assert.equal(countOn(wax,14.32,0,.38),4);
+    assert.equal(countOn(lights,14.32,0,.38),i+1);
+    assert.equal(countOn(lights,-1,9,.486),i===2?7:0);
+    assert.equal(countOn(wax,-1,9,.486),i===2?7:0);
+    for(const {p} of lights){
+      assert(wax.some(({p:q,bounds})=>Math.hypot(q.x-p.x,q.z-p.z)<.001&&Math.abs(p.y-bounds.max.y-.047)<.001));
+    }
+    const frame=flightRoute([],date)(275);
+    const target=new Vector3(14.32,1.565,0).sub(frame.position);
+    assert(frame.focus===1&&target.angleTo(frame.look.sub(frame.position))<.001);
+  }
+});
+test('festival fittings are clear of both flight paths including simultaneous feasts',()=>{
+  const occasions=new Map();
+  for(let y=2000;y<=2099;y++)for(const f of churchYear(y)){
+    const ids=[...festival(f.start).ids].sort().join(',');
+    if(!occasions.has(ids))occasions.set(ids,f.start);
+  }
+  assert(occasions.has('advent,christmas')&&occasions.has('pentecost,sweden'));
+  for(const [ids,date] of occasions){
+    const parts=pieces(date);
+    const bounds=new Box3();
+    for(const piece of parts)bounds.union(piece.bounds);
+    assert(bounds.min.y>-.005&&bounds.max.y<6.2,ids);
+    if(ids.includes('christmas')){
+      const stars=parts.filter(({type,p})=>type==='light'&&p.y>2.8);
+      assert.equal(stars.length,2);
+      assert(stars.every(({p})=>Math.abs(Math.abs(p.z)-1.10)<1e-5));
+    }
+    if(ids.includes('john')){
+      const flowers=parts.filter(({type,p})=>type==='ball'&&p.x<8&&p.y>1.07);
+      assert(flowers.length>100);
+      assert(flowers.every(({p})=>Math.abs(Math.hypot(p.x-6.91,p.z+2.27)-.303)<.06));
+    }
+    if(ids.includes('memorial'))assert.equal(parts.filter(p=>p.type==='light'&&p.p.y<1.2).length,16);
+    if(ids.includes('easter'))assert.equal(countOn(parts.filter(p=>p.type==='light'),14.19,-.49,0),1);
+    if(ids.includes('sweden')&&ids.includes(',')){
+      const flowers=parts.filter(({type,p})=>type==='ball'&&p.y<1&&p.x<12);
+      assert(flowers.length>50&&flowers.every(({p})=>Math.abs(p.z)>.4),'keep the frontal and cross clear');
+    }
+    const route=flightRoute([],date);
+    for(let k=0;k<=1800;k++){
+      const {position,look}=route(k/5);
+      assert(Number.isFinite(look.x+look.y+look.z));
+      if(bounds.distanceToPoint(position)>.32)continue;
+      for(const piece of parts)assert(piece.bounds.distanceToPoint(position)>.32,ids+' '+k);
     }
   }
 });

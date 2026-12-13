@@ -1,7 +1,7 @@
 import {matches,matchFrame} from './matches.js';
 import {CatmullRomCurve3,Vector3,MathUtils} from 'three';
 import {festival} from './church-year.js';
-import {celestialAt,localInstant,localMinutes,localDate} from './daylight.js';
+import {sunPosition,lightPhase,localInstant,localMinutes,localDate} from './daylight.js';
 
 // Two different three-minute flights share a continuous transition outside.
 // The first enters west/exits south; the second enters south/exits west.
@@ -73,9 +73,29 @@ function slope(i,{holds,travel}) {
   const a=spans[i-1]/travel[i-1],b=spans[i]/travel[i];
   return 2*a*b/(a+b);
 }
-export function flightRoute(visible=[]){
+export function flightRoute(visible=[],date){
+  const ids=date?festival(date).ids:new Set();
   const profile=visible.length===0?continuous:visible.length===matches.length?registered:timing(visible);
-  return (seconds,aspect=16/9)=>sampleFlight(seconds,aspect,profile);
+  return (seconds,aspect=16/9)=>{
+    const frame=sampleFlight(seconds,aspect,profile);
+    const glance=(a,b,c,d)=>MathUtils.smoothstep(seconds,a,b)*(1-MathUtils.smoothstep(seconds,c,d));
+    if(ids.has('lucia')){
+      frame.look.y+=.67*glance(236,239.7,241,244.5);
+    }
+    if(ids.size&&!ids.has('advent')&&seconds>264&&seconds<272.5){
+      const aim=new Vector3(11.81,1.12,0).sub(frame.position).setLength(2.5).add(frame.position);
+      frame.look.lerp(aim,.92*glance(264,268,270,272.5));
+    }
+    if(ids.has('advent')||ids.has('easter')||ids.has('harvest')){
+      const f=frame.focus=glance(268,273.8,276.6,281);
+      frame.subjectWidth=ids.has('advent')?1.62:2.08;
+      if(f){
+        const aim=new Vector3(14.32,ids.has('advent')?1.565:1.75,0).sub(frame.position).setLength(2.5).add(frame.position);
+        frame.look.lerp(aim,f);
+      }
+    }
+    return frame;
+  };
 }
 export function sampleFlight(seconds,aspect=16/9,profile=continuous){
   const {travel,holds}=profile;
@@ -153,11 +173,11 @@ const CAPTIONS=[
   [s+4,'Die Westseite','Der Eingang sitzt mittig zwischen den beiden hohen Fenstern.'],
   [s+5.23,'Der südliche Eingang','Das Kreuz über den Giebelstufen markiert die Vorhalle.'],
   [s+7,'Unter dem Glockengiebel','Die gestaffelten Bögen führen tief in die weiße Mauer hinein.'],
-  [s+9,'Durch die Vorhalle','Hinter dem inneren Portal öffnet sich der Quergang.'],
+  [s+9,'Durch die Vorhalle','Hinter dem inneren Portal öffnet sich der Quergang.','porch'],
   [s+11,'Im Langhaus','Die Messingleuchter hängen in beiden Schiffen über den Gängen.','nave'],
   [s+11.51,'Die Kanzel','Vergoldete Bögen rahmen die Figuren am Kanzelkorb.'],
   [s+12.83,'Der Chor','Die gepolsterte Kniebank umschließt den Altar von drei Seiten.','decor'],
-  [s+14.48,'Der Flügelaltar','Auf jedem Flügel stehen acht Figuren in zwei Reihen.'],
+  [s+14.48,'Der Flügelaltar','Auf jedem Flügel stehen acht Figuren in zwei Reihen.','triptych'],
   [s+15.49,'Blick nach Westen','Vom Chor aus sieht man, wie die Pfeiler das Langhaus teilen.'],
   [s+17,'Das nördliche Schiff','Die bemalten Seiten der Kirchenbänke weisen zum Gang.'],
   [s+18,'Die Orgel von 1970','Eine Reihe von Pfeifen ragt waagerecht in den Raum.'],
@@ -175,10 +195,11 @@ const CAPTIONS=[
 // A title stays on screen for up to 40 simulated minutes. Determine the
 // phase at BOTH ends of the shot, not at page load or on each video frame.
 function phase(instant){
-  const {sun}=celestialAt(instant);
+  const sun=sunPosition(instant);
   const minutes=localMinutes(instant);
-  if(sun.altitude<-.105)return 'night';
-  if(sun.altitude<.09)return sun.azimuth<0?'dawn':'dusk';
+  const phase=lightPhase(sun.altitude);
+  if(phase==='Nacht')return 'night';
+  if(phase!=='Tag')return sun.azimuth<0?'dawn':'dusk';
   if(minutes<660)return 'morning';
   if(minutes>=1080)return 'evening';
   return 'day';
@@ -192,7 +213,6 @@ const phrases={
   dusk:['im Abendlicht','Abenddämmerung']
 };
 function decorationTitle({ids,candles}){
-  if(ids.has('lucia'))return ['Lucia im Advent','Neben dem Adventskranz leuchtet die Krone der Lucia.'];
   if(ids.has('advent'))return [candles+'. Advent',[
     'Auf dem Adventskranz brennt die erste Kerze.',
     'Zwei Kerzen leuchten auf dem Adventskranz.',
@@ -215,6 +235,8 @@ export function filmCaptions(start){
   const titles=CAPTIONS.map((entry,i)=>{
     const {at,cue}=entry;
     if(!cue)return entry;
+    if(cue==='porch'&&event.ids.has('lucia'))return {...entry,at:238,title:'Lucia in der Vorhalle',text:'Sieben weiße Kerzen leuchten auf der Luciakrone.'};
+    if(cue==='triptych'&&['advent','easter','harvest'].some(id=>event.ids.has(id)))return {...entry,at:277.2};
     if(cue==='font'&&event.ids.has('john'))return {...entry,text:'Der Blumenkranz erinnert an Johannes den Täufer.'};
     const a=phase(filmInstant(start,at)),b=phase(filmInstant(start,CAPTIONS[i+1].at));
     const bright=[a,b].every(v=>['morning','day','evening'].includes(v));

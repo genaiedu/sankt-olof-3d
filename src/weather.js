@@ -10,7 +10,7 @@ export const weatherURL='https://api.open-meteo.com/v1/forecast?latitude='+SITE.
 const clamp=v=>Math.max(0,Math.min(1,v));
 export function sky(cloud,fog,rain,snow,cover,speed,bearing){
   // Meteorological bearings indicate where the wind comes FROM.
-  const a=bearing*Math.PI/180;
+  const a=(bearing+90-SITE.bearing)*Math.PI/180;
   return {cloud,fog,rain,snow,cover,windX:-speed*Math.sin(a),windZ:speed*Math.cos(a)};
 }
 export const presets={

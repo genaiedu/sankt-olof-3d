@@ -47,3 +47,53 @@ test('all portal transitions adapt lighting continuously in both directions at a
     for(const key of Object.keys(middle))assert(Math.abs(middle[key]-(outside[key]+inside[key])/2)<1e-12,`${key} uses the same transition`);
   }
 });
+
+import {sunPosition,lightPhase,HORIZON,apparentAltitude,SITE} from '../src/daylight.js';
+import {Atmosphere} from '../src/atmosphere.js';
+import {presets} from '../src/weather.js';
+import {Scene,FogExp2,Vector3} from 'three';
+test('the same solar ephemeris drives local events, twilight, sky and shadows',()=>{
+  // Published local times, Soltider, Sankt Olof. The almanac rounds to minutes.
+  for(const [date,rise,set] of [['2026-06-21',259,1311],['2026-12-21',510,932],['2026-12-13',504,931]]){
+    const e=solarEvents(date);
+    assert(Math.abs(e.sunrise-rise)<=1&&Math.abs(e.sunset-set)<=1,date);
+    assert(e.dawn<e.sunrise&&e.dusk>e.sunset);
+  }
+  for(const date of ['2026-03-29','2026-06-21','2026-10-25','2026-12-21']){
+    const {rise,set}=solarEvents(date);
+    for(const t of [rise,set]){
+      assert(Math.abs(sunPosition(t).altitude-HORIZON)<.000003);
+      assert(Math.abs(apparentAltitude(sunPosition(t).altitude)*180/Math.PI+16/60)<.001);
+    }
+    assert.equal(lightPhase(sunPosition(rise-1000).altitude),'Bürgerliche Dämmerung');
+    assert.equal(lightPhase(sunPosition(rise+1000).altitude),'Tag');
+    assert.equal(lightPhase(sunPosition(set-1000).altitude),'Tag');
+    assert.equal(lightPhase(sunPosition(set+1000).altitude),'Bürgerliche Dämmerung');
+  }
+  assert.equal(lightPhase(sunPosition(localInstant('2026-06-21',66)).altitude),'Nautische Dämmerung');
+  assert.equal(lightPhase(sunPosition(localInstant('2026-12-21',66)).altitude),'Nacht');
+  const normal=celestialDirection({azimuth:(SITE.bearing-90)*Math.PI/180,altitude:0});
+  assert(Math.abs(normal[0])<1e-10&&normal[2]>.9999);
+  const scene=new Scene();scene.fog=new FogExp2();
+  const sky=new Atmosphere(scene,{});
+  assert(!sky.sky.material.fragmentShader.includes('L0 += ( vSunE'));
+  for(const minute of [60,390,780,1190,1380]){
+    sky.setTime(localInstant('2026-06-21',minute));
+    sky.applyWeather(presets.sonne,0);
+    const d=sky.sunDirection;
+    assert(d.distanceTo(sky.sky.material.uniforms.sunPosition.value.clone().normalize())<1e-8);
+    if(minute===60||minute===1380)assert.equal(sky.sunPower,0);
+    else{
+      assert(sky.sunPower>0&&sky.sun.intensity>0);
+      assert(d.distanceTo(sky.sun.position.clone().normalize())<1e-8);
+      assert(minute===390?d.x>0:minute===780?d.z>0:d.x<0);
+    }
+    const before=new Vector3().copy(d);
+    for(const w of ['wolken','regen','schnee','nebel']){
+      sky.applyWeather(presets[w],0);
+      assert.equal(sky.sun.intensity,0);
+      assert.equal(sky.direct,0);
+      assert(sky.sunDirection.equals(before));
+    }
+  }
+});

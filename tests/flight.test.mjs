@@ -389,8 +389,12 @@ test('reconstructed GLB with portals, vaults, furnishings and bell gable',async 
       if(x!==-1||s<0)windows.push([x,s*(x<8?6:3),x<8?2.1:1.7,0,s]);
     }
     assert.equal(windows.length,14);
+    assert.equal(glass.userData.windows.length,14);
     for(const [x,z,base,dx,dz] of windows){
       const out=new Vector3(dx,0,dz);
+      assert(glass.userData.windows.some(({centre,normal})=>
+        new Vector3(...centre).addScaledVector(out,.325).distanceTo(new Vector3(x,base,z))<1e-5&&
+        out.dot(new Vector3(...normal))>.999),'pane and shaft share their inside edge');
       // Start inside the reveal to avoid the organ behind the west window.
       const p=new Vector3(x-.43*dx+.223*Math.abs(dz),base+.57,z-.43*dz+.223*Math.abs(dx));
       ray.set(p,out);ray.far=.86;
@@ -399,6 +403,24 @@ test('reconstructed GLB with portals, vaults, furnishings and bell gable',async 
       assert.equal(hits[0].object,glass);
       assert(hits[0].face.normal.dot(out)>.999);
     }
+    ray.far=3;
+  });
+  await t.test('clear sunlight can only reach the chancel through an open section of the tracery',async()=>{
+    const {celestial,celestialDirection,apparentAltitude}=await import('../src/daylight.js');
+    const {sun}=celestial('2026-03-20',720);
+    const dir=new Vector3(...celestialDirection({...sun,altitude:apparentAltitude(sun.altitude)}));
+    const masonry=added.getObjectByName('Mauerwerk und Bogenlaibungen');
+    const trim=added.getObjectByName('Bogenprofile und Maßwerk');
+    const panes=added.getObjectByName('Gewölbte Fensteröffnungen');
+    function cast(x,y){
+      const target=new Vector3(x,y,3);
+      ray.set(target.clone().addScaledVector(dir,-y/dir.y),dir);
+      ray.far=9;
+      return ray.intersectObjects([masonry,trim,panes],false).map(h=>h.object);
+    }
+    assert.deepEqual(cast(10.39,2.84),[panes]);
+    assert(cast(11.56,2.84).includes(masonry));
+    assert(cast(10.39,1.76).includes(masonry),'sill occludes low part at oblique incidence');
     ray.far=3;
   });
   const doors=buildPortals(added);

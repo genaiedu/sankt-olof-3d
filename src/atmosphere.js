@@ -1,9 +1,13 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { celestial, celestialDirection } from './daylight.js';
+import { celestialAt, celestialDirection, apparentAltitude, SITE, HORIZON } from './daylight.js';
 import { interiorLightValues } from './interior-lighting.js';
 
 const smooth=(a,b,v)=>THREE.MathUtils.smoothstep(v,a,b);
+const deg=180/Math.PI;
+const polarAxis=new THREE.Vector3(...celestialDirection({azimuth:Math.PI,altitude:SITE.latitude/deg}));
+const noonTint=new THREE.Color('#fff3dd'),daySky=new THREE.Color('#d4e6f3'),earth=new THREE.Color('#aca081');
+const nightFog=new THREE.Color('#172239'),sunsetFog=new THREE.Color('#df9e7a');
 const vertex=`varying vec3 worldNormal;varying vec2 texUV;void main(){texUV=uv;worldNormal=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
 const noise=`float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}float fbm(vec2 p){float f=0.;f+=.5*noise(p);p=p*2.07+13.4;f+=.25*noise(p);p=p*2.01+8.4;f+=.125*noise(p);p=p*2.04;f+=.0625*noise(p);return f;}`;
 
@@ -14,9 +18,14 @@ export class Atmosphere {
     this.direct=1;this.overcast=0;this.cloudDrift=new THREE.Vector2();
     this.scene=scene;this.renderer=renderer;this.inside=false;this.elapsed=0;this.day=1;this.sunDirection=new THREE.Vector3();this.moonDirection=new THREE.Vector3();
     this.sky=new Sky();this.sky.scale.setScalar(1100);this.sky.name='Atmosphäre · Tag, Dämmerung, Nacht';this.sky.material.toneMapped=true;this.sky.renderOrder=10;
-    Object.assign(this.sky.material.uniforms,{nightAmount:{value:0},cloudShift:{value:this.cloudDrift},cloudCover:{value:.4},mist:{value:0},hazeColor:{value:scene.fog.color}});
-    this.sky.material.fragmentShader='uniform vec3 hazeColor;uniform float nightAmount;uniform vec2 cloudShift;uniform float cloudCover,mist;'+noise+this.sky.material.fragmentShader;
-    this.sky.material.fragmentShader=this.sky.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );',`
+    Object.assign(this.sky.material.uniforms,{nightAmount:{value:0},transmission:{value:0},cloudShift:{value:this.cloudDrift},cloudCover:{value:.4},mist:{value:0},hazeColor:{value:scene.fog.color}});
+    this.sky.material.fragmentShader='uniform vec3 hazeColor;uniform float nightAmount,transmission;uniform vec2 cloudShift;uniform float cloudCover,mist;'+noise+this.sky.material.fragmentShader;
+    // Draw the solar disc separately from scattered skylight. Angular
+    // radius ≈16 arcminutes. Neither haze nor the Three.js sky dome
+    // should create an oversized second sun below the horizon.
+    this.sky.material.fragmentShader=this.sky.material.fragmentShader
+      .replace('L0 += ( vSunE * 19000.0 * Fex ) * sundisk;', '')
+      .replace('gl_FragColor = vec4( retColor, 1.0 );',`
       vec3 nightSky=mix(vec3(.026,.039,.068),vec3(.0018,.004,.013),smoothstep(0.,.75,direction.y));
       vec3 blueSky=mix(vec3(.39,.55,.72),vec3(.038,.169,.38),pow(clamp(direction.y,0.,1.),.35));
       float twilightStrength=1.-smoothstep(.03,.26,abs(vSunDirection.y));
@@ -44,13 +53,19 @@ export class Atmosphere {
       vec3 stratus=grey*(.46+.84*body+.39*wisps+.06*edge);
       retColor=mix(retColor,stratus,sheet);
       retColor=mix(hazeColor,retColor,smoothstep(-.018,.16+mist*.3,direction.y)*(1.-.91*mist));
+      float distanceToSun=length(direction-vSunDirection);
+      float aa=clamp(.65*fwidth(distanceToSun),.00007,.002);
+      float disc=1.-smoothstep(.00465-aa,.00465+aa,distanceToSun);
+      float clear=transmission*(1.-clouds);
+      vec3 sunlight=mix(vec3(1.,.32,.08),vec3(1.,.93,.79),smoothstep(0.,.26,vSunDirection.y));
+      retColor+=sunlight*clear*step(0.,direction.y)*(disc*14.+.34*exp(-distanceToSun*55.));
       gl_FragColor=vec4(retColor,1.);
     `);
     this.sky.material.uniforms.turbidity.value=3.1;this.sky.material.uniforms.rayleigh.value=2.1;this.sky.material.uniforms.mieCoefficient.value=.005;this.sky.material.uniforms.mieDirectionalG.value=.82;
     scene.add(this.sky);scene.background=null;
     this.sun=new THREE.DirectionalLight('#fff1db',3.6);this.sun.name='Sonne · berechneter Ortsstand';this.sun.castShadow=true;
     this.sun.shadow.camera.left=-43;this.sun.shadow.camera.right=43;this.sun.shadow.camera.top=43;this.sun.shadow.camera.bottom=-43;this.sun.shadow.camera.near=.5;this.sun.shadow.camera.far=190;
-    this.sun.shadow.normalBias=.035;this.sun.shadow.bias=-.00008;this.sun.shadow.radius=2;scene.add(this.sun,this.sun.target);
+    this.sun.shadow.normalBias=.015;this.sun.shadow.bias=-.000035;this.sun.shadow.radius=2;scene.add(this.sun,this.sun.target);
     // Sun and moon have non-overlapping direct illumination intervals.
     // Share one shadow map so twilight never changes the shader light count.
     this.sun.shadow.autoUpdate=false;
@@ -64,26 +79,38 @@ export class Atmosphere {
     this.stars=new THREE.Points(geo,new THREE.ShaderMaterial({vertexShader:`attribute float size;varying float elevation;uniform float pixelRatio;void main(){vec4 p=modelMatrix*vec4(position,1.);elevation=normalize(p.xyz-cameraPosition).y;gl_PointSize=size*pixelRatio;gl_Position=projectionMatrix*viewMatrix*p;}`,fragmentShader:`uniform float night;varying float elevation;void main(){float r=length(gl_PointCoord-.5)*2.;float a=(1.-smoothstep(.05,1.,r))*night*smoothstep(0.,.15,elevation);gl_FragColor=vec4(.77,.85,1.,a);}`,uniforms:{night:{value:0},pixelRatio:{value:1}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));
     this.stars.name='Illustrativer Sternenhimmel, kein Sternkatalog';this.stars.renderOrder=1;scene.add(this.stars);
   }
-  setTime(date,minutes,instant) {
-    const v=celestial(date,minutes,instant);this.values=v;this.sunDirection.fromArray(celestialDirection(v.sun));this.moonDirection.fromArray(celestialDirection(v.moon));
-    this.day=.37*smooth(-.164,.036,this.sunDirection.y)+.63*smooth(-.01,.23,this.sunDirection.y);this.night=1-smooth(-.22,-.07,this.sunDirection.y);
-    this.sky.material.uniforms.sunPosition.value.copy(this.sunDirection).multiplyScalar(1000);this.sky.material.uniforms.nightAmount.value=1-smooth(-.21,-.015,this.sunDirection.y);
-    this.sun.position.copy(this.sunDirection).multiplyScalar(85);this.sun.intensity=3.18*smooth(-.012,.192,this.sunDirection.y);this.sun.color.set('#ffa263').lerp(new THREE.Color('#fff3dd'),smooth(0,.45,this.sunDirection.y));
-    if(this.sunDirection.y<-.04){
+  setTime(instant) {
+    const v=this.values=celestialAt(instant);
+    const h=v.sun.altitude*deg;
+    const visibleAltitude=apparentAltitude(v.sun.altitude);
+    this.sunDirection.fromArray(celestialDirection({...v.sun,altitude:visibleAltitude}));
+    this.moonDirection.fromArray(celestialDirection(v.moon));
+    // Keep distinct levels of skylight through all three twilights.
+    // In June the sky never reaches full astronomical darkness here.
+    this.day=.035*smooth(-18,-6,h)+.30*smooth(-7,1,h)+.665*smooth(-.83,13,h);
+    this.night=1-smooth(-18,-4,h);
+    const u=this.sky.material.uniforms;
+    u.sunPosition.value.copy(this.sunDirection).multiplyScalar(1000);
+    u.nightAmount.value=1-.12*smooth(-18,-6,h)-.88*smooth(-8,1,h);
+    this.sun.position.copy(this.sunDirection).multiplyScalar(85);
+    this.disc=smooth(HORIZON*deg,-.18,h);
+    this.sunPower=this.disc*(.1+3.45*smooth(-.83,11,h));
+    this.sun.intensity=this.sunPower;
+    this.sun.color.set('#ffa263').lerp(noonTint,smooth(0,24,h));
+    if(h<-2){
       this.sun.position.copy(this.moonDirection).multiplyScalar(85);
       this.sun.color.set('#a6c4ef');
       this.sun.intensity=this.night*.24*v.illumination.fraction*smooth(-.01,.2,this.moonDirection.y);
     }
     this.clearPower=this.sun.intensity;
-    this.sun.shadow.needsUpdate=this.sun.intensity>0||!this.sun.shadow.map;
+    if(this.sun.intensity>0||!this.sun.shadow.map)this.sun.shadow.needsUpdate=true;
     this.moon.material.uniforms.sunlight.value.copy(this.sunDirection);this.moon.material.uniforms.visibleStrength.value=.45+.55*(1-this.day);
     this.moon.visible=this.moonDirection.y>-.015;
     this.stars.material.uniforms.night.value=this.night*.9;
-    const axis=new THREE.Vector3(0,Math.sin(55.63489*Math.PI/180),-Math.cos(55.63489*Math.PI/180));this.stars.quaternion.setFromAxisAngle(axis,v.instant.valueOf()/86164090.5*Math.PI*2);
-    this.scene.fog.color.set('#adc1cc').lerp(new THREE.Color('#172239'),1-this.day);
-    if(this.sunDirection.y<.12&&this.sunDirection.y>-.18)this.scene.fog.color.lerp(new THREE.Color('#df9e7a'),smooth(-.18,-.02,this.sunDirection.y)*(1-smooth(-.02,.12,this.sunDirection.y))*.55);
+    this.stars.quaternion.setFromAxisAngle(polarAxis,v.instant.valueOf()/86164090.5*Math.PI*2);
+    this.scene.fog.color.set('#adc1cc').lerp(nightFog,1-this.day);
+    if(this.sunDirection.y<.12&&this.sunDirection.y>-.18)this.scene.fog.color.lerp(sunsetFog,smooth(-.18,-.02,this.sunDirection.y)*(1-smooth(-.02,.12,this.sunDirection.y))*.55);
     this.clearHaze.copy(this.scene.fog.color);
-    this.applyInterior(this.inside);
     return v;
   }
   applyWeather(w,dt) {
@@ -91,7 +118,9 @@ export class Atmosphere {
     u.cloudCover.value=w.cloud;u.mist.value=w.fog;
     this.cloudDrift.x-=w.windX*dt*.0022;this.cloudDrift.y-=w.windZ*dt*.0022;
     this.overcast=smooth(.42,.99,w.cloud);
-    this.direct=(1-this.overcast*.97)*(1-.9*w.fog);
+    // Only diffuse light remains under a solid cloud deck or in fog.
+    this.direct=(1-smooth(.40,.92,w.cloud))*(1-smooth(.04,.77,w.fog))*(1-smooth(0,.35,w.rain+w.snow));
+    u.transmission.value=this.direct*this.disc;
     this.sun.intensity=this.clearPower*this.direct;
     this.stars.material.uniforms.night.value=this.night*.9*this.direct;
     this.moon.visible=this.moonDirection.y>-.015&&this.direct>.12;
@@ -103,7 +132,7 @@ export class Atmosphere {
     this.inside=inside;const d=this.day,light=interiorLightValues(d,Number(inside));
     this.scene.environmentIntensity=light.environment;
     this.hemi.intensity=light.hemisphere*(1+this.overcast*d*.48);
-    this.hemi.color.set('#7292bd').lerp(new THREE.Color('#d4e6f3'),d);this.hemi.groundColor.set('#1b2430').lerp(new THREE.Color('#aca081'),d);
+    this.hemi.color.set('#7292bd').lerp(daySky,d);this.hemi.groundColor.set('#1b2430').lerp(earth,d);
     this.hemi.color.lerp(this.mistColor,this.overcast*.52);
     this.renderer.toneMappingExposure=light.exposure;
   }

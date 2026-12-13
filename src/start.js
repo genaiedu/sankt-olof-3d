@@ -29,6 +29,10 @@ export function startOptions(query,stations,webgl){
     if(date.validity.valid)followDate=false;
     else date.value=today.date;
   }
+  const requestedTime=query.get('zeit');
+  if(/^([01]\d|2[0-3]):[0-5]\d$/.test(requestedTime)){
+    time.value=requestedTime;followTime=false;
+  }
   if(Object.hasOwn(presets,query.get('wetter')))weather.value=query.get('wetter');
   photos.checked=false;
   function refresh(){
@@ -81,7 +85,7 @@ export function startOptions(query,stations,webgl){
     form.onsubmit=e=>{
       e.preventDefault();
       const external=e.submitter===online&&!online.hidden;
-      const now=new Date(Math.floor(Date.now()/60000)*60000);
+      const now=new Date();
       if(followDate)date.value=localDate(now);
       const [h,m]=time.value.split(':').map(Number);
       const minutes=followTime?localMinutes(now):h*60+m;

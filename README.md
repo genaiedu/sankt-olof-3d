@@ -42,7 +42,15 @@ Wetterdaten von [Open-Meteo](https://open-meteo.com/) unter [CC BY 4.0](https://
 
 Unter **Wetter & Zeit** können die Besucher während der Fahrt auch eine feste Wetterlage wählen. „Film“ kehrt zur Startauswahl zurück. „Aktuelles Wetter laden“ aktiviert nach einem ausdrücklichen Klick den Abruf aktueller Daten alle 15 Minuten. Der Film behält dabei seinen Zeitraffer. Eine andere Wetterwahl beendet die laufenden Abrufe. Im freien Rundgang sind Datum, Uhrzeit und Zeitraffer einstellbar. Auch ein Link mit `?wetter=live` umgeht die Startentscheidung nicht.
 
+### Sonne und Fenster
+
+Datum und Uhrzeit gelten für die schwedische Ortszeit. Der Film rechnet intern mit verstrichener Zeit, auch am Wochenende der Zeitumstellung. Im Menü „Wetter & Zeit“ stehen die geometrische Sonnenhöhe, der Azimut von Norden über Osten, Aufgang, Untergang und Tageslänge. Die Sonne folgt dem [Verfahren nach Meeus](https://gml.noaa.gov/grad/solcalc/calcdetails.html). Bei einem freien Horizont gilt eine geometrische Höhe von −50 Bogenminuten als Aufgang oder Untergang. Für die sichtbare Sonnenscheibe und das einfallende Licht ist eine mittlere atmosphärische Brechung berücksichtigt. Dämmerungsgrenzen liegen bei −6°, −12° und −18°.
+
+Die [Nordwand auf OpenStreetMap](https://www.openstreetmap.org/way/33798741) (© OpenStreetMap-Mitwirkende) ergibt einen ungefähren Richtungswinkel von 85,1° zum Chor. Sonne, Mond, Wind und Lageplan verwenden diese Ausrichtung. Die Schattenkarte der Sonne berücksichtigt die Fensterlaibungen, Maßwerk und Hindernisse auch im Streulicht. Der [Blick ins Langhaus zur Mittagszeit](https://genaiedu.github.io/sankt-olof-3d/?blick=nave&datum=2027-03-21&zeit=12:00&wetter=sonne) zeigt ein Beispiel. Die Gebäudemaße, Bäume und Lichtstärken sind angenähert.
+
 ### Kirchenjahr
+
+Im Advent stehen vier rote Kerzen auf einem Tannenkranz auf dem Altar. Die Zahl der Flammen wächst mit jedem Adventssonntag. Am 13. Dezember hängt in der Vorhalle zusätzlich die weiße Lichterkrone der Lucia. Beim zweiten Durchgang senkt sich der Blick auf den Festschmuck.
 
 Der Schmuck ist eine freie Gestaltung für den gewählten Starttag. Er bleibt während beider Flüge gleich. Beim freien Erkunden lässt er sich über das Datum wechseln. Die Auswahlliste berechnet Ostern, Pfingsten, Mittsommer und Advent für das gewählte Jahr. [Lucia und dritter Advent](https://genaiedu.github.io/sankt-olof-3d/?datum=2026-12-13), [Weihnachten](https://genaiedu.github.io/sankt-olof-3d/?datum=2026-12-24), [Ostern](https://genaiedu.github.io/sankt-olof-3d/?datum=2027-03-28) und [Johannistag am Taufstein](https://genaiedu.github.io/sankt-olof-3d/?datum=2027-06-24&blick=font) sind direkt anwählbar. Freigaben und Fotoauswahl werden nie durch einen Link gesetzt.
 
@@ -65,7 +73,7 @@ npm run build
 
 `npm test` prüft Modell, Kollisionen, Astronomie, Lenkung, Foto-Metadaten und beide Flugkurven in 25-ms-Abständen inklusive Portalreihenfolge, begrenzter Blickdrehung, Augenhöhe und exakt einem vergangenen Tag. Zusätzliche Tests `node tests/browser.mjs`, `node tests/photos-browser.mjs` und `node tests/flight-browser.mjs` verwenden einen separat installierten Playwright-Testbrowser (`PLAYWRIGHT_MODULE`, optional `CHURCH_URL`). Der Fototest prüft alle 14 echten Bildabrufe sowie Einwilligung/Widerruf; der Flugtest lässt die vollständigen sechs Minuten ablaufen und betritt anschließend mit den Pfeiltasten das Portal. Screenshots liegen unter `/private/tmp/church-graphics-qa`, `/private/tmp/church-photos-qa` und `/private/tmp/church-flight-qa` (mit `CHURCH_QA_DIR` änderbar). Diese Browserprüfungen gehören nicht zum Pages-Build.
 
-`dist/` enthält ausschließlich die veröffentlichte Anwendung. Schriften, Three.js, SunCalc, Meshopt-Decoder, HDR-Umgebung und Modell kommen vom gleichen Ursprung; kein Font-, Skript- oder Material-CDN. Nur ausdrücklich freigegebene Galeriefotos werden von `upload.wikimedia.org` und `thumb.wikimedia.org` geladen, mit `no-referrer`. Nur der Ortswettermodus greift auf `api.open-meteo.com` zu. Laub, Gras und Wolken entstehen lokal. Es gibt keine Analyse, Anmeldung oder Serverdatenbank. Darstellungspräferenzen und Datum werden bei verfügbarer Speicherung lokal gemerkt; die externe Bildfreigabe wird nicht gespeichert.
+`dist/` enthält ausschließlich die veröffentlichte Anwendung. Schriften, Three.js, SunCalc, Meshopt-Decoder, HDR-Umgebung und Modell kommen vom gleichen Ursprung; kein Font-, Skript- oder Material-CDN. Nur ausdrücklich freigegebene Galeriefotos werden von `upload.wikimedia.org` und `thumb.wikimedia.org` geladen, mit `no-referrer`. Die Wetterautomatik nutzt nach Freigabe `api.open-meteo.com` oder `archive-api.open-meteo.com`. Laub, Gras und Wolken entstehen lokal. Es gibt keine Analyse, Anmeldung oder Serverdatenbank. Darstellungspräferenzen und Datum werden bei verfügbarer Speicherung lokal gemerkt; die externe Bildfreigabe wird nicht gespeichert.
 
 ## In Blender bearbeiten und neu exportieren
 
@@ -102,7 +110,7 @@ Alle Wechsel zwischen Außen- und Innenbeleuchtung werden gemeinsam über etwa z
 
 ## Ergänzungen für den Rundflug · 12. Dezember 2026
 
-Der Browser ergänzt das Blender-Grundmodell beim Laden. Der eigenständige GLB-Download enthält weiterhin den ursprünglichen Stand. Die beiden dreiminütigen Fahrten beginnen gemeinsam um 05:00 Uhr und zeigen einen Tag. Ohne gespeichertes Datum ist der 10. Mai 2026 voreingestellt. Für Schwenk und Neigung werden die Blickwinkel unabhängig vom Abstand zum Motiv interpoliert. Die Geschwindigkeit folgt an den Wegpunkten einer gemeinsamen Tangente.
+Der Browser ergänzt das Blender-Grundmodell beim Laden. Der eigenständige GLB-Download enthält weiterhin den ursprünglichen Stand. Die beiden dreiminütigen Fahrten zeigen zusammen 24 Stunden ab dem gewählten Startzeitpunkt. Für Schwenk und Neigung werden die Blickwinkel unabhängig vom Abstand zum Motiv interpoliert. Die Geschwindigkeit folgt an den Wegpunkten einer gemeinsamen Tangente.
 
 - `src/arches.js` ersetzt Wände, Öffnungen und Maßwerk durch fließende Bogenprofile. Die Sockelzone endet beidseits der inneren Vorhallentür. [Südportal](https://genaiedu.github.io/sankt-olof-3d/?blick=portal) und [Westportal](https://genaiedu.github.io/sankt-olof-3d/?blick=westportal) haben bündige Schwellen.
 - `src/portals.js` ergänzt die Türflügel und füllt den Raum bis zum spitzen Mauerbogen mit Putz. Der runde Abschluss im Westen und die abgerundeten Ecken im Süden orientieren sich an Außenaufnahmen. Die innere Tür, Beschläge und Bewegungsabläufe sind frei rekonstruiert.

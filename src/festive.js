@@ -7,7 +7,7 @@ const green=['#153d29','#24573b','#426b3e','#66804a'];
 const red='#ab1c2a',white='#fffae6',gold='#eab750',blue='#356cab';
 const table=1.342,centre=14.32;
 const sides=[-1,1];
-const treeX=12.81,trees=[-1.17,1.17];
+const treeX=12.81,trees=[-1.10,1.10];
 
 // Coordinates follow the communion rail, the two stone plinths and the
 // existing mensa. All additions except the firs stand on existing furniture.
@@ -39,9 +39,9 @@ export function festiveGroup({ids,candles,label}){
     const h=v.length(),q=new T.Quaternion().setFromUnitVectors(up,v.normalize());
     add(taper?'twig':'rod',color,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,r,h,r,q);
   }
-  function candle(x,y,z,h,r,lit=true){
+  function candle(x,y,z,h,r,lit=true,wax=white){
     rod('#b59146',x,y+.012,z,r*1.35,.024);
-    rod(white,x,y+.022+h/2,z,r,h);
+    rod(wax,x,y+.022+h/2,z,r,h);
     rod('#362216',x,y+h+.031,z,.003,.021);
     if(lit)flame(x,y+h+.069,z,.017);
   }
@@ -67,6 +67,11 @@ export function festiveGroup({ids,candles,label}){
     }
   }
   function wreath(x,y,z,r,thick,colors=[]){
+    // A continuous fir core supports the sockets even at grazing angles.
+    for(let i=0;i<48;i++){
+      const a=i*tau/48,b=(i+1)*tau/48;
+      stem(green[0],[x+r*cos(a),y,z+r*sin(a)],[x+r*cos(b),y,z+r*sin(b)],.71*thick);
+    }
     for(let i=0;i<136;i++){
       const a=tau*i/136,t=r+thick*(random()-.5);
       const xx=x+t*cos(a),zz=z+t*sin(a);
@@ -86,9 +91,22 @@ export function festiveGroup({ids,candles,label}){
     }
     ball(gold,x-.045,y,z,.032);
   }
-  function garland(colors,bands){
+  function garland(colors,bands,keepCentre=false){
+    // Fasten the garland to the rail. Leave the cross and the red
+    // Pentecost bows free on combinations with National Day.
+    if(keepCentre){
+      for(const sign of sides){
+        for(let i=0;i<36;i++){
+          const t=i/35,z=sign*(.48+.92*t),y=.91-.24*sin(t*Math.PI);
+          ball(green[i%4],11.707,y,z,.063,.078);
+          if(i%3===0)flower(11.636,y,z,colors[(i/3)%colors.length],.054);
+        }
+      }
+      return;
+    }
     for(let i=0;i<=156;i++){
       const z=3.24*(i/156-.5),y=.93-.295*Math.abs(sin(3*Math.PI*i/156));
+      if(i%3===0)ball(green[i%4],11.697,y,z,.072,.062,.083);
       add('leaf',green[i%4],11.663,y+.034*random(),z,.064,.125,.060,[1.15+.75*random(),0,.5]);
       if(i%3===0)flower(11.591,y,z,colors[(i/3)%colors.length],.049+.022*random());
     }
@@ -97,6 +115,8 @@ export function festiveGroup({ids,candles,label}){
   function frontal(color,emblem){
     // Woven hanging on the central front panel of the wooden rail.
     box(color,11.692,.595,0,.026,.655,.71);
+    box(color,11.797,.959,0,.23,.041,.71);
+    box(color,11.692,.93,0,.026,.075,.71);
     for(const sign of sides)box(gold,11.675,.595,sign*.314,.008,.648,.016);
     for(const y of [.301,.33,.873])box(gold,11.674,y,0,.01,.012,.645);
     for(let i=-14;i<=14;i++)rod(gold,11.69,.241,i*.022,.006,.062);
@@ -114,6 +134,7 @@ export function festiveGroup({ids,candles,label}){
   }
   function fir(x,z){
     rod('#63422b',x,1.26,z,.045,2.52);
+    rod(gold,x,2.685,z,.014,.37);
     rod('#79523a',x,.13,z,.19,.26);
     for(let tier=0;tier<13;tier++){
       const y=.43+tier*.173,r=.465-tier*.03,n=14-Math.floor(tier/2);
@@ -137,28 +158,35 @@ export function festiveGroup({ids,candles,label}){
     }
     flame(x-.034,2.87,z,.021);
   }
-  if(has('advent')){
-    wreath(centre,table+.065,0,.381,.097);
-    // Stagger the four silhouettes as seen from the central aisle.
-    for(let i=0;i<4;i++){
-      const a=i*tau/4+.437;
-      candle(centre+.38*cos(a),table+.068,.38*sin(a),.30-.031*Math.max(0,candles-i-1),.048,i<candles);
+  // Wreath and sockets use a single origin. In particular, never
+  // position the flames on the central aisle independently of the ring.
+  function candleRing(x,y,z,r,thick,number,lit,offset){
+    wreath(x,y,z,r,thick);
+    for(let i=0;i<number;i++){
+      const a=i*tau/number+offset,advent=number===4;
+      const h=advent?.298-.031*Math.max(0,lit-i-1):.223;
+      const xx=x+r*cos(a),zz=z+r*sin(a);
+      candle(xx,y+.53*thick,zz,h,advent?.058:.023,i<lit,advent?'#aa1126':white);
     }
-    for(const s of sides)ribbons(11.64,.935,s*1.55,[red,red]);
+  }
+  if(has('advent')){
+    candleRing(centre,table+.078,0,.38,.108,4,candles,.437);
+    ribbons(centre-.448,table+.10,0,[red,gold]);
+    if(!has('christmas'))for(const s of sides)ribbons(11.64,.935,s*1.55,[red,red]);
   }
   if(has('lucia')){
-    const x=10.63,y=3.03,z=-1.52;
-    wreath(x,y,z,.486,.066);
-    for(let i=0;i<7;i++){
-      const a=i*tau/7;
-      candle(x+.48*cos(a),y,.48*sin(a),.223,.022);
-    }
+    // Separate the two feasts: the crown hangs from the middle porch
+    // beam, well above the flight path. The altar is reserved for Advent.
+    const x=-1,y=2.83,z=9;
+    candleRing(x,y,z,.486,.075,7,7,.16);
     for(let i=0;i<3;i++){
-      const a=i*tau/3;
-      stem(red,[x+.49*cos(a),y,z+.49*sin(a)],[x,y+1,z],.014);
+      const a=i*tau/3+.60;
+      stem(red,[x+.486*cos(a),y,z+.486*sin(a)],[x,y+1,z],.014);
     }
-    rod(gold,x,y+2.9,z,.008,3.8);
-    ribbons(x-.48,y,z,[red,red]);
+    const beam=6.14;
+    rod(gold,x,(beam+y+1)/2,z,.011,beam-y-1);
+    ribbons(x-.486,y,z,[red,red]);
+    ribbons(x+.486,y,z,[red,red]);
   }
   if(has('christmas')){
     for(const z of trees)fir(treeX,z);
@@ -181,11 +209,11 @@ export function festiveGroup({ids,candles,label}){
   }
   if(has('summer')||has('john')||has('sweden')){
     const colors=has('sweden')?[blue,'#ffdc3b']:[white,blue,'#ffce32',white,'#d7799e'];
-    garland(colors,[blue,'#f8cb30']);
+    garland(colors,[blue,'#f8cb30'],has('easter')||has('pentecost'));
     if(!has('easter')&&!has('pentecost'))for(const s of sides)bouquet(14.12,table,s*.43,colors);
     if(has('john')){
-      wreath(6.91,1.035,-2.27,.303,.047,[white,gold,blue]);
-      ribbons(6.562,1.035,-2.27,[white,blue]);
+      wreath(6.91,1.061,-2.27,.303,.047,[white,gold,blue]);
+      ribbons(6.562,1.061,-2.27,[white,blue]);
     }
   }
   if(has('olof')){
@@ -200,7 +228,10 @@ export function festiveGroup({ids,candles,label}){
         stem(c,[centre-dx*.55,table,z-dz*.55],[centre+dx,table+h,z+dz],.006);
         ball(c,centre+dx,table+h,z+dz,.016,.076,.016,[dz,0,-dx]);
       }
-      rod(red,centre,table+.217,z,.067,.042);
+      // Crossed stems span about 25 cm at the base. Bind them at
+      // their intersection rather than leaving a band inside the bundle.
+      rod(red,centre,table+.217,z,.071,.042);
+      for(const side of sides)stem(red,[centre-.067,table+.217,z],[centre-.155,table+.041,z+side*.08],.013);
       for(let j=0;j<4;j++)ball(j%3?'#ae2923':'#99b332',14.025,table+.064,z+j*.142*s-.18*s,.068);
     }
   }
@@ -219,7 +250,7 @@ export function festiveGroup({ids,candles,label}){
     const mesh=new T.InstancedMesh(shape[kind](),material,instances.length);
     mesh.name=root.name+' · '+kind;
     instances.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);});
-    mesh.receiveShadow=kind!=='light';
+    mesh.castShadow=mesh.receiveShadow=kind!=='light';
     root.add(mesh);
   }
   return root;
@@ -241,6 +272,7 @@ export function seasonalDisplay(scene){
     if(group)scene.add(group);
     return event.label;
   }
+  show.advent=()=>event?.ids.has('advent');
   show.blocks=(x,z)=>event?.ids.has('christmas')&&trees.some(c=>Math.hypot(x-treeX,z-c)<.53);
   return show;
 }

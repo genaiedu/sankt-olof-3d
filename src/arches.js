@@ -135,7 +135,7 @@ export function rebuildOpenings(model,group,batch){
   if(!materials.plaster)return;
   // End the exterior plinth inside each side wall of the porch.
   for(const s of [-1,1])batch.add('Außensockel','box',materials.plaster,-1+s*6.15,.18,6.28,6.30,.36,.10);
-  const wall=new Surface(),trim=new Surface(),glass=new Surface();
+  const wall=new Surface(),trim=new Surface(),glass=new Surface(),windows=[];
   let cross,plane,half;
   function vertex(surface,u,h,d,nu,nh,nd,x=u,y=h){
     return cross?surface.vertex(plane-d,h,u,-nd,nh,nu,x*.5,1-y*.5):
@@ -216,6 +216,10 @@ export function rebuildOpenings(model,group,batch){
       // Orient the whole window outward for the inside/outside reflection.
       const outward=cross?(plane===2||plane===21?-1:1):Math.sign(plane);
       span(glass,path,base,0,outward,false);
+      // The shafts use the same apertures and interior reveals as the
+      // glass. This includes the west windows, porch and sacristy.
+      const centre=cross?[plane+outward*half,base,x]:[x,base,plane-outward*half];
+      windows.push({centre,normal:cross?[-outward,0,0]:[0,0,outward],r,height:top-base});
     }
     for(const side of [-1,1]){
       span(wall,path,ceiling,side*half,side,true);
@@ -258,5 +262,6 @@ export function rebuildOpenings(model,group,batch){
   wall.finish(group,'Mauerwerk und Bogenlaibungen',materials.plaster);
   trim.finish(group,'Bogenprofile und Maßwerk',materials.plaster);
   const panes=glass.finish(group,'Gewölbte Fensteröffnungen',windowGlass(),false);
+  panes.userData.windows=windows;
   panes.receiveShadow=false;panes.userData.noOcclusion=true;panes.renderOrder=1;
 }

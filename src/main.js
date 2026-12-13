@@ -28,7 +28,7 @@ import { buildPortals } from './portals.js';
 import { detailChurch } from './architecture.js';
 import { fittedCollisions } from './fittings.js';
 import { Vegetation } from './vegetation.js';
-import { clockText, nextDate, localInstant, localDate, localMinutes, solarEvents, steeringStep } from './daylight.js';
+import { clockText, lightPhase, localInstant, localDate, localMinutes, solarEvents, steeringStep } from './daylight.js';
 import { flightRoute, filmCaptions, filmInstant, FLIGHT_DURATION } from './flight.js';
 import { photoFilm } from './photo-film.js';
 import { createScore } from './score.js';
@@ -77,8 +77,8 @@ async function goPhotos(){
 let portals,panes,weather,precip;
 let renderer,scene,camera,controls,model,sun,hemi,pmrem,clock,composer,ao,bloom,soften,atmosphere,vegetation;
 let ready=false,mode='orbit',place='overview',yaw=0,pitch=0,indoors=false,frameCount=0,lastStats=0;
-let playing=false,skyMinute=-1,turnVelocity=0,timeElapsed=0,interiorBlend=0;
-let flightTime=0,flightPaused=true,filmStart,filmDate,filmMinute;
+let playing=false,skyInstant,detailWeight=0,subjectWidth=0,turnVelocity=0,timeElapsed=0,interiorBlend=0;
+let flightTime=0,flightPaused=true,filmStart,filmDate;
 let route=flightRoute(),captions,display,firstFrame=true;
 const keys=new Set();const pressedMoves=new Set();const windowLights=[],nightLights=[];let colliders=[];
 let interiorFX;
@@ -156,25 +156,52 @@ function applyQuality() {
   if(ao)ao.enabled=!low;if(bloom)bloom.enabled=!low;
   resize();
 }
-function applyLight() {
+function aimSun(instant){
+  skyInstant=instant;
+  const {sun,moon,illumination}=atmosphere.setTime(instant);
+  if(panes)panes.uniforms.daylight.value=atmosphere.day;
+  for(const l of nightLights)l.intensity=l.userData.strength*(1-atmosphere.day);
+  const height=sun.altitude*180/Math.PI;
+  const bearing=(sun.azimuth*180/Math.PI+180)%360;
+  const phase=lightPhase(sun.altitude);
+  if($('light-phase').textContent!==phase)$('light-phase').textContent=phase;
+  const label=phase+' · Höhe '+height.toFixed(1).replace('.',',')+'° · Azimut '+Math.round(bearing)%360+'°';
+  if($('sun-position').textContent!==label)$('sun-position').textContent=label;
+  viewport.dataset.solarAltitude=height.toFixed(2);
+  viewport.dataset.sunDirection=atmosphere.sunDirection.toArray().join(',');
+  viewport.dataset.moonDirection=atmosphere.moonDirection.toArray().join(',');
+  viewport.dataset.moonAltitude=(moon.altitude*180/Math.PI).toFixed(2);
+  return {moon,illumination};
+}
+// Keep the light in step with the camera between changes of the clock label.
+function advanceSky(instant){
+  if(+instant===+skyInstant)return;
+  if(skyInstant&&Math.floor(+instant/60000)===Math.floor(+skyInstant/60000)){
+    aimSun(instant);
+    return;
+  }
+  prefs.date=localDate(instant);
+  prefs.time=localMinutes(instant);
+  applyLight(instant);
+}
+function applyLight(at) {
   if(!atmosphere)return;
   const {date,time}=weather?.live&&mode!=='flight'?swedishNow():prefs;
-  const instant=mode==='flight'?filmMinute:localInstant(date,time);
+  const instant=at??(mode==='flight'?filmInstant(filmStart,flightTime):
+    weather?.live?new Date():localInstant(date,time));
   const occasion=display?.(mode==='flight'?filmDate:date)||'';
   weather?.at(instant,date,occasion);
   viewport.dataset.festival=occasion;
   viewport.dataset.date=date;
   const month=Number(date.slice(5,7));
   surfaceWeather.uWinter.value=[1,1,.8,.42,0,0,0,0,.05,.38,.84,1][month-1];
-  const values=atmosphere.setTime(date,time,instant);skyMinute=Math.floor(time);
-  if(panes)panes.uniforms.daylight.value=atmosphere.day;
+  const values=aimSun(instant);
   $('clock-label').textContent=clockText(time);$('clock-input').value=clockText(time);$('time').value=Math.floor(time);$('date').value=date;
-  const events=solarEvents(date);$('sun-events').textContent=`Aufgang ${clockText(events.sunrise)} · Untergang ${clockText(events.sunset)} · Ortszeit Sankt Olof`;
-  const phase=values.sun.altitude>.09?'Tag':values.sun.altitude>-.10?'Dämmerung':'Nacht';
-  $('light-phase').textContent=phase;viewport.dataset.solarAltitude=(values.sun.altitude*180/Math.PI).toFixed(2);viewport.dataset.sunDirection=atmosphere.sunDirection.toArray().join(',');viewport.dataset.moonDirection=atmosphere.moonDirection.toArray().join(',');viewport.dataset.moonAltitude=(values.moon.altitude*180/Math.PI).toFixed(2);viewport.dataset.clock=clockText(time);
+  const events=solarEvents(date);
+  $('sun-events').textContent=`Aufgang ${clockText(events.sunrise)} · Untergang ${clockText(events.sunset)} · Tageslänge ${Math.floor(events.duration/60)} h ${events.duration%60} min`;
+  viewport.dataset.clock=clockText(time);
   $('moon-info').textContent=`Mond: ${Math.round(values.illumination.fraction*100)} % beleuchtet · ${values.moon.altitude>0?'über':'unter'} dem Horizont`;
   applyInteriorLighting();
-  for(const l of nightLights){l.intensity=l.userData.strength*(1-atmosphere.day);}
   model?.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(m.name.includes('Kerzenflamme'))m.emissiveIntensity=1.5+(1-atmosphere.day)*2;if(m.name.includes('Fensterglas')){m.emissive.set('#ffd39a');m.emissiveIntensity=(1-atmosphere.day)*.62;}}});
 }
 function setInteriorLighting(inside) { indoors=inside; }
@@ -210,6 +237,10 @@ function frameLens(){
   const portrait=1-THREE.MathUtils.smoothstep(camera.aspect,.55,1.36);
   let target=mode==='orbit'?49+portrait*34:58-wide*12+portrait*(8+wide*27);
   if(mode==='orbit'&&place==='westgiebel')target=Math.max(47,2*Math.atan(.676/camera.aspect)*180/Math.PI);
+  if(mode==='flight'&&detailWeight){
+    const fit=2*Math.atan(subjectWidth/(2*camera.aspect*2.9))*180/Math.PI;
+    target=THREE.MathUtils.lerp(target,THREE.MathUtils.clamp(fit,24,64),detailWeight);
+  }
   if(mode==='flight'&&match){
     // Interpolate focal length geometrically for a controlled optical move.
     const half=Math.PI/360;
@@ -229,7 +260,7 @@ function frameLens(){
   if(Math.abs(camera.fov-target)>.0001){camera.fov=target;camera.updateProjectionMatrix();}
 }
 function setMode(next) {
-  if(next!=='flight')portals?.flight(0);
+  if(next!=='flight'){portals?.flight(0);detailWeight=0;}
   if(mode==='flight'&&next!=='flight'){flightPaused=true;pauseTime();match=null;showComparison?.(null);}
   mode=next;musicButton.hidden=next!=='flight'||!music;showControls();if(controls)controls.enabled=next==='orbit';clearInput();document.body.classList.toggle('tour-view',next==='flight');document.body.classList.remove('explore-view');$('free-intro').hidden=true;
   for(const id of ['time','clock-input','date','time-play','time-speed'])$(id).disabled=next==='flight';for(const b of document.querySelectorAll('[data-sky]'))b.disabled=next==='flight';
@@ -243,21 +274,16 @@ function updateFlight(dt){
   if(movieRunning())flightTime=Math.min(flightTime+dt,FLIGHT_DURATION);
   syncMusic();
   const instant=filmInstant(filmStart,flightTime);
-  if(!filmMinute||Math.floor(+filmMinute/60000)!==Math.floor(+instant/60000)){
-    filmMinute=new Date(Math.floor(+instant/60000)*60000);
-    prefs.date=localDate(instant);
-    prefs.time=localMinutes(instant);
-    if(stillFilm){
-      viewport.dataset.date=prefs.date;
-      viewport.dataset.clock=clockText(prefs.time);
-    }else applyLight();
-  }
+  if(stillFilm){
+    viewport.dataset.date=localDate(instant);
+    viewport.dataset.clock=clockText(localMinutes(instant));
+  }else advanceSky(instant);
   let caption;
   if(stillFilm){
     caption=stillFilm(flightTime);
     $('view-label').textContent='Fotofilm · 3D auf diesem Gerät nicht verfügbar';
   }else{
-    const frame=route(flightTime,camera.aspect);camera.position.copy(frame.position);setLook(frame.look.toArray());
+    const frame=route(flightTime,camera.aspect);detailWeight=frame.focus||0;subjectWidth=frame.subjectWidth||0;camera.position.copy(frame.position);setLook(frame.look.toArray());
     portals.flight(flightTime);
     match=frame.comparison;showComparison?.(match);
 
@@ -277,7 +303,7 @@ function updateFlight(dt){
 function startFlight(paused=false,offset=0){
   if(!ready)return;
   prepareScore();delete viewport.dataset.flightComplete;
-  firstFrame=true;filmMinute=null;flightTime=offset;clock.getDelta();
+  firstFrame=true;skyInstant=null;flightTime=offset;clock.getDelta();
   flightPaused=paused;setMode('flight');$('view-label').textContent='Rundflug 1 von 2 · Sankt Olof';$('time-speed').value=String(1440/FLIGHT_DURATION);
   if(paused)pauseTime();else startTime();updateFlight(0);weather?.tick(0,true);updateMap();
 }
@@ -407,16 +433,16 @@ function loop(){
   requestAnimationFrame(loop);if(!renderer||document.hidden||!sceneVisible)return;
   const delta=clock.getDelta(),elapsed=mode==='flight'?delta:Math.min(delta,.25),dt=Math.min(elapsed,.05);
   if(playing&&mode!=='flight'&&ready&&!weather.live&&!document.querySelector('dialog[open]')){
-    prefs.time+=elapsed*Number($('time-speed').value);timeElapsed+=elapsed;
-    if(prefs.time>=1440){prefs.time-=1440;prefs.date=nextDate(prefs.date);}
-    if(Math.floor(prefs.time)!==skyMinute)applyLight();
+    advanceSky(new Date(+skyInstant+elapsed*Number($('time-speed').value)*60000));
+    timeElapsed+=elapsed;
     if(timeElapsed>3){savePrefs();timeElapsed=0;}
   }
   if(ready){if(mode==='walk')stepWalk(dt);else if(mode==='flight')updateFlight(elapsed);else controls.update();frameLens();updateMap();}
   if(ready){
     const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
     const motion=reduced||(flightPaused&&mode==='flight')?0:dt;
-    if(weather.tick(elapsed,reduced)&&mode!=='flight')applyLight();
+    weather.tick(elapsed,reduced);
+    if(weather.live&&mode!=='flight'&&Math.abs(Date.now()-skyInstant)>1000)advanceSky(new Date());
     const conditions=weather.state;
     surfaceWeather.uSnow.value=conditions.cover;surfaceWeather.uWet.value=conditions.rain;
 
@@ -424,7 +450,7 @@ function loop(){
     panes.uniforms.wet.value=conditions.rain;panes.uniforms.elapsed.value+=motion;
     atmosphere.applyWeather(conditions,motion);
     interiorBlend=blendInterior(interiorBlend,indoors,elapsed);applyInteriorLighting();
-    interiorFX(motion,atmosphere,interiorBlend,!ao.enabled);
+    interiorFX(motion,atmosphere,interiorBlend,!ao.enabled,display.advent());
     atmosphere.tick(motion,camera);
     vegetation.tick(motion,atmosphere.day,Math.hypot(conditions.windX,conditions.windZ));
     precip(motion,conditions,atmosphere.day,!ao.enabled);
@@ -474,7 +500,7 @@ async function init(){
     controls=new OrbitControls(camera,renderer.domElement);controls.target.fromArray(stations.overview.look);controls.enableDamping=true;controls.dampingFactor=.08;controls.minDistance=15;controls.maxDistance=75;controls.maxPolarAngle=Math.PI*.48;controls.minPolarAngle=.1;controls.enablePan=false;
     atmosphere=new Atmosphere(scene,renderer);sun=atmosphere.sun;hemi=atmosphere.hemi;
     for(const [x,z,power] of [[-7,-5.5,55],[-1,-5.5,65],[5,-5.5,65],[-7,5.5,65],[5,5.5,65],[10.26,2.04,31],[10.26,-2.04,31]]) {
-      const p=new THREE.PointLight('#fff1dd',0,12,2);p.position.set(x,3.7,z);p.userData.strength=power*.51;windowLights.push(p);scene.add(p);
+      const p=new THREE.PointLight('#e4efff',0,12,2);p.position.set(x,3.7,z);p.userData.strength=power*.31;windowLights.push(p);scene.add(p);
     }
     for(const x of [-6,0,5,12]){const p=new THREE.PointLight('#f2bd79',0,11,2);p.position.set(x===12?13.68:x,x===12?2.36:3.8,0);p.userData.candle=true;windowLights.push(p);scene.add(p);}
     for(const [x,y,z,power] of [[-5,5.9,0,170],[3,5.9,0,180],[13.01,3.8,.34,31],[-1,4.9,9,85],[18.5,3.25,0,70]]){
@@ -500,7 +526,7 @@ async function init(){
     const [gltf,landscape,photos,film,comparisons]=await Promise.all([
       churchPromise,landscapePromise,photoMaps,weatherPromise,comparisonPromise,collisionPromise,environmentPromise
     ]);
-    route=flightRoute(comparisons?.visible);
+    route=flightRoute(comparisons?.visible,filmDate);
     captions=filmCaptions(filmStart);
     showComparison=comparisons?.show;
     weather=weatherPanel(film,filmStart,live=>{
@@ -526,7 +552,7 @@ async function init(){
     precip=precipitation(scene);
     display=seasonalDisplay(scene);
     weather.tick(0,true);
-    applyLight();
+    applyLight(filmStart);
     clock.start();
     ready=true;$('walk').disabled=false;$('flight').disabled=false;$('progress').value=100;$('loading').hidden=true;
     const view=options.view;
@@ -544,12 +570,23 @@ async function init(){
 }
 function pauseTime(){music?.sync(flightTime,false);playing=false;$('time-play').setAttribute('aria-pressed','false');$('time-play').textContent='Zeitraffer starten';if(!stillFilm)savePrefs();}
 function startTime(){playing=true;$('time-play').setAttribute('aria-pressed','true');$('time-play').textContent='Zeitraffer pausieren';}
-function selectTime(value){pauseTime();prefs.time=THREE.MathUtils.clamp(value,0,1439);applyLight();savePrefs();}
+function selectTime(value){
+  pauseTime();
+  const t=localInstant(prefs.date,THREE.MathUtils.clamp(value,0,1439));
+  prefs.time=localMinutes(t);
+  applyLight(t);
+  savePrefs();
+}
 $('time').addEventListener('input',e=>selectTime(Number(e.target.value)));
 $('clock-input').addEventListener('change',e=>{const [h,m]=e.target.value.split(':').map(Number);if(Number.isFinite(h+m))selectTime(h*60+m);});
 $('date').addEventListener('change',e=>{if(/^20\d\d-\d\d-\d\d$/.test(e.target.value)&&Number.isFinite(Date.parse(e.target.value))){pauseTime();prefs.date=e.target.value;applyLight();savePrefs();}});
 $('time-play').onclick=()=>{if(playing)pauseTime();else startTime();};
-for(const b of document.querySelectorAll('[data-sky]'))b.onclick=()=>{const events=solarEvents(prefs.date);selectTime({dawn:events.sunrise+8,day:780,sunset:events.sunset-8,night:1350}[b.dataset.sky]);};
+for(const b of document.querySelectorAll('[data-sky]'))b.onclick=()=>{
+  const {rise,set}=solarEvents(prefs.date);
+  // Use exact contact times for sunrise and sunset.
+  const instant={dawn:rise,day:(rise+set)/2,sunset:set,night:(rise+set)/2-12*3600000}[b.dataset.sky];
+  selectTime(localMinutes(instant+30000));
+};
 if(innerWidth<850)$('time-controls').open=false;
 function pauseScene(){pauseTime();clearInput();if(mode==='flight'&&flightTime<FLIGHT_DURATION){flightPaused=true;showControls();$('flight').textContent='Flug fortsetzen';$('flight').setAttribute('aria-pressed','false');viewport.dataset.flightPaused='true';}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pauseScene();clock?.getDelta();}});
