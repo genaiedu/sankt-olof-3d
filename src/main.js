@@ -120,6 +120,7 @@ const stations={
   portal:{label:'Vor dem Südportal',pos:[-1.42,1.66,16.75],look:[-1,1.78,12],tag:'Südportal',title:'Unter dem Glockengiebel',text:'Mehrere gestaffelte Spitzbögen rahmen den Eingang. Durch die offenen Türen blickt man quer durch die Vorhalle bis ins Langhaus.'},
   vorhalle:{label:'In der Vorhalle',pos:[-.67,1.66,10.26],look:[-1,1.68,6],tag:'Am Südportal',title:'Vom Kirchhof ins Langhaus',text:'Die Vorhalle verbindet den Kirchhof mit dem südlichen Schiff. Hinter dem inneren Spitzbogen öffnet sich der Blick zu den beiden Mittelpfeilern.'},
   westportal:{label:'Vor dem Westportal',pos:[-14.6,1.66,.35],look:[-10,1.74,0],tag:'Auf dem Kirchhof',title:'Das Westportal',text:'Durch das Westportal blickt man entlang der Mittelachse der Kirche. Die beiden Pfeiler teilen das Langhaus in zwei Schiffe.'},
+  westgiebel:{label:'Am Westgiebel',pos:[-21.15,11.86,-1.62],look:[-10.23,10.47,.05],tag:'Über dem Westportal',title:'Acht Spitzbogennischen',text:'In den beiden breiten Mittelfeldern sitzen je zwei kleine Spitzbögen unter einer runden Blende. Nur das linke Feld hat ein kleines Fenster.'},
   giebel:{label:'Am Glockengiebel',pos:[2.45,10.75,28.2],look:[-1,9.35,12.2],tag:'Südportal',title:'Die Öffnung im Giebel.',text:'Hinter dem Spitzbogen sitzen zwei Felder aus Holzlamellen. Darüber ist ein rundes Ornament zu erkennen. Die kleineren Bögen daneben sind Nischen im Mauerwerk.'},
   kanzel:{label:'An der Kanzel',...pulpitView,tag:'Am Chorbogen',title:'Die Kanzel',text:'Über den Aufgang an der Wand gelangt man in den Kanzelkorb. Zwischen den hellen Pilastern stehen vergoldete Figuren in Bogennischen. Der breite Schalldeckel darüber lenkt die Stimme ins Langhaus.'},
   altar:{label:'Am Trinitätsaltar',pos:[-3.04,1.66,-.16],look:[.86,2.34,0],tag:'Im Langhaus',title:'Der Gnadenstuhl.',text:'Vor dem östlichen Mittelpfeiler steht der Trinitätsaltar. Gottvater hält den gekreuzigten Christus vor sich. Die Bildfelder des Schreins zeigen Ausschnitte einer Fotografie von Hans A. Rosbach.'},
@@ -191,6 +192,7 @@ function frameLens(){
   const wide=THREE.MathUtils.smoothstep(p.y,2.4,12);
   const portrait=1-THREE.MathUtils.smoothstep(camera.aspect,.55,1.36);
   let target=mode==='orbit'?49+portrait*34:58-wide*12+portrait*(8+wide*27);
+  if(mode==='orbit'&&place==='westgiebel')target=Math.max(47,2*Math.atan(.676/camera.aspect)*180/Math.PI);
   if(mode==='flight'&&match){
     // Interpolate focal length geometrically for a controlled optical move.
     const half=Math.PI/360;
@@ -262,8 +264,9 @@ $('explore').onclick=async()=>{if(document.fullscreenElement)await document.exit
 function goTo(key) {
   if(!ready)return;
   place=key;const s=stations[key];
-  const outside=key==='overview'||key==='giebel';
-  controls.minDistance=key==='giebel'?7:15;
+  const gable=key==='giebel'||key==='westgiebel';
+  const outside=key==='overview'||gable;
+  controls.minDistance=gable?7:15;
   setMode(outside?'orbit':'walk');camera.position.fromArray(s.pos);setLook(s.look);
   if(mode==='orbit'){controls.target.fromArray(s.look);controls.update();}
   $('view-label').textContent=s.label;$('context-label').textContent=s.tag;$('context-title').textContent=s.title;$('context-text').textContent=s.text;

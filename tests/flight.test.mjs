@@ -145,6 +145,36 @@ test('reconstructed GLB with portals, vaults, furnishings and bell gable',async 
     ray.set(new Vector3(x,y,z),new Vector3(dx,0,dz));ray.far=3;
     return ray.intersectObject(model,true).find(h=>h.object.visible);
   }
+  await t.test('west facade has eight recessed lights, paired heads, a left window and six levels',()=>{
+    const gable=added.getObjectByName('Westgiebel');
+    const body=gable.getObjectByName('Westgiebel · acht Blendnischen');
+    const depth=(z,y)=>-10-firstHit(-12,y,z,1,0).point.x;
+    const near=(z,y,d)=>assert(Math.abs(depth(z,y)-d)<.002,'depth at '+[z,y]);
+    // Probe the assembled model, including the original GLB, so an old
+    // filling, socket or central vent in front of the new work fails here.
+    near(0,9.25,.325);
+    for(const s of [-1,1]){
+      for(const x of [4.1,3.12,2.13])near(s*x,8.48,.166);
+      for(const x of [3.62,2.66,1.56,.125])near(s*x,8.48,.325);
+      near(s*.78,8.48,.059);
+      near(s*.78,10.79,.166);
+      for(const x of [.545,1.015])near(s*x,10.79,.059);
+      near(s*.78,11.485,.059);
+      near(s*1.865,11.445,.166);
+      near(s*4.77,9.3,.166);
+      for(const [x,level] of [[5.24,8.94],[4.51,10.10],[3.5,11.23],[2.43,12.37],[1.37,13.50],[.15,14.39]]){
+        ray.set(new Vector3(-10.30,16,s*x),new Vector3(0,-1,0));ray.far=9;
+        const top=ray.intersectObject(body,false)[0];
+        assert(top&&Math.abs(top.point.y-level)<.002,'step at '+s*x);
+      }
+    }
+    near(0,12.88,.166);
+    near(-.69,9.18,-.045);near(.69,9.18,.059);
+    near(-.695,9.605,-.045);near(-.57,9.605,.059);
+    near(6.39,8.9,.65);near(6.02,10.14,.603);
+    near(6.02,4.62,.603);near(5.775,5.87,.603);
+    assert(gable.getObjectByName('Westgiebel · Ziegelabdeckungen').castShadow);
+  });
   await t.test('clear paved thresholds across the full route, including the former 36 cm plinth',()=>{
     const surfaces=[];
     model.traverseVisible(o=>{if(o.isMesh&&o.userData.category!=='landscape')surfaces.push(o);});

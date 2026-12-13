@@ -94,9 +94,6 @@ export function detailChurch(model,photos=[]){
   for(const s of [-1,1]){
     eaves(12.2,3.325*s,s>0?0:Math.PI,7.7,6,[3.49*s]);
     eaves(18.64,3.325*s,s>0?0:Math.PI,4.99,4.4,[2.15*s]);
-    // Close the west gable reveal below the stepped wall.
-    box(lime,-10.193,7.785,3*s,.32,.115,6);
-    box(lime,-10.198,7.693,3*s,.284,.064,6);
   }
   // The shed's exported roof was open at both ends.
   for(const x of [29,35]){

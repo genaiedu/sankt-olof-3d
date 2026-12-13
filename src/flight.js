@@ -8,7 +8,7 @@ const match=(index,duration)=>[matches[index].camera,matches[index].aim,duration
 const first=[
   match(0,18),[[-3,18.3,39],[.5,6.1,2],10],[[35,21,17],[5,5,0],10],
   [[34,18,-20],[4,5,0],10],[[-3,15.8,-35],[.5,5.6,0],10],[[-27,15,-18],[-3,5.5,0],8],
-  [[-28,7.8,0],[-9,5.6,0],6],[[-17,2.4,0],[-9.3,2.9,0],4],[[-12.5,1.85,0],[0,3,1],4],
+  [[-28,7.8,0],[-9,6.64,0],6],[[-17,2.4,0],[-9.3,2.9,0],4],[[-12.5,1.85,0],[0,3,1],4],
   [[-9.15,1.85,0],[-7,2.6,2.1],4],[[-9.15,1.9,3],[8,4,0],6],match(1,11),
   [[5.8,2.15,3],[12,3,0],6.5],match(2,7.5),[[11.23,2.1,0],[15,2.62,0],12.4],
   [[10.4,2.2,0],[6.91,1.03,-2.27],6],[[6,2.2,0],[-1,4,3],3.5],[[6,2.2,3],[-1,2.5,4.5],5],
@@ -122,7 +122,7 @@ const CAPTIONS=[
   [2.28,'Chor und Sakristei','Die ältesten Teile der Kirche liegen an ihrem östlichen Ende.'],
   [3.23,'Der Kirchhof','Eine niedrige Mauer umschließt die Kirche und die Gräber.'],
   [4,'Das Langhaus','Unter dem breiten Dach liegen zwei Kirchenschiffe nebeneinander.'],
-  [4.88,'Der Westgiebel','Über den Fenstern gliedern schmale, spitze Nischen die Fassade.'],
+  [4.88,'Der Westgiebel','Acht Spitzbogennischen gliedern den Giebel über dem Portal.'],
   [6,'Das Westportal','Mehrere zurückgesetzte Bögen rahmen den Eingang.'],
   [8.14,'An der Westwand','Hinter der Tür führt der Weg nach rechts ins südliche Schiff.'],
   [10.15,'Zwei Kirchenschiffe','Die beiden Pfeiler in der Mitte tragen das Gewölbe.'],

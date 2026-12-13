@@ -7,6 +7,8 @@ Eine im Browser begehbare **interpretative Rekonstruktion des heutigen Bauzustan
 - [Rekonstruktionsnachweis und Quellen](docs/RECONSTRUCTION.md)
 - [Blender-Original](blender/sankt-olof.blend) · [weboptimiertes GLB](public/assets/sankt-olof.glb)
 
+[Westgiebel im Detail](https://genaiedu.github.io/sankt-olof-3d/?blick=westgiebel) · [Frontalaufnahme von Hans A. Rosbach](https://commons.wikimedia.org/wiki/File:St_Olofs_kyrka_20090622-46.JPG)
+
 ## Bedienung
 
 [Der Film](https://genaiedu.github.io/sankt-olof-3d/) startet beim Öffnen automatisch im gesamten Browserfenster. Während das 3D-Modell lädt, erscheint eine Außenaufnahme der Kirche. Danach begleiten 41 Einblendungen die Kamera. Ein Titel nennt das Motiv und ein kurzer Satz erklärt ein sichtbares Detail. Die Bedienelemente erscheinen bei Mausbewegung, Tastendruck oder Berührung und verschwinden während des Flugs wieder.

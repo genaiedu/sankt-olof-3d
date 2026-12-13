@@ -61,8 +61,14 @@ function retired(lo,hi,size,c){
   if(close(c.z,12)&&close(size.z,.65)&&close(hi.y,6.6))return true;
   // The old 36 cm continuous south plinth ran straight across the passage.
   if(close(c.z,6.28)&&close(hi.y,.36)&&size.x>6.2)return true;
-  // West blind arches and the returns behind them.
+  // The new west end replaces the old triangular core, five courses,
+  // applied blind arches and the front of the south-west corner building.
+  if(close(lo.y,7.8)&&lo.x>-10.08&&hi.x<-9.69&&hi.y<=13.503&&
+      (close(size.x,.35)||close(size.x,.34)))return true;
+  if(close(c.x,-10.10)&&close(c.z,6.02)&&close(size.y,10.9)&&close(size.z,1.18))return true;
   if(hi.x<-10.08&&lo.x>-10.33&&lo.y>7.90&&hi.y<13.0&&size.z<1.1)return true;
+  if(close(c.x,-10)&&close(lo.y,7.89)&&close(c.z,-6))return true;
+  if(close(c.x,-10)&&close(lo.y,7.935)&&close(Math.abs(c.z+6),.72))return true;
   // Contoured profiles on both sides, paired lights and circular tracery.
   if(lo.y>5.2||size.y<.44)return false;
   const faces=[['x',-10],['x',8],['x',16],['x',21],['x',-4],['x',2],
@@ -112,14 +118,23 @@ export function rebuildOpenings(model,group,batch){
     }else if(name==='Fensterglas'){
       materials.glass=o.material;o.visible=false;
     }else if(name.includes('Vertiefungen')){
-      materials.recess=o.material;
       filterParts(o,(lo,hi)=>hi.x<-10);
+    }else if(name.startsWith('Rote Dachziegel')){
+      filterParts(o,(lo,hi,size,c)=>
+        (close(c.x,-10)&&close(size.z,1.3)&&close(size.x,.72)&&lo.y>8.9)||
+        (lo.x>-10.65&&hi.x<-9.35&&hi.z<-5.25&&lo.y>8.11&&hi.y<8.65));
+    }else if(name==='Schmiedeeisen'){
+      filterParts(o,(lo,hi,size,c)=>
+        (close(c.x,-10.115)&&close(c.z,0)&&close(c.y,9.25))||
+        (close(c.x,-10.662)&&close(Math.abs(c.z-6.02),.37)&&close(size.z,.095))||
+        (close(c.x,-10.488)&&close(Math.abs(c.z+6),.27)&&close(size.y,.10))||
+        (close(c.x,-10)&&close(c.y,8.05)&&close(Math.abs(c.z+6),.73)));
     }
   });
   if(!materials.plaster)return;
   // End the exterior plinth inside each side wall of the porch.
   for(const s of [-1,1])batch.add('Außensockel','box',materials.plaster,-1+s*6.15,.18,6.28,6.30,.36,.10);
-  const wall=new Surface(),trim=new Surface(),glass=new Surface(),blind=new Surface();
+  const wall=new Surface(),trim=new Surface(),glass=new Surface();
   let cross,plane,half;
   function vertex(surface,u,h,d,nu,nh,nd,x=u,y=h){
     return cross?surface.vertex(plane-d,h,u,-nd,nh,nu,x*.5,1-y*.5):
@@ -237,21 +252,7 @@ export function rebuildOpenings(model,group,batch){
   section('x',-4,6,12,7.8,[[10.3,.775,1.9,5.5]]);
   section('x',2,6,12,7.8,[[8,.675,2.2,5.1]]);
   section('z',12,-4,2,4.42,[[-1,1.05,0,3.5,'portal']]);
-  cross=true;plane=-10;
-  for(let i=-3;i<=3;i++){
-    const path=archPath(i*1.28,.43,7.92,11.75-Math.abs(i)*.64);
-    reveal(path,.085,.23);bead(path,.23,.085,1,true);
-    span(blind,path,7.92,.086,1,false);
-    if(i===0||Math.abs(i)===2){
-      const circle=round(i*1.28,i===0?12.5:10.8,i===0?.36:.26);
-      bead(circle,.23,.052,1,true);
-      const centre=vertex(blind,i*1.28,i===0?12.5:10.8,.087,0,0,1);
-      const rim=circle.map(({x,y})=>vertex(blind,x,y,.087,0,0,1));
-      for(let j=1;j<rim.length;j++)blind.faces.push(centre,rim[j],rim[j-1]);
-    }
-  }
   wall.finish(group,'Mauerwerk und Bogenlaibungen',materials.plaster);
   trim.finish(group,'Bogenprofile und Maßwerk',materials.plaster);
   glass.finish(group,'Gewölbte Fensteröffnungen',materials.glass,false);
-  blind.finish(group,'Blendnischen am Westgiebel',materials.recess);
 }

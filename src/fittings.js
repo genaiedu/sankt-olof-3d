@@ -1,3 +1,5 @@
+import {westGable} from './west-gable.js';
+import {arch,solid,circle,ring} from './gable-shapes.js';
 import {porchTree} from './porch-tree.js';
 import {railBounds} from './communion.js';
 import * as T from 'three';
@@ -5,7 +7,6 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {finish} from './surfaces.js';
 import {organBay,instrumentBounds} from './instruments.js';
 import {buildTriptych,gracePanel,altarBounds} from './altarpiece.js';
-import {archPath} from './arches.js';
 
 // The archived GLB is batched by material. Work in site coordinates, including
 // the node transforms used by Meshopt, before adding the rebuilt fittings.
@@ -161,24 +162,6 @@ function part(parent,name,geometry,material){
 }
 const material=(color,kind='',metalness=0,roughness=.86)=>
   finish(new T.MeshStandardMaterial({color,roughness,metalness}),kind);
-
-// Pointed two-centre arch. With rise=radius this is a round-headed niche.
-function arch(cx,r,bottom,top,rise=r*1.3){
-  return archPath(cx,r,bottom,top,rise).filter((row,i,rows)=>!row.tip||!rows[i-1].tip)
-    .map(({x,y})=>[x,y]);
-}
-function solid(outline,holes,back,front){
-  const poly=points=>points.map(([x,y])=>new T.Vector2(x,y));
-  const shape=new T.Shape(poly(outline));
-  for(const hole of holes)shape.holes.push(new T.Path(poly(hole)));
-  return new T.ExtrudeGeometry(shape,{depth:front-back,bevelEnabled:false}).translate(0,0,back);
-}
-function ring(outer,inner,back,front){
-  return solid([...outer,...inner.slice().reverse()],[],back,front);
-}
-const circle=(x,y,r)=>Array.from({length:72},(_,i)=>{
-  const t=i*Math.PI/36;return [x+r*Math.cos(t),y+r*Math.sin(t)];
-});
 
 function bellGable(group,batch,wall){
   const g=new T.Group();g.name='Glockengiebel';g.position.x=-1;group.add(g);
@@ -362,6 +345,7 @@ function trinity(group,batch,icon,portrait){
 
 export function fitChurch(model,group,batch,photos=[]){
   const {wall,icon}=clearOriginal(model);
+  westGable(group,batch,wall);
   bellGable(group,batch,wall);
   trinity(group,batch,icon,photos[3]);
   buildTriptych(group,batch,photos[2]);
