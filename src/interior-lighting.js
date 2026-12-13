@@ -4,7 +4,7 @@ const clamp = value => Math.max(0, Math.min(1, value));
 // Most of the change takes place over about two seconds after a portal crossing.
 export function blendInterior(current, inside, seconds) {
   const target = Number(inside);
-  return clamp(current + (target - current) * -Math.expm1(-Math.max(0, seconds) / .75));
+  return clamp(current + (target - current) * -Math.expm1(-Math.max(0, seconds) / (inside ? .765 : .72)));
 }
 
 export function interiorLightValues(day, interior) {

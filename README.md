@@ -9,7 +9,7 @@ Eine im Browser begehbare **interpretative Rekonstruktion des heutigen Bauzustan
 
 ## Bedienung
 
-[Der Film](https://genaiedu.github.io/sankt-olof-3d/) startet beim Öffnen automatisch im gesamten Browserfenster. Während das 3D-Modell lädt, erscheint eine Außenaufnahme der Kirche. Danach begleiten 39 Einblendungen die Kamera. Ein Titel nennt das Motiv und ein kurzer Satz erklärt ein sichtbares Detail. Die Bedienelemente erscheinen bei Mausbewegung, Tastendruck oder Berührung und verschwinden während des Flugs wieder.
+[Der Film](https://genaiedu.github.io/sankt-olof-3d/) startet beim Öffnen automatisch im gesamten Browserfenster. Während das 3D-Modell lädt, erscheint eine Außenaufnahme der Kirche. Danach begleiten 41 Einblendungen die Kamera. Ein Titel nennt das Motiv und ein kurzer Satz erklärt ein sichtbares Detail. Die Bedienelemente erscheinen bei Mausbewegung, Tastendruck oder Berührung und verschwinden während des Flugs wieder.
 
 - Ein Klick ins Bild, **F** oder das Vollbildsymbol aktiviert das Browser-Vollbild, sofern das Gerät es unterstützt. Eine bereits erteilte Freigabe für automatisches Vollbild wird genutzt. Mit **Esc** verlässt man das Vollbild.
 - Die **Leertaste** pausiert den Film und setzt ihn fort. **T** schaltet die Titel aus und wieder ein. [Ohne Titel starten](https://genaiedu.github.io/sankt-olof-3d/?titel=0).
@@ -17,6 +17,12 @@ Eine im Browser begehbare **interpretative Rekonstruktion des heutigen Bauzustan
 - [Der Vorführmodus](https://genaiedu.github.io/sankt-olof-3d/?kino=1) beginnt immer am 10. Mai um 05:00 Uhr und verändert keine gespeicherten Einstellungen. Direkte Links zu Standpunkten öffnen weiterhin die gewünschte Ansicht.
 
 Zwei Rundflüge zeigen in sechs Minuten einen ganzen Tag ab 05:00 Uhr. Zuerst geht es durch das Westportal hinein und durch das Südportal hinaus. Beim zweiten Flug folgt die Kamera einer anderen Außenroute und kehrt durch die Vorhalle zurück. Im nördlichen Schiff schwenkt sie zur Orgel. Am Ende steht man morgens vor dem Westportal auf 1,66 m Augenhöhe und kann selbst weitergehen.
+
+An fünf Stellen geht die 3D-Ansicht in eine Originalaufnahme über und kehrt in die Szene zurück. Die Links führen jeweils zum Anflug auf das Motiv.
+
+[Kirchhof](https://genaiedu.github.io/sankt-olof-3d/) · [Langhaus](https://genaiedu.github.io/sankt-olof-3d/?t=86) · [Hochaltar](https://genaiedu.github.io/sankt-olof-3d/?t=104) · [Glockengiebel](https://genaiedu.github.io/sankt-olof-3d/?t=164) · [Kanzel](https://genaiedu.github.io/sankt-olof-3d/?t=249)
+
+Die Seite liefert diese fünf Bilder selbst aus. Die Bildausschnitte richten sich nach dem Bildschirm. Mit [vergleich=0](https://genaiedu.github.io/sankt-olof-3d/?vergleich=0) bleibt die Kamera bei denselben Perspektiven vollständig in der 3D-Ansicht. Beim Gehen führen zwei schmale Wege seitlich an der Kniebank vorbei.
 
 Ist WebGL 2 deaktiviert, zeigt die Startseite stattdessen einen als Fotofilm gekennzeichneten Rundgang. Die 18 Einstellungen verwenden ausschließlich lokale Aufnahmen der Kirche mit Bildnachweisen unter „Quellen & Modell“. Auch hier funktionieren Vollbild, Pause und Titel. Die freie Begehung und Direktansichten benötigen WebGL 2.
 

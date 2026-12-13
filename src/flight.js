@@ -1,31 +1,32 @@
+import {matches,matchFrame} from './matches.js';
 import {CatmullRomCurve3,Vector3,MathUtils} from 'three';
 import {nextDate} from './daylight.js';
 
 // Two different three-minute flights share a continuous transition outside.
 // The first enters west/exits south; the second enters south/exits west.
+const match=(index,duration)=>[matches[index].camera,matches[index].aim,duration];
 const first=[
-  [[-29,13.4,28],[.6,6.1,1.8],12],[[4,17.4,37],[.5,6.1,2],10.5],[[35,21,17],[5,5,0],12],
-  [[34,18,-20],[4,5,0],12],[[-3,15.8,-35],[.5,5.6,0],12],[[-27,15,-18],[-3,5.5,0],8],
+  match(0,18),[[-3,18.3,39],[.5,6.1,2],10],[[35,21,17],[5,5,0],10],
+  [[34,18,-20],[4,5,0],10],[[-3,15.8,-35],[.5,5.6,0],10],[[-27,15,-18],[-3,5.5,0],8],
   [[-28,7.8,0],[-9,5.6,0],6],[[-17,2.4,0],[-9.3,2.9,0],4],[[-12.5,1.85,0],[0,3,1],4],
-  [[-9.15,1.85,0],[-7,2.6,2.1],4],[[-9.15,1.9,3],[8,4,0],7],[[-4,2.2,3],[8,5.6,0],7],
-  [[5.8,2.15,3],[12,3,0],5],[[6,2.1,0],[14,3,0],5],[[11.3,2.1,0],[15,2.5,0],8],
-  [[10.4,2.2,0],[6.91,1.03,-2.27],4.5],[[6,2.2,0],[-1,4,3],3],[[6,2.2,3],[-1,2.5,4.5],5],
+  [[-9.15,1.85,0],[-7,2.6,2.1],4],[[-9.15,1.9,3],[8,4,0],6],match(1,11),
+  [[5.8,2.15,3],[12,3,0],6.5],match(2,7.5),[[11.23,2.1,0],[15,2.62,0],12.4],
+  [[10.4,2.2,0],[6.91,1.03,-2.27],6],[[6,2.2,0],[-1,4,3],3.5],[[6,2.2,3],[-1,2.5,4.5],5],
   [[-1,2.1,3],[-1,2,9],4],[[-1,1.9,5],[-1,2,10],3],[[-1,1.9,7],[-1,2,13],4],
-  [[-1,1.85,11],[-1,2,16],3],[[-1,1.85,13.5],[4,3.1,17],7],[[1,8,21],[-.8,6.9,9],8],
-  [[20,16,25],[2,6,3],0]
+  [[-1,1.85,11],[-1,2,16],3],[[-1,1.85,13.5],[4,3.1,17],10.7],match(3,9),
+  [[20,16,22.4],[2,6,3],0]
 ];
 const second=[
-  [[20,16,25],[2,6,3],10],[[31,12,10],[9,5,0],11],[[23,19,-22],[7,5,0],11],
-  [[-8,22,-24],[0,5.5,0],11],[[-25,17,-8],[-5,6,0],9],[[-24,13.5,23],[-3,6.6,7],6],
+  [[20,16,22.4],[2,6,3],8],[[31,12,10],[9,5,0],9],[[23,19,-22],[7,5,0],9],
+  [[-8,22,-24],[0,5.5,0],9],[[-25,17,-8],[-5,6,0],8],[[-24,13.5,23],[-3,6.6,7],6],
   [[-9,6,22],[-1,5.8,11],6],[[-1,2.15,18],[-1,2,11],4],[[-1,1.85,13.5],[-1,2,8],5],
-  [[-1,1.85,11],[-1,2,6],3],[[-1,1.9,7],[-1,2.5,3],5],[[-1,1.9,5],[5,4,3],6],
-  [[-1,2.1,3],[6.65,2.85,4.25],5],[[5.8,2.15,3],[14,3,2],5],[[6,2.1,0],[14,3,0],8],
-  [[11.3,2.1,0],[15,2.63,.18],8],[[10.4,2.2,0],[4.3,4.4,4.6],4],[[6,2.2,0],[-1,4,-3],6],
-  // Settle on the organ before the turn back towards the chancel.
-  [[6,2.2,-3],[-8.51,3.35,-3],7],[[-1.88,1.83,-3.03],[-8.51,2.71,-3],10],[[-.5,2.3,-3],[6,4,0],4],
-  [[6,2.2,-3],[4,5.5,3],5],[[6,2.2,3],[-6,3,3],6],[[-4,2.15,3],[-9.3,2,0],5],
-  [[-9.15,1.9,3],[-11,2,0],4],[[-9.15,1.85,0],[-17,2,0],4],[[-12.5,1.85,0],[-14,3,-7],6],
-  [[-19,2.3,0],[-10,5,0],6],[[-16,1.9,0],[-10,2,0],6],[[-11.5,1.66,0],[-9,1.66,0],0]
+  [[-1,1.85,11],[-1,2,6],3],[[-1,1.9,7],[-1,2.5,3],5],[[-1,1.9,5],[5,4,3],8],
+  match(4,8),[[5.8,2.15,3],[14,3,2],5],[[6,2.1,0],[14,3,0],8],
+  [[11.4,2.03,0],[15,2.68,0],12.6],[[10.4,2.2,0],[4.3,4.4,4.6],4],[[6,2.2,0],[-1,4,-3],6],
+  [[6,2.2,-3],[-8.51,3.35,-3],7],[[-1.88,1.83,-3.03],[-8.51,2.71,-3],11.8],[[-2.23,1.93,-1.27],[1,2.66,0],6.2],
+  [[6,2.2,-3],[4,6.8,3],6],[[6,2.2,3],[-6,3,3],6],[[-4,2.15,3],[-9.3,2.5,0],5],
+  [[-9.15,1.9,3],[-11,2,0],4],[[-9.15,1.85,0],[-17,2,0],4],[[-12.5,1.85,0],[-14,3,-7],6.5],
+  [[-19,2.3,0],[-10,5,0],4],[[-16,1.9,0],[-10,2,0],4],[[-11.5,1.66,0],[-9,1.66,0],0]
 ];
 export const FLIGHT_DURATION=360,FIRST_FLIGHT_DURATION=180;
 function normalize(stops){const sum=stops.reduce((n,s)=>n+s[2],0);return stops.map(([p,look,seconds])=>({p,look,seconds:seconds*180/sum}));}
@@ -44,10 +45,20 @@ for(const [i,stop] of FLIGHT_STOPS.entries()){
   times.push(times[i]+stop.seconds);
 }
 const knots=FLIGHT_STOPS.length-1;
+// Arrival and departure use real travel time. A hold therefore has zero
+// velocity at both ends, including if a photo was unavailable.
+const holds=new Map(matches.map(({leg})=>[leg,2.05]));
+holds.set(0,5.55);
+// Let the altar fill the frame before turning back, and steady the view
+// over the font. Short rests are part of the existing six-minute score.
+holds.set(SECOND_FLIGHT_START+15,1.45);
+holds.set(15,.48);
+const travel=FLIGHT_STOPS.map(({seconds},i)=>seconds-(holds.get(i)||0)-(holds.get(i+1)||0));
 function tangent(values,i) {
+  if(holds.has(i))return 0;
   if(i===knots||i===0)return 0;
-  const a=(values[i]-values[i-1])/FLIGHT_STOPS[i-1].seconds;
-  const b=(values[i+1]-values[i])/FLIGHT_STOPS[i].seconds;
+  const a=(values[i]-values[i-1])/travel[i-1];
+  const b=(values[i+1]-values[i])/travel[i];
   return a*b>0?2*a*b/(a+b):0;
 }
 function cubic(a,b,da,db,u){
@@ -57,16 +68,17 @@ function cubic(a,b,da,db,u){
 // cancels the chord-length scaling used by centripetal Catmull–Rom.
 const spans=FLIGHT_STOPS.slice(0,-1).map((_,i)=>Math.sqrt(path.points[i].distanceTo(path.points[i+1])));
 function slope(i) {
+  if(holds.has(i))return 0;
   if(!i||i===knots)return 0;
-  const a=spans[i-1]/FLIGHT_STOPS[i-1].seconds,b=spans[i]/FLIGHT_STOPS[i].seconds;
+  const a=spans[i-1]/travel[i-1],b=spans[i]/travel[i];
   return 2*a*b/(a+b);
 }
 export function sampleFlight(seconds,aspect=16/9){
   const t=MathUtils.clamp(seconds,0,FLIGHT_DURATION);
   let i=0;
   while(i<knots-1&&t>=times[i+1]-1e-9)i++;
-  const duration=FLIGHT_STOPS[i].seconds;
-  const u=MathUtils.clamp((t-times[i])/duration,0,1);
+  const duration=travel[i];
+  const u=MathUtils.clamp((t-times[i]-(holds.get(i)||0))/duration,0,1);
   const fraction=cubic(0,1,slope(i)*duration/spans[i],slope(i+1)*duration/spans[i],u);
   const position=path.getPoint(MathUtils.clamp((i+fraction)/knots,0,1));
   // Interpolating aim points can whip the lens around as the target crosses
@@ -75,14 +87,15 @@ export function sampleFlight(seconds,aspect=16/9){
   // Gently track the pulpit on the night approach, with zero angular
   // velocity from this offset at both ends of the aisle.
   const glance=i===SECOND_FLIGHT_START+12?Math.sin(Math.PI*u)**2:0;
-  const yaw=pan(headings)+.239*glance,pitch=pan(elevations)+.052*glance,r=2.5*Math.cos(pitch);
+  const yaw=pan(headings)+.184*glance,pitch=pan(elevations)+.088*glance,r=2.5*Math.cos(pitch);
   const look=new Vector3(r*Math.cos(yaw),2.5*Math.sin(pitch),r*Math.sin(yaw)).add(position);
   // Use more working distance on tall screens. Fade the offset away well
   // before the doors so the aisles and all interior marks stay identical.
-  const aerial=1-MathUtils.smoothstep(t,56,73)
-    +MathUtils.smoothstep(t,170,187)*(1-MathUtils.smoothstep(t,216,234));
+  const aerial=1-MathUtils.smoothstep(t,52,63)
+    +MathUtils.smoothstep(t,179,189)*(1-MathUtils.smoothstep(t,216,234));
   const narrow=1-MathUtils.smoothstep(aspect,.44,1.18);
-  const pullback=narrow*aerial;
+  const comparison=matchFrame(t,times,aspect);
+  const pullback=narrow*aerial*(1-(comparison?.weight||0))*MathUtils.smoothstep(position.y,7,13);
   if(pullback>0){
     const view=look.clone().sub(position).normalize();
     const centre=new Vector3(3.9,5.9,1.5);
@@ -90,7 +103,7 @@ export function sampleFlight(seconds,aspect=16/9){
     view.lerp(centre.sub(position).normalize(),.79*pullback).normalize();
     look.copy(position).addScaledVector(view,2.5);
   }
-  return {position,look,leg:i,flight:t<FIRST_FLIGHT_DURATION?1:2,done:t>=FLIGHT_DURATION};
+  return {position,look,comparison,leg:i,flight:t<FIRST_FLIGHT_DURATION?1:2,done:t>=FLIGHT_DURATION};
 }
 export function flightClock(date,seconds){
   const total=300+1440*MathUtils.clamp(seconds/FLIGHT_DURATION,0,1);
@@ -112,15 +125,16 @@ const CAPTIONS=[
   [4.88,'Der Westgiebel','Über den Fenstern gliedern schmale, spitze Nischen die Fassade.'],
   [6,'Das Westportal','Mehrere zurückgesetzte Bögen rahmen den Eingang.'],
   [8.14,'An der Westwand','Hinter der Tür führt der Weg nach rechts ins südliche Schiff.'],
-  [10,'Zwei Kirchenschiffe','Die beiden Pfeiler in der Mitte tragen das Gewölbe.'],
-  [11,'Das Kreuzrippengewölbe','Über jedem Gewölbefeld treffen sich die Rippen im Scheitel.'],
-  [12.10,'Der Chorbogen','Ein niedriger Spitzbogen verbindet das Langhaus mit dem Chor.'],
-  [13.35,'Der Hochaltar','Der Flügelaltar zeigt in der Mitte die Kreuzigung.'],
+  [10.15,'Zwei Kirchenschiffe','Die beiden Pfeiler in der Mitte tragen das Gewölbe.'],
+  [11.33,'Das Kreuzrippengewölbe','Über jedem Gewölbefeld treffen sich die Rippen im Scheitel.'],
+  [11.93,'Der Chorbogen','Ein niedriger Spitzbogen verbindet das Langhaus mit dem Chor.'],
+  [12.58,'Der Hochaltar','Der Flügelaltar zeigt in der Mitte die Kreuzigung.'],
+  [14.39,'Im Chor','Auf jeder Seite des Chors fällt Licht durch zwei Fenster.'],
   [14.68,'Der Taufstein','Das Becken stammt wohl aus dem frühen 12. Jahrhundert.'],
-  [15.65,'Das südliche Schiff','Zwischen den Bankreihen geht es zurück zum Quergang.'],
+  [15.54,'Das südliche Schiff','Zwischen den Bankreihen geht es zurück zum Quergang.'],
   [17.82,'Die Vorhalle','Ein eigener Raum verbindet das Langhaus mit dem Südportal.'],
   [20,'Das Südportal','Durch die zweite Tür gelangt man hinaus auf den Kirchhof.'],
-  [22,'Der Glockengiebel','Über dem Eingang füllen Holzlamellen die spitzbogige Öffnung.'],
+  [22.49,'Der Glockengiebel','Über dem Eingang füllen Holzlamellen die spitzbogige Öffnung.'],
   [s,'Sankt Olof am Abend','Der zweite Flug führt durch die Vorhalle zurück ins Langhaus.'],
   [s+1,'Der Ostabschluss','Im niedrigsten Anbau hinter dem Chor liegt die Sakristei.'],
   [s+2,'Die Nordseite','Drei hohe Fenster belichten das nördliche Schiff.'],
@@ -130,14 +144,15 @@ const CAPTIONS=[
   [s+7,'Unter dem Glockengiebel','Die gestaffelten Bögen führen tief in die weiße Mauer hinein.'],
   [s+9,'Durch die Vorhalle','Hinter dem inneren Portal öffnet sich der Quergang.'],
   [s+11,'Das Langhaus bei Nacht','Die Messingleuchter hängen in beiden Schiffen über den Gängen.'],
-  [s+11.91,'Die Kanzel','Der Schalldeckel über dem Korb lenkt die Stimme ins Langhaus.'],
-  [s+13.22,'Der Chor','In der Mitte der Altarschranke bleibt ein Durchgang frei.'],
-  [s+14.52,'Der Flügelaltar','Auf jedem Flügel stehen acht Figuren in zwei Reihen.'],
-  [s+15.78,'Blick nach Westen','Vom Chor aus sieht man, wie die Pfeiler das Langhaus teilen.'],
+  [s+11.51,'Die Kanzel','Vergoldete Bögen rahmen die Figuren am Kanzelkorb.'],
+  [s+12.83,'Der Chor','Die gepolsterte Kniebank umschließt den Altar von drei Seiten.'],
+  [s+14.48,'Der Flügelaltar','Auf jedem Flügel stehen acht Figuren in zwei Reihen.'],
+  [s+15.49,'Blick nach Westen','Vom Chor aus sieht man, wie die Pfeiler das Langhaus teilen.'],
   [s+17,'Das nördliche Schiff','Die bemalten Seiten der Kirchenbänke weisen zum Gang.'],
   [s+18,'Die Orgel von 1970','Eine Reihe von Pfeifen ragt waagerecht in den Raum.'],
-  [s+19.19,'Der Trinitätsaltar','Vor dem Mittelpfeiler hält Gottvater den gekreuzigten Christus.'],
-  [s+20.13,'Die Gewölbemalerei','Die roten Ranken an den Rippen sind frei nachgezeichnet.'],
+  [s+19.17,'Im Quergang','Zwischen den Pfeilern öffnet sich der Blick zum Seitenaltar.'],
+  [s+19.66,'Der Trinitätsaltar','Vor dem Mittelpfeiler hält Gottvater den gekreuzigten Christus.'],
+  [s+20.19,'Die Gewölbemalerei','Die roten Ranken an den Rippen sind frei nachgezeichnet.'],
   [s+21.64,'Zurück zum Westportal','Wir folgen den Bankreihen durch das südliche Schiff.'],
   [s+24,'Das Westportal','Der Ausgang liegt zwischen den beiden Schiffen.'],
   [s+26,'Morgengrauen','In Sankt Olof ist inzwischen fast ein ganzer Tag vergangen.'],

@@ -1,3 +1,5 @@
+import {porchTree} from './porch-tree.js';
+import {railBounds} from './communion.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {finish} from './surfaces.js';
@@ -40,9 +42,11 @@ export function endShift(x){
 // A pair of short pews used to occupy the same space as the side altar.
 // Shorten the ends next to the bases of the two piers in the same pass.
 export function fittedCollisions(rows){
-  const result=[];
+  const result=railBounds();
+  const {x:tx,y:ty}=porchTree;
+  result.push({name:'Baum vor der Vorhalle',min:[tx-.13,ty-.13,0],max:[tx+.13,ty+.13,2.55]});
   for(const row of rows){
-    if(['Altarmensa','Orgelgehäuse','Taufsteinfuß','Trinitätsaltarsockel','Kanzelstütze','Kanzelkorb'].includes(row.name))continue;
+    if(['Chorschranke mit Durchgang','Altarmensa','Orgelgehäuse','Taufsteinfuß','Trinitätsaltarsockel','Kanzelstütze','Kanzelkorb'].includes(row.name))continue;
     let {name,min,max}=row;
     if(['Sitzbank','Banklehne','Bankwange'].includes(name)){
       const x=(min[0]+max[0])/2;
@@ -97,6 +101,9 @@ function clearOriginal(model){
       });
     }
     if(o.userData.category!=='interior')return;
+    if(name==='Dunkles Eichenholz'||name.startsWith('Bankfassung')){
+      edit(o,p=>Math.abs(p.x-10)<.079&&Math.abs(p.z)<2.16&&p.y<1.42);
+    }
     // Remove only the original high altar and its four brass rails from
     // the material batches. The altar cloth had its own mesh.
     if(name.startsWith('Hochaltar')||name==='Altartuch'){o.visible=false;return;}
@@ -107,6 +114,10 @@ function clearOriginal(model){
     // clear of the tall pipe front. The top still enters the vault.
     if(['Messing','Schmiedeeisen','Kerzenflamme','Kerzenwachs'].includes(name)){
       edit(o,null,p=>{
+        // Raise the choir chandelier just enough to clear the whole triptych.
+        if(Math.abs(p.x-12)<.94&&Math.abs(p.z)<.94&&p.y>3.01&&p.y<6.9){
+          p.y+=.39;return true;
+        }
         if(Math.abs(p.x+6)<.93&&Math.abs(p.z+3)<.93&&p.y>3.46){
           p.x+=1.75;
           if(p.y<6.95)p.y+=.56;

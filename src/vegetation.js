@@ -1,3 +1,4 @@
+import {porchTree} from './porch-tree.js';
 import * as THREE from 'three';
 import {seeded,finish} from './surfaces.js';
 import {clearView,createGrounds,groundHeight} from './grounds.js';
@@ -139,6 +140,27 @@ function treeLines(group,plan){
   }
 }
 
+// Keep the grave silhouettes and location from the mesh. Tint whole stones
+// (including paired plinths) in linear colour, with damp feet and paler tops.
+function cemeteryStone(model,data){
+  const palette=[0x868988,0x959b99,0xf5ebd7,0xf0f0ef,0xb09282,0x586165,0xe8c5a5];
+  const plots=data.graveAreas.map((q,i)=>({...q,tint:new THREE.Color(palette[(i*71+q.depth*211|0)%palette.length]).multiplyScalar(1.34)}));
+  const p=new THREE.Vector3();
+  model.traverse(o=>{
+    if(!o.isMesh||o.userData.category!=='landscape'||!o.material.name.includes('Naturstein'))return;
+    const pos=o.geometry.attributes.position,colors=new Float32Array(pos.count*3).fill(1);
+    for(let i=0;i<pos.count;i++){
+      p.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
+      if(Math.abs(p.x-1)>35.5||Math.abs(p.z)>33.4)continue;
+      const stone=plots.find(g=>Math.abs(p.x-g.x)<1.24&&Math.abs(p.z+g.y)<.64);
+      if(!stone)continue;
+      const factor=.8+.36*THREE.MathUtils.smoothstep(p.y,.07,1);
+      colors.set([stone.tint.r*factor,stone.tint.g*factor,stone.tint.b*factor],3*i);
+    }
+    o.geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));o.material.vertexColors=true;
+  });
+}
+
 function planting(group,plan,data,model){
   const r=seeded(188),batch=new Batch(group);
   const green=finish(new THREE.MeshLambertMaterial({}),'',true);
@@ -154,10 +176,20 @@ function planting(group,plan,data,model){
     }
   });
   const ball=(x,y,z,w,h,d,color)=>batch.add('Beetpflanzen und Blüten','ball',green,x,y,z,w,h,d,0,0,0,color);
+  const trim=seeded(1614);
   for(const g of data.graveAreas){
     const x=g.x+.42,z=-g.y,d=g.depth-.22;
     const key=Math.round((x+.675)*10)+':'+Math.round((z+d/2)*10);
     if(!beds.has(key))continue;
+    if(trim()<.37){
+      // Low box borders follow three sides of planted plots. Keep the stone
+      // itself visible and leave gaps between neighbouring gardens.
+      const tone=trim()<.4?0x53632b:0x344829;
+      const tuft=(u,v)=>ball(u,.128+trim()*.03,v,.222+trim()*.081,.231+trim()*.064,.20+trim()*.065,tone);
+      for(const sign of [-1,1])for(let n=0;n<9;n++)tuft(x-.62+n*.15,z+sign*d*.5);
+      for(let n=1;n<5;n++)tuft(x+.66,z+d*(n/5-.5));
+      plan.shadow(x,z,1.24,d*.91,.38);
+    }
     const blooms=[0xe8c5a5,0xc3acda,0xe5d9bb,0xac5255,0xb78da1][Math.floor(r()*5)];
     for(let j=0;j<7;j++){
       const u=x+(r()-.5)*1.04,v=z+(r()-.5)*d*.67,h=.13+.22*r();
@@ -211,6 +243,30 @@ function fitBranches(model,trees){
   });
 }
 
+function porchBranches(group){
+  const tree=porchTree,rand=seeded(tree.seed);
+  const wood=finish(new THREE.MeshLambertMaterial({color:'#695944'}),'bark',true);
+  const batch=new Batch(group);
+  function stem(a,b,d){
+    const v=b.clone().sub(a),c=a.clone().lerp(b,.5);
+    const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),v.clone().normalize());
+    const rot=new THREE.Euler().setFromQuaternion(q,'YXZ');
+    batch.add('Laubbaum an der Vorhalle','rod',wood,c.x,c.y,c.z,d,v.length+.018,d,rot.y,rot.x,rot.z);
+  }
+  const base=new THREE.Vector3(tree.x,0,-tree.y);
+  const fork=base.clone().add(new THREE.Vector3(-.14,2.52,.087));
+  stem(base,fork,.183);
+  for(let i=0;i<6;i++){
+    const angle=i*2.39,r=.5+rand()*.63;
+    const tip=base.clone().add(new THREE.Vector3(r*Math.cos(angle),6.32+rand()*.69,r*Math.sin(angle)));
+    const joint=fork.clone().lerp(tip,.48);
+    joint.x+=(rand()-.5)*.49;joint.z+=(rand()-.5)*.46;
+    stem(fork,joint,.067+rand()*.049);stem(joint,tip,.05);
+    stem(joint,tip.clone().add(new THREE.Vector3(.73*Math.cos(angle+1),-.48,.74*Math.sin(angle+1))),.032);
+  }
+  batch.build();
+}
+
 export class Vegetation{
   constructor(scene,data,model,low){
     this.group=new THREE.Group();this.group.name='Kirchhof und Kulturlandschaft';scene.add(this.group);
@@ -218,6 +274,9 @@ export class Vegetation{
     let grass;
     model.traverse(o=>{if(o.isMesh&&o.material.name.includes('Gras ·'))grass=o.material;});
     fitBranches(model,data.trees);
+    cemeteryStone(model,data);
+    porchBranches(this.group);
+    data={...data,trees:[...data.trees,porchTree]};
     const plan=createGrounds(this.group,data,grass,this.dusk,low);
     treeLines(this.group,plan);
     const shrubs=planting(this.group,plan,data,model);
@@ -227,7 +286,8 @@ export class Vegetation{
       shade(s,renderer);s.uniforms.leafTime=wind;
       s.vertexShader='uniform float leafTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
         float phase=instanceMatrix[3].x*.58+instanceMatrix[3].z*.69;
-        transformed.x+=sin(leafTime*.85+phase)*.031*(position.y+.5);
+        float gust=sin(leafTime*.74+phase*.47)*.044+sin(leafTime*1.81+phase)*.015;
+        transformed.x+=gust*(position.y+.63);
         transformed.z+=sin(leafTime*.56+phase)*.019;
       `);
     };
@@ -236,8 +296,8 @@ export class Vegetation{
     const lobes=trees.map(t=>{
       const r=seeded(t.seed*211);
       return Array.from({length:17},(_,j)=>{
-        const a=j*2.399+r()*.55,b=j/16*1.68-.86,w=Math.sqrt(1-b*b)*(.45+.28*r());
-        return [w*Math.cos(a),b*.8,w*Math.sin(a),.31+.14*r()];
+        const a=j*2.399+r()*.65,b=j/16*1.68-.86,w=Math.sqrt(1-b*b)*(.39+.38*r());
+        return [w*Math.cos(a)+b*.15*Math.sin(t.seed),b*.81,w*Math.sin(a)+.11*Math.cos(t.seed),.26+.21*r()];
       });
     });
     const varieties=[0xf1edc7,0xc8d4be,0xd3c495,0xafbd97,0xe4dbb8,0xbdddba];
@@ -251,7 +311,7 @@ export class Vegetation{
       const bound=Math.max(1,Math.hypot(x,y,z)),rad=t.radius/bound;
       const size=(.78+.61*r())*(bush?t.radius*.81:Math.min(1.09,t.radius*.39));
       const color=new THREE.Color(varieties[t.seed%varieties.length]).multiplyScalar((bush?.7:.89)*(.86+.33*y+.33*r()));
-      foliage.push([t.x+x*rad,t.crownZ+y*rad*(.74+.09*Math.sin(t.seed)),-t.y+z*rad,size,size*.94,r()*tau,(r()-.5)*2.12,(r()-.5)*2.3,color]);
+      foliage.push([t.x+x*rad,t.crownZ+y*rad*(.72+.165*Math.sin(t.seed)),-t.y+z*rad,size,size*.94,r()*tau,(r()-.5)*2.12,(r()-.5)*2.3,color]);
     }
     this.leafCount=foliage.length;
     this.leaves=scatter(this.group,new THREE.PlaneGeometry(),this.material,'Verzweigte Laubkronen',foliage,true);
@@ -265,6 +325,16 @@ export class Vegetation{
       blades.push([x,groundHeight(x,z)+h*.44,z,.18+r()*.22,h,r()*Math.PI,0,0,new THREE.Color().setScalar(.65+.37*r())]);
     }
     const gm=finish(new THREE.MeshLambertMaterial({map:grassTexture(),side:THREE.DoubleSide,alphaTest:.32}),'',true);
+    const grassShader=gm.onBeforeCompile;
+    gm.onBeforeCompile=(shader,renderer)=>{
+      grassShader(shader,renderer);shader.uniforms.grassTime=wind;
+      shader.vertexShader='uniform float grassTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        float wave=dot(instanceMatrix[3].xz,vec2(.73,.38));
+        float tip=pow(clamp(position.y+.5,0.,1.),2.);
+        transformed.x+=tip*(.081*sin(wave+grassTime*1.46)+.033*sin(wave*2.5+grassTime*2.11));
+      `);
+    };
+    gm.customProgramCacheKey=()=> 'olof:grass-wind';
     this.grassCount=blades.length;
     this.grass=scatter(this.group,new THREE.PlaneGeometry(),gm,'Gräser am Weg',blades,false);
   }

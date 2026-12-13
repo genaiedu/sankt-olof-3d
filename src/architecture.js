@@ -1,3 +1,4 @@
+import {buildCommunion} from './communion.js';
 import * as THREE from 'three';
 import {finish} from './surfaces.js';
 import {buildOrgan,buildFont,organBay} from './instruments.js';
@@ -138,11 +139,7 @@ export function detailChurch(model,photos=[]){
   buildOrgan(group,Batch);
   buildFont(group,Batch);
 
-  // Turned rails and panel frames follow the exported pew spacing.
-  for(const side of [-1,1]){
-    box(oak,10,1.025,1.35*side,.21,.07,1.64);
-    for(let i=0;i<8;i++)rod(gold,9.905,.56,side*(.66+i*.197),.027,.69,.027);
-  }
+  buildCommunion(group,batch);
   // Panelled ends of the pews facing the chancel. Leave both aisles
   // open and end the two outer rails inside the north and south walls.
   const inset=mat('#76816b','timber');

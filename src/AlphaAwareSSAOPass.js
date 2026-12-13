@@ -40,11 +40,16 @@ export class AlphaAwareSSAOPass extends SSAOPass {
     if (overrideMaterial !== this.normalMaterial) {
       return super._renderOverride(renderer, overrideMaterial, target, clearColor, clearAlpha);
     }
-    const originals = [], color = renderer.getClearColor(new Color());
+    const excluded = [], originals = [], color = renderer.getClearColor(new Color());
     const alpha = renderer.getClearAlpha(), autoClear = renderer.autoClear;
     const sceneOverride = this.scene.overrideMaterial;
     try {
       this.scene.traverse(object => {
+        if (object.userData.noOcclusion && object.visible) {
+          excluded.push(object);
+          object.visible = false;
+          return;
+        }
         if (!object.isMesh) return;
         originals.push([object, object.material]);
         object.material = Array.isArray(object.material)
@@ -58,6 +63,7 @@ export class AlphaAwareSSAOPass extends SSAOPass {
       renderer.clear();
       renderer.render(this.scene, this.camera);
     } finally {
+      for (const object of excluded) object.visible = true;
       for (const [object, material] of originals) object.material = material;
       this.scene.overrideMaterial = sceneOverride;
       renderer.autoClear = autoClear;

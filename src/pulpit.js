@@ -7,7 +7,7 @@ import {finish} from './surfaces.js';
 export const pulpitView={pos:[1.82,1.66,3.31],look:[6.71,3.01,4.27]};
 const X=6.76,Z=4.60,step=Math.PI/4,west=-2*step;
 const point=(a,u,y,d)=>new T.Vector3(X+Math.cos(a)*u+Math.sin(a)*d,y,Z-Math.sin(a)*u+Math.cos(a)*d);
-const paint=(color,metalness=0,roughness=.76)=>finish(new T.MeshStandardMaterial({color,roughness,metalness}));
+const paint=(color,metalness=0,roughness=.76)=>finish(new T.MeshStandardMaterial({color,roughness,metalness}),metalness>.45?'gilding':'');
 
 export function buildPulpit(parent,batch,photos=[]){
   const bone=paint('#e4dac4'),sage=paint('#849183'),ash=paint('#a8967b'),

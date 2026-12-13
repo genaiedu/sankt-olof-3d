@@ -77,6 +77,20 @@ const finishes={
     diffuseColor.rgb+=vec3(.13,.12,.10)*fleck;
     diffuseColor.rgb*=.54+.46*smoothstep(-.035,.25,vSite.y);
   `,
+  granite:stoneUV+`
+    float lichen=smoothstep(.125,.33,pat.g*.78+pat.r*.59+large*.41+pat.b*.31);
+    float damp=(1.-smoothstep(.01,.47,vSite.y+.21*pat.r));
+    diffuseColor.rgb*=.99+.46*pat.g+.42*pat.b+.26*large;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.19,.095),lichen*.42);
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.44,.55,.42),damp);
+  `,
+  gilding:stoneUV+`
+    float leaf=texture2D(uGrain,st*3.).g-.5;
+    diffuseColor.rgb*=1.+.11*leaf+.14*pat.r+.21*large;
+    vec3 reflected=reflect(normalize(vSite-cameraPosition),inverseTransformDirection(normalize(vNormal),viewMatrix));
+    float edgeLight=pow(abs(dot(reflected,normalize(vec3(.35,.25,.91)))),13.);
+    totalEmissiveRadiance+=vec3(.11,.069,.021)*edgeLight;
+  `,
   cloth:stoneUV+`
     diffuseColor.rgb*=.95+large*.14+pat.g*.28+pat.b*.16;
   `,
@@ -99,6 +113,22 @@ const finishes={
   `,
   brick:stoneUV+`
     diffuseColor.rgb*=vec3(.89,.80,.72)*(1.+.33*large+pat.g*.14);
+    // Signed distances from floor fragments to furniture and pier footprints.
+    vec2 p=vSite.xz;
+    float nearest=min(length(p-vec2(-4.,0.)),length(p-vec2(2.,0.)))-.59;
+    nearest=min(nearest,length(max(abs(p-vec2(.51,0.))-vec2(.696,.84),0.)));
+    nearest=min(nearest,length(max(abs(p-vec2(14.44,0.))-vec2(.62,1.115),0.)));
+    nearest=min(nearest,length(max(abs(p-vec2(11.62,0.))-vec2(.23,1.96),0.)));
+    nearest=min(nearest,length(max(abs(vec2(p.x,abs(p.y))-vec2(12.45,1.83))-vec2(.62,.194),0.)));
+    nearest=min(nearest,length(p-vec2(6.91,-2.27))-.31);
+    float row=clamp(floor((p.x+8.6)/1.32+.5),0.,9.);
+    bool organ=row<1.5&&p.y<0.;
+    if(row!=5.&&row!=6.&&!organ){
+      float dx=max(0.,abs(p.x+8.6-row*1.32)-.34);
+      float dz=max(0.,abs(abs(abs(p.y)-3.)-1.63)-1.10);
+      if(row!=7.||abs(p.y)>3.)nearest=min(nearest,length(vec2(dx,dz)));
+    }
+    diffuseColor.rgb*=1.-.41*exp(-max(0.,nearest)*7.5);
   `,
   glass:stoneUV+`
     float pane=texture2D(uGrain,floor(vec2(vSite.x+vSite.z,vSite.y)*2.5)*.117).r;
@@ -153,7 +183,7 @@ export function restoreMaterials(model,renderer){
       kind='clay';
       m.normalScale.set(.20,-.20);m.roughness=.92;
     }else if(name.includes('Naturstein')){
-      kind='rock';m.color.set(landscape?'#78756e':'#8c8172');
+      kind=landscape?'granite':'rock';m.color.set(landscape?'#78756e':'#8c8172');
     }else if(/Eichen|Bankfassung|Bankprofile/.test(name)){
       kind='timber';
       if(name.includes('Lamellen'))m.color.set('#956139');

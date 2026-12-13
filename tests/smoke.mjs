@@ -5,12 +5,20 @@ import {pointBlocked} from '../src/navigation.js';
 const json=async p=>JSON.parse(await readFile(new URL(p,import.meta.url),'utf8'));
 const raw=await json('../public/assets/collisions.json');
 const boxes=fittedCollisions(raw).map(b=>({min:{x:b.min[0],y:b.min[2],z:-b.max[1]},max:{x:b.max[0],y:b.max[2],z:-b.min[1]}}));
-// Open portals and the complete central route must remain traversable after Blender changes.
+// Open portals and both side routes around the rail must remain traversable after Blender changes.
 for(const [name,x,z] of [['Westportal',-10,0],['Südportal',-1,12],['Vorhallentür',-1,6],['Chorbogen',8,0],['Sakristeitür',16,-2.1]])assert.equal(pointBlocked(x,z,boxes),false,name);
-for(const [a,b] of [[[-13,0],[-9.3,0]],[[-9.3,0],[-9.3,3]],[[-9.3,3],[6,3]],[[6,3],[6,0]],[[6,0],[13.5,0]],[[-1,13.5],[-1,3]]]){
+const route=points=>points.slice(1).map((b,i)=>[points[i],b]);
+const routes=[
+  ...route([[-13,0],[-9.3,0],[-9.3,3],[6,3],[6,0],[10,0]]),
+  ...route([[-1,13.5],[-1,3]]),
+  ...[-1,1].flatMap(s=>route([[10,0],[10,s*2.35],[13.46,s*2.35],[13.46,0],[12.64,0]])),
+  ...route([[13.46,-2.35],[13.46,-2.41],[15.36,-2.41],[15.36,-2.1],[16.4,-2.1]])
+];
+for(const [a,b] of routes){
   const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.08);
   for(let i=0;i<=n;i++){const x=a[0]+(b[0]-a[0])*i/n,z=a[1]+(b[1]-a[1])*i/n;assert.equal(pointBlocked(x,z,boxes),false,`Durchgehende Portalroute bei ${x},${z}`);}
 }
+assert(pointBlocked(11.81,0,boxes),'The new rail is solid');
 assert.equal(pointBlocked(-10,2.8,boxes),true,'Altes seitlich versetztes Westportal ist nun eine geschlossene Wand');
 assert.equal(pointBlocked(-7,6,boxes),true,'Rücksprungwand ist keine offene frühere Vorhallentür');
 for(const [name,x,z] of [['Nordwand',5,-6],['Westwand',-10,-3],['Mittelpfeiler',-4,0],['Altar',14.45,0],['Banklehne',-8.87,4.6]])assert.equal(pointBlocked(x,z,boxes),true,name);

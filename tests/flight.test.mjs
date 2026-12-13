@@ -1,3 +1,5 @@
+import {porchTree} from '../src/porch-tree.js';
+import {matches} from '../src/matches.js';
 import {fittedCollisions} from '../src/fittings.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,6 +37,7 @@ test('exactly 24 hours pass during both flights, ending at 05:00 the next day',(
 
 test('both complete flight curves keep clear of tree crowns including projecting leaves',async()=>{
   const {trees}=JSON.parse(await readFile(new URL('../public/assets/landscape.json',import.meta.url),'utf8'));
+  trees.push(porchTree);
   // Leaves extend beyond the crown's sampling ellipsoid. Add two metres for
   // the leaf cards, wind, and a visible camera clearance; inspect the spline.
   for(let t=0;t<=FLIGHT_DURATION;t+=.025){
@@ -81,6 +84,7 @@ test('camera velocity remains continuous at every waypoint',async()=>{
 
 test('mobile aerial framing clears all crowns, including intermediate aspect ratios',async()=>{
   const {trees}=JSON.parse(await readFile(new URL('../public/assets/landscape.json',import.meta.url),'utf8'));
+  trees.push(porchTree);
   for(let t=0;t<=360;t+=.025){
     const wide=sampleFlight(t).position,phone=sampleFlight(t,.4).position;
     if(wide.equals(phone))continue;
@@ -390,4 +394,52 @@ test('a blocked score starts at the current shot, follows pauses and ends with t
   score.toggle();await Promise.resolve();assert.equal(audio.currentTime,84);
   score.sync(FLIGHT_DURATION,true);assert.equal(audio.paused,true);
   score.sync(0,true);await Promise.resolve();assert.equal(audio.currentTime,0);
+});
+
+test('five registered photographs share the lens and keep a fixed centre through each dissolve',async()=>{
+  const {Vector3}=await import('three');
+  assert.equal(matches.length,5);
+  for(const shot of matches){
+    const file=await readFile(new URL('../public/assets/'+shot.file,import.meta.url));
+    assert(file.length>10_000);
+    const centre=FLIGHT_STOPS.slice(0,shot.leg).reduce((n,s)=>n+s.seconds,0)+(shot.leg===0?3.5:0);
+    for(const aspect of [21/9,16/9,4/3,1,9/16,.4]){
+      let last=0;
+      for(let j=-210;j<=210;j++){
+        const frame=sampleFlight(centre+j*.01,aspect);
+        const {lens,mix,weight}=frame.comparison;
+        assert(Math.abs(mix-last)<.012);
+        if(!j)assert.equal(mix,1);
+        if(Math.abs(j)===210)assert.equal(mix,0);
+        last=mix;
+        if(!mix)continue;
+        assert.equal(weight,1);
+        assert(frame.position.distanceTo(new Vector3(...shot.camera))<1e-6);
+        assert(frame.look.sub(frame.position).angleTo(new Vector3(...shot.aim).sub(frame.position))<1e-6);
+        assert(Math.min(lens.x,1-lens.x)*lens.width>=.5);
+        assert(Math.min(lens.y,1-lens.y)*lens.height>=.5);
+        const [w,h,,,focal]=shot.lens;
+        assert(Math.abs(lens.width*aspect/lens.height-w/h)<1e-6);
+        assert(Math.abs(2*focal*Math.tan(lens.fov*Math.PI/360)-h/lens.height)<1e-6);
+      }
+    }
+  }
+});
+
+test('titles cover the new holds and the transition to the Trinity altar',async()=>{
+  const {PerspectiveCamera,Vector3}=await import('three');
+  const cam=new PerspectiveCamera(58,16/9,.09,1800);
+  for(const [name,point,minTime] of [['Der Taufstein',[6.91,1,-2.27],4],['Der Flügelaltar',[15,2.77,0],7],['Der Trinitätsaltar',[1.04,2.85,0],4]]){
+    let shown=0,miss=0;
+    for(let i=0;i<3600;i++){
+      const t=i*.1,frame=sampleFlight(t),caption=flightCaption(frame.leg,t);
+      if(caption.title!==name||caption.opacity<.5)continue;
+      cam.position.copy(frame.position);cam.lookAt(frame.look);cam.updateMatrixWorld();
+      const p=new Vector3(...point).project(cam);
+      if(Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z))<=1)shown+=.1;
+      else miss+=.1;
+    }
+    assert(shown>=minTime,name+' held in frame for '+shown);
+    assert(miss<.65,name+' outside while titled for '+miss);
+  }
 });

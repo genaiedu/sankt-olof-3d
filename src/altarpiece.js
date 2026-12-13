@@ -7,7 +7,7 @@ import {finish} from './surfaces.js';
 // front views. Depths, the angle of the open wings and profiles are estimates.
 const oakFace=15.072,base=1.94,top=3.55,half=1.225;
 const wood=(color)=>finish(new T.MeshStandardMaterial({color,roughness:.72}),'timber');
-const brass=(color)=>finish(new T.MeshStandardMaterial({color,roughness:.44,metalness:.53}),'');
+const brass=(color)=>finish(new T.MeshStandardMaterial({color,roughness:.335,metalness:.65}),'gilding');
 const linen=(color)=>finish(new T.MeshStandardMaterial({color,roughness:.93}),'cloth');
 const mesh=(parent,name,geo,mat)=>{
   const o=new T.Mesh(geo,mat);
@@ -207,7 +207,7 @@ export function buildTriptych(group,batch,texture){
   const xMark=front(0,.29,.011)[0];
   box(gilt,xMark,.945,0,.011,.113,.011);
   box(gilt,xMark,.963,0,.011,.011,.073);
-  // Two turned brass candlesticks and unlit wax tapers, as in the chancel view.
+  // Two turned brass candlesticks and wax tapers, as in the chancel view.
   for(const z of [-.812,.812]){
     for(const [y,r,h] of [[1.354,.094,.026],[1.379,.077,.024],[1.404,.05,.03],[1.51,.018,.19],[1.602,.046,.026],[1.627,.07,.024],[1.655,.034,.045]])
       rod(baseMetal,14.325,y,z,r,h);

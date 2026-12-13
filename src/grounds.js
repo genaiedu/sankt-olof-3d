@@ -19,6 +19,7 @@ export function groundHeight(x,z){
   const edge=Math.max(Math.abs(x-1)-37,Math.abs(z)-34);
   const a=THREE.MathUtils.smoothstep(edge,6,104),b=THREE.MathUtils.smoothstep(edge,58,208);
   return -.003-.56*THREE.MathUtils.smoothstep(edge,1,13)
+    +THREE.MathUtils.smoothstep(edge,2,14)*(.185*Math.sin(.31*x+.17*z)*Math.cos(.21*z)+.115*Math.sin(.35*z-.12*x))
     +a*(1.9*Math.sin(x*.042+.9)*Math.cos(z*.034)+1.4*Math.sin(z*.067))
     +b*(8+5*Math.sin(x*.028+z*.016)+4*Math.cos(x*.019-z*.033));
 }
@@ -62,8 +63,18 @@ function yardPlan(data,low){
     for(const [w,...points] of [[2.10,...loop],...paths])
       track(path.c,points,w+extra,color,w>2||points.length>2);
   }
-  const distant=mask(768,320,'white');
+  // A gravel apron at the service gate and narrow access tracks at farms.
+  // Keep the apron outside the wall and the churchyard walks on the same mask.
+  track(path.c,[[40,-9.6],[47,-9.6],[51,-9.4]],4.9,'#ddd');
+  track(path.c,[[42,-13],[45,-14],[50,-14]],4.6,'#ddd');
+  const distant=mask(1024,320,'white'),access=mask(1024,320,'black');
   for(const [x,z,w,d,angle] of farms){
+    const nx=Math.abs(x+48)<Math.abs(x-54.5)?-48-1.8*Math.sin(.038*z):54.5+2*Math.sin(.037*z);
+    const nz=Math.abs(z+45)<Math.abs(z-46.5)?-45-2.6*Math.sin(.027*x):46.5+1.6*Math.sin(.052*x);
+    const endpoint=Math.abs(x-nx)<Math.abs(z-nz)?[nx,z]:[x,nz];
+    track(access.c,[[x,z],[(endpoint[0]+x)*.5+2,(endpoint[1]+z)*.5-2],endpoint],2.65,'#dedede');
+    access.c.save();access.c.translate(x,z);access.c.rotate(-angle);
+    access.c.fillStyle='#ccc';access.c.fillRect(-w/2-1,-d/2-1.9,w+2,d+4.4);access.c.restore();
     distant.c.save();distant.c.translate(x,z);distant.c.rotate(-angle);
     shade(distant.c,0,0,w*.94,d,.83);
     distant.c.fillStyle='rgba(0,0,0,.43)';
@@ -89,7 +100,7 @@ function yardPlan(data,low){
   for(const [x,z,w,h] of [[-36,0,.68,68],[38,0,.68,68],[1,-34,74,.68],[1,34,74,.68]]){
     for(let i=1;i<10;i++){c.fillStyle='rgba(0,0,0,.067)';c.fillRect(x-w/2-i*.06,z-h/2-i*.06,w+i*.12,h+i*.12);}
   }
-  return {path:path.map,ambient:ao.map,distant:distant.map,isPath,
+  return {path:path.map,access:access.map,ambient:ao.map,distant:distant.map,isPath,
     grove:(x,z,w,d)=>shade(distant.c,x,z,w,d,.56),shadow:(x,z,w,d,a)=>shade(c,x,z,w,d,a)};
 }
 
@@ -107,9 +118,13 @@ const soil=`
   float grassVar=clamp(.44+mottling.r*.8+mottling.g*.58+broad.r*.5,0.,1.);
   vec3 grass=mix(vec3(.051,.080,.023),vec3(.20,.224,.069),grassVar);
   float stripes=sin(p.x*.62+p.y*1.76+.15*mottling.g);
+  float patches=smoothstep(.04,.43,mottling.g+broad.r*.65+fine.r*.09);
+  grass=mix(grass,vec3(.269,.225,.092),patches*.48);
+  grass*=mix(vec3(1.),vec3(.78,1.08,.94),smoothstep(.15,.43,broad.b+mottling.r*.6));
   grass*=.76+.32*diffuseColor.g+.044*stripes+fine.g*.24+fine.b*.19;
   // A road north and west of the wall and patchwork farmland beyond it.
-  float road=min(abs(p.y+45.+2.6*sin(.027*p.x)),abs(p.x+48.+1.8*sin(.038*p.y)));
+  float north=abs(p.y+45.+2.6*sin(.027*p.x)),westRoad=abs(p.x+48.+1.8*sin(.038*p.y));
+  float road=min(north,westRoad);
   road=min(road,1.52*min(abs(p.x-54.5-2.*sin(.037*p.y)),abs(p.y-46.5-1.6*sin(.052*p.x))));
   vec2 field=mat2(.91,.412,-.412,.91)*p;
   float cropType=texture2D(uGrain,(floor(field/vec2(65.,42.))+.5)/8.).r;
@@ -118,7 +133,20 @@ const soil=`
   float verge=1.-smoothstep(2.9,3.65,road+.26*fine.g);
   vec3 gravel=vec3(.425,.353,.262)*(1.+mottling.g*.23+fine.r*.22+fine.g*.62+fine.b*.63);
   gravel*=1.-.25*smoothstep(.35,.47,fine.b+.4*fine.g);
-  grass=mix(grass,vec3(.118,.116,.103)*(1.+.42*fine.g+.25*mottling.g),verge);
+  float accessPath=texture2D(uDrive,(p+fine.rg*.26)/320.+.5).r;
+  grass=mix(grass,gravel*.69,accessPath);
+  float ruts=1.-smoothstep(.07,.38,abs(abs(road-1.38)-.71));
+  float shoulder=smoothstep(2.48,3.24,road+fine.g*.25);
+  vec3 asphalt=mix(vec3(.091,.094,.093),gravel*.57,shoulder);
+  asphalt*=1.+.42*fine.g+.24*mottling.g-.106*ruts;
+  float stripe=1.-smoothstep(.041,.107+fwidth(p.x),north);
+  float dash=1.-smoothstep(2.45,2.63,mod(p.x+1000.,6.));
+  asphalt+=vec3(.34)*stripe*dash*step(4.,westRoad)*smoothstep(-52.,-28.,p.x)*smoothstep(-56.,-37.,-p.x);
+  grass=mix(grass,asphalt,verge);
+  // Fine grit, worn centres and broken grassy shoulders of the footpaths.
+  float grit=texture2D(uGrain,p*.93).b;
+  gravel*=.89+.19*grit+.065*smoothstep(.63,1.,path);
+  grass*=1.-.14*smoothstep(.06,.32,path)*(1.-smoothstep(.35,.68,path));
   grass=mix(grass,gravel,smoothstep(.05,.96,path+fine.b*.12));
   vec2 west=(p+vec2(10.2,0.))*vec2(.79,.95),south=(p+vec2(1.,-12.18))*vec2(1.,.86);
   float entry=exp(-dot(west,west))+exp(-dot(south,south));
@@ -128,7 +156,7 @@ const soil=`
 `;
 
 function terrain(group,plan,grass,dusk){
-  const geom=new THREE.PlaneGeometry(1,1,150,150);geom.rotateX(-Math.PI/2);
+  const geom=new THREE.PlaneGeometry(1,1,196,196);geom.rotateX(-Math.PI/2);
   const p=geom.attributes.position;
   const expand=v=>Math.sign(v)*(Math.abs(v)*124+640*Math.pow(Math.abs(v)*2,4.4));
   for(let i=0;i<p.count;i++){
@@ -138,7 +166,7 @@ function terrain(group,plan,grass,dusk){
   geom.computeVertexNormals();
   const mat=new THREE.MeshStandardMaterial({map:grass.map,normalMap:grass.normalMap,roughness:1});
   mat.normalScale.set(.27,-.27);
-  const mesh=new THREE.Mesh(geom,finish(mat,'grounds',true,{uPath:{value:plan.path},uContact:{value:plan.ambient},uDusk:dusk,uGrove:{value:plan.distant}},soil));
+  const mesh=new THREE.Mesh(geom,finish(mat,'grounds',true,{uPath:{value:plan.path},uContact:{value:plan.ambient},uDrive:{value:plan.access},uDusk:dusk,uGrove:{value:plan.distant}},soil));
   mesh.name='Kirchhof, Kies, Landstraße und Felder';mesh.receiveShadow=true;group.add(mesh);
 }
 

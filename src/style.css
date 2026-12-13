@@ -147,3 +147,9 @@ html:has(body.tour-view)::-webkit-scrollbar{display:none}
   opacity:0;pointer-events:none
 }
 .stage.detail-clear .stage-top #flight-sources{pointer-events:none}
+
+/* Registered source frame, cropped through the same gate as the live lens. */
+.match-frame{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.match-frame img{position:absolute;left:50%;top:50%;max-width:none;max-height:none;display:block}
+.match-credit{position:absolute;bottom:calc(100% + .82em);left:.09em;font:500 clamp(11px,1vw,15px)/1.4 Fira,sans-serif;letter-spacing:.105em;text-transform:uppercase;color:#fff0d6}
+@media (max-width:560px){.match-credit{letter-spacing:.045em;font-size:10px}}
