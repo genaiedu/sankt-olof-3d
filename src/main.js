@@ -1,4 +1,7 @@
 import {sanctuaryLight} from './sanctuary-light.js';
+import {startOptions} from './start.js';
+import {filmWeather} from './film-weather.js';
+import {seasonalDisplay} from './festive.js';
 import {comparisonLayer} from './matches.js';
 import './style.css';
 import * as THREE from 'three';
@@ -25,8 +28,8 @@ import { buildPortals } from './portals.js';
 import { detailChurch } from './architecture.js';
 import { fittedCollisions } from './fittings.js';
 import { Vegetation } from './vegetation.js';
-import { clockText, nextDate, solarEvents, steeringStep } from './daylight.js';
-import { sampleFlight, flightCaption, flightClock, FLIGHT_DURATION } from './flight.js';
+import { clockText, nextDate, localInstant, localDate, localMinutes, solarEvents, steeringStep } from './daylight.js';
+import { flightRoute, flightCaption, filmInstant, FLIGHT_DURATION } from './flight.js';
 import { photoFilm } from './photo-film.js';
 import { createScore } from './score.js';
 import { setupPhotos } from './photos.js';
@@ -40,18 +43,16 @@ const query=new URLSearchParams(location.search);
 const cinema=query.get('kino')==='1';
 $('flight-caption').hidden=query.get('titel')==='0';
 const saved = (() => { try { return JSON.parse(localStorage.getItem('sankt-olof-view') || '{}'); } catch { return {}; } })();
-const prefs = { palette: 'graphite', theme: 'light', quality: 'auto', date:'2026-05-10', time:saved.light==='warm'?1050:840, ...saved };
-if(cinema)prefs.date='2026-05-10';
+const prefs = { palette:'graphite',theme:'light',quality:'auto',...saved,...swedishNow() };
 const valid = { palette: ['graphite','atelier','slate','plum','bordeaux'], theme: ['light','dark'], quality: ['auto','high','low'] };
 for (const k of Object.keys(valid)) if (!valid[k].includes(prefs[k])) prefs[k] = valid[k][0];
-if(!/^20\d\d-\d\d-\d\d$/.test(prefs.date)||!Number.isFinite(Date.parse(prefs.date)))prefs.date='2026-05-10';
-if(!Number.isFinite(prefs.time))prefs.time=840;prefs.time=THREE.MathUtils.clamp(prefs.time,0,1439);delete prefs.flare;
+delete prefs.flare;
 delete prefs.softness;
 const SOFTNESS_PX=.55;
 function savePrefs() { if(cinema)return;try { localStorage.setItem('sankt-olof-view',JSON.stringify(prefs)); } catch {} }
 function applyReading() { root.dataset.palette=prefs.palette;root.dataset.theme=prefs.theme; }
 applyReading();
-for (const d of document.querySelectorAll('dialog')) {
+for (const d of document.querySelectorAll('dialog:not(#film-dialog)')) {
   d.querySelector('.close').addEventListener('click', () => d.close());
   d.addEventListener('click', (e) => { if (e.target === d) { const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close(); } });
   d.addEventListener('close', () => {clearInput();clock?.getDelta();syncMusic();});
@@ -77,7 +78,8 @@ let portals,panes,weather,precip;
 let renderer,scene,camera,controls,model,sun,hemi,pmrem,clock,composer,ao,bloom,soften,atmosphere,vegetation;
 let ready=false,mode='orbit',place='overview',yaw=0,pitch=0,indoors=false,frameCount=0,lastStats=0;
 let playing=false,skyMinute=-1,turnVelocity=0,timeElapsed=0,interiorBlend=0;
-let flightTime=0,flightPaused=true,flightStartDate=prefs.date;
+let flightTime=0,flightPaused=true,filmStart,filmDate,filmMinute;
+let route=flightRoute(),display,firstFrame=true;
 const keys=new Set();const pressedMoves=new Set();const windowLights=[],nightLights=[];let colliders=[];
 let interiorFX;
 let stillFilm=null,showComparison,match=null;
@@ -156,10 +158,15 @@ function applyQuality() {
 }
 function applyLight() {
   if(!atmosphere)return;
-  const {date,time}=weather?.live?swedishNow():prefs;
+  const {date,time}=weather?.live&&mode!=='flight'?swedishNow():prefs;
+  const instant=mode==='flight'?filmMinute:localInstant(date,time);
+  const occasion=display?.(mode==='flight'?filmDate:date)||'';
+  weather?.at(instant,date,occasion);
+  viewport.dataset.festival=occasion;
+  viewport.dataset.date=date;
   const month=Number(date.slice(5,7));
-  surfaceWeather.uWinter.value=weather?.live?[1,1,.8,.42,0,0,0,0,.05,.38,.84,1][month-1]:0;
-  const values=atmosphere.setTime(date,time);skyMinute=Math.floor(time);
+  surfaceWeather.uWinter.value=[1,1,.8,.42,0,0,0,0,.05,.38,.84,1][month-1];
+  const values=atmosphere.setTime(date,time,instant);skyMinute=Math.floor(time);
   if(panes)panes.uniforms.daylight.value=atmosphere.day;
   $('clock-label').textContent=clockText(time);$('clock-input').value=clockText(time);$('time').value=Math.floor(time);$('date').value=date;
   const events=solarEvents(date);$('sun-events').textContent=`Aufgang ${clockText(events.sunrise)} · Untergang ${clockText(events.sunset)} · Ortszeit Sankt Olof`;
@@ -194,7 +201,7 @@ function insideBuilding(p) {
   return (p.x>-10.2&&p.x<8.3&&Math.abs(p.z)<6.3)||(p.x>=8&&p.x<21.3&&Math.abs(p.z)<3.3)||(p.x>-4.3&&p.x<2.3&&p.z>=6&&p.z<12.4);
 }
 function blocked(x,z) {
-  return pointBlocked(x,z,colliders)||portals.blocks(x,z);
+  return pointBlocked(x,z,colliders)||portals.blocks(x,z)||display?.blocks(x,z);
 }
 function setLook(look) {camera.lookAt(...look);yaw=camera.rotation.y;pitch=camera.rotation.x;}
 function frameLens(){
@@ -235,17 +242,27 @@ function setMode(next) {
 function updateFlight(dt){
   if(movieRunning())flightTime=Math.min(flightTime+dt,FLIGHT_DURATION);
   syncMusic();
+  const instant=filmInstant(filmStart,flightTime);
+  if(!filmMinute||Math.floor(+filmMinute/60000)!==Math.floor(+instant/60000)){
+    filmMinute=new Date(Math.floor(+instant/60000)*60000);
+    prefs.date=localDate(instant);
+    prefs.time=localMinutes(instant);
+    if(stillFilm){
+      viewport.dataset.date=prefs.date;
+      viewport.dataset.clock=clockText(prefs.time);
+    }else applyLight();
+  }
   let caption;
   if(stillFilm){
     caption=stillFilm(flightTime);
     $('view-label').textContent='Fotofilm · 3D auf diesem Gerät nicht verfügbar';
   }else{
-    const frame=sampleFlight(flightTime,camera.aspect);camera.position.copy(frame.position);setLook(frame.look.toArray());
+    const frame=route(flightTime,camera.aspect);camera.position.copy(frame.position);setLook(frame.look.toArray());
     portals.flight(flightTime);
-    match=weather.original?frame.comparison:null;showComparison?.(match);
-    const clockFrame=flightClock(flightStartDate,flightTime);prefs.time=clockFrame.time;const dateChanged=prefs.date!==clockFrame.date;prefs.date=clockFrame.date;if(!weather.live&&(dateChanged||Math.floor(prefs.time)!==skyMinute))applyLight();
+    match=frame.comparison;showComparison?.(match);
+
     $('view-label').textContent=`Rundflug ${frame.flight} von 2 · Sankt Olof`;
-    caption=flightCaption(frame.leg,flightTime,weather.live,weather.state.cover);
+    caption=flightCaption(frame.leg,flightTime,true,weather.state.cover);
     const inside=insideBuilding(camera.position)&&camera.position.y<7.5;if(inside!==indoors)setInteriorLighting(inside);
     viewport.dataset.flightLeg=String(frame.leg);viewport.dataset.flightNumber=String(frame.flight);
   }
@@ -258,8 +275,11 @@ function updateFlight(dt){
   if(flightTime>=FLIGHT_DURATION&&!flightPaused)finishFlight();
 }
 function startFlight(paused=false,offset=0){
-  if(!ready)return;prepareScore();delete viewport.dataset.flightComplete;flightStartDate=prefs.date;prefs.time=300;applyLight();flightTime=offset;flightPaused=paused;setMode('flight');$('view-label').textContent='Rundflug 1 von 2 · Sankt Olof';$('time-speed').value=String(1440/FLIGHT_DURATION);
-  if(paused)pauseTime();else startTime();updateFlight(0);updateMap();
+  if(!ready)return;
+  prepareScore();delete viewport.dataset.flightComplete;
+  firstFrame=true;filmMinute=null;flightTime=offset;clock.getDelta();
+  flightPaused=paused;setMode('flight');$('view-label').textContent='Rundflug 1 von 2 · Sankt Olof';$('time-speed').value=String(1440/FLIGHT_DURATION);
+  if(paused)pauseTime();else startTime();updateFlight(0);weather?.tick(0,true);updateMap();
 }
 function finishFlight(){
   flightPaused=true;
@@ -271,7 +291,7 @@ function finishFlight(){
   }
   place='walk';setMode('walk');document.body.classList.add('explore-view');$('view-label').textContent='Dein eigener Weg · am Westportal';$('free-intro').hidden=false;$('help').textContent='↑ / ↓ gehen · ← / → drehen';viewport.dataset.flightComplete='true';viewport.dataset.flightPaused='true';viewport.focus({preventScroll:true});savePrefs();updateMap();
 }
-$('flight').onclick=()=>{if(mode!=='flight'||flightTime>=FLIGHT_DURATION){startFlight();return;}flightPaused=!flightPaused;syncMusic();showControls();if(flightPaused)pauseTime();else startTime();$('flight').textContent=flightPaused?'Flug fortsetzen':'Flug pausieren';$('flight').setAttribute('aria-pressed',String(!flightPaused));};
+$('flight').onclick=()=>{if(mode!=='flight'||flightTime>=FLIGHT_DURATION){startFlight();return;}clock?.getDelta();flightPaused=!flightPaused;syncMusic();showControls();if(flightPaused)pauseTime();else startTime();$('flight').textContent=flightPaused?'Flug fortsetzen':'Flug pausieren';$('flight').setAttribute('aria-pressed',String(!flightPaused));};
 $('explore').onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();goTo('overview');};
 function goTo(key) {
   if(!ready)return;
@@ -385,7 +405,7 @@ function stepWalk(dt) {
 }
 function loop(){
   requestAnimationFrame(loop);if(!renderer||document.hidden||!sceneVisible)return;
-  const delta=clock.getDelta(),elapsed=mode==='flight'&&frameCount>0?delta:Math.min(delta,.25),dt=Math.min(elapsed,.05);
+  const delta=clock.getDelta(),elapsed=mode==='flight'?delta:Math.min(delta,.25),dt=Math.min(elapsed,.05);
   if(playing&&mode!=='flight'&&ready&&!weather.live&&!document.querySelector('dialog[open]')){
     prefs.time+=elapsed*Number($('time-speed').value);timeElapsed+=elapsed;
     if(prefs.time>=1440){prefs.time-=1440;prefs.date=nextDate(prefs.date);}
@@ -396,10 +416,10 @@ function loop(){
   if(ready){
     const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
     const motion=reduced||(flightPaused&&mode==='flight')?0:dt;
-    if(weather.tick(elapsed,reduced))applyLight();
+    if(weather.tick(elapsed,reduced)&&mode!=='flight')applyLight();
     const conditions=weather.state;
     surfaceWeather.uSnow.value=conditions.cover;surfaceWeather.uWet.value=conditions.rain;
-    if(!weather.live)surfaceWeather.uWinter.value=conditions.cover;
+
     panes.uniforms.wind.value.set(conditions.windX,conditions.windZ);
     panes.uniforms.wet.value=conditions.rain;panes.uniforms.elapsed.value+=motion;
     atmosphere.applyWeather(conditions,motion);
@@ -409,7 +429,10 @@ function loop(){
     vegetation.tick(motion,atmosphere.day,Math.hypot(conditions.windX,conditions.windZ));
     precip(motion,conditions,atmosphere.day,!ao.enabled);
   }
-  if(composer)composer.render();else renderer.render(scene,camera);frameCount++;
+  if(composer)composer.render();else renderer.render(scene,camera);
+  // Shader compilation must not skip the opening comparison on a slow GPU.
+  if(firstFrame){clock.getDelta();firstFrame=false;}
+  frameCount++;
   if(performance.now()-lastStats>1600){viewport.dataset.fps=(frameCount*1000/(performance.now()-lastStats)).toFixed(1);frameCount=0;$('status').textContent=ready?(mode==='walk'?(indoors?'Im Kirchenraum':'Auf dem Kirchhof'):'Modell bereit'):'Modell lädt';lastStats=performance.now();}
 }
 function startStillFilm(){
@@ -434,23 +457,12 @@ async function init(){
   try{
     const canvas=document.createElement('canvas');
     const context=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
-    if(!context){
-      if(Object.hasOwn(stations,query.get('blick'))&&!cinema){
-        fail('Diese 3D-Ansicht benötigt WebGL 2. Alternativ kannst du die Kirche im Fotofilm ansehen.');
-        const link=document.createElement('a');
-        link.href='./';link.textContent='Zum Fotofilm';link.className='text-link';
-        $('load-text').after(link,document.createElement('br'));
-        return;
-      }
-      return startStillFilm();
-    }
-    // Fetch in parallel with local geometry, before the first shader compilation.
-    weather=weatherPanel(cinema?'film':query.get('wetter'),live=>{
-      if(!ready)return;
-      if(live&&mode!=='flight'&&playing)pauseTime();
-      applyLight();showControls();
-    });
-    if(!weather.original&&!weather.live&&query.has('blick'))prefs.time=780;
+    const options=await startOptions(query,stations,!!context);
+    filmStart=options.start;filmDate=localDate(filmStart);
+    prefs.date=filmDate;prefs.time=localMinutes(filmStart);
+    if(!context)return startStillFilm();
+    const weatherPromise=filmWeather(options);
+    const comparisonPromise=options.photos?comparisonLayer(viewport,asset,$('flight-caption')):null;
     renderer=new THREE.WebGLRenderer({canvas,context,antialias:true,alpha:false,powerPreference:'high-performance'});
     renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     viewport.append(renderer.domElement);renderer.domElement.setAttribute('aria-hidden','true');
@@ -472,7 +484,6 @@ async function init(){
 
     const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);pmrem=new THREE.PMREMGenerator(renderer);
     const environmentPromise=new HDRLoader().loadAsync(asset('textures/daylight.hdr')).then(hdr=>{const env=pmrem.fromEquirectangular(hdr);scene.environment=env.texture;hdr.dispose();pmrem.dispose();}).catch(()=>{ /* Hemisphere and local lights remain a usable fallback. */ });
-    if(query.get('vergleich')!=='0')showComparison=comparisonLayer(viewport,asset,$('flight-caption'));
     const landscapePromise=fetch(asset('landscape.json')).then(r=>{if(!r.ok)throw Error('Landschaftsdaten fehlen');return r.json();});
     const collisionPromise=fetch(asset('collisions.json')).then(r=>{if(!r.ok)throw Error('Kollisionsdaten fehlen');return r.json();}).then(rows=>{colliders=fittedCollisions(rows).map(b=>new THREE.Box3(new THREE.Vector3(b.min[0],b.min[2],-b.max[1]),new THREE.Vector3(b.max[0],b.max[2],-b.min[1])));});
     // Local details of the altars and pulpit are independent of the optional external gallery.
@@ -486,7 +497,16 @@ async function init(){
       }catch{ return null; }
     }));
     const churchPromise=loader.loadAsync(asset('sankt-olof.glb'),e=>{if(e.total){const v=Math.min(90,Math.round(e.loaded/e.total*90));$('progress').value=v;$('load-text').textContent=`Gebäude und Materialien laden … ${v} %`;}});
-    const [gltf,landscape,photos]=await Promise.all([churchPromise,landscapePromise,photoMaps,collisionPromise,environmentPromise]);
+    const [gltf,landscape,photos,film,comparisons]=await Promise.all([
+      churchPromise,landscapePromise,photoMaps,weatherPromise,comparisonPromise,collisionPromise,environmentPromise
+    ]);
+    route=flightRoute(comparisons?.visible);
+    showComparison=comparisons?.show;
+    weather=weatherPanel(film,filmStart,live=>{
+      if(!ready)return;
+      if(live&&mode!=='flight'&&playing)pauseTime();
+      applyLight();showControls();
+    });
     model=gltf.scene;
     restoreMaterials(model,renderer);
     const details=detailChurch(model,photos);
@@ -503,15 +523,16 @@ async function init(){
     vegetation=new Vegetation(scene,landscape,model,lowQuality());
     vegetation.setQuality(lowQuality());
     precip=precipitation(scene);
+    display=seasonalDisplay(scene);
     weather.tick(0,true);
     applyLight();
     clock.start();
     ready=true;$('walk').disabled=false;$('flight').disabled=false;$('progress').value=100;$('loading').hidden=true;
-    const view=query.get('blick');
+    const view=options.view;
     if(!cinema&&Object.hasOwn(stations,view))goTo(view);
     else {
       const offset=Number(query.get('t'));
-      startFlight(false,Number.isFinite(offset)&&offset>0&&offset<FLIGHT_DURATION?offset:0);
+      startFlight(matchMedia('(prefers-reduced-motion:reduce)').matches,Number.isFinite(offset)&&offset>0&&offset<FLIGHT_DURATION?offset:0);
       if(flightTime>0)interiorBlend=Number(indoors);
       stage.classList.add('unobstructed');
       automaticScreen();

@@ -1,3 +1,4 @@
+import {typicalDay} from './film-weather.js';
 import {presets,weatherFeed} from './weather.js';
 import {localMinutes,clockText} from './daylight.js';
 
@@ -10,22 +11,23 @@ const icons={
   schnee:['Schnee','<path d="M12 1v22M2.5 6.5l19 11m0-11-19 11M9 3l3 3 3-3M9 21l3-3 3 3M3 10l4-1-1-4m15 9-4 1 1 4M3 14l4 1-1 4m15-9-4-1 1-4"/>']
 };
 const number=new Intl.NumberFormat('de-DE',{maximumFractionDigits:1});
-export function weatherPanel(initial,onChange){
+export function weatherPanel(film,start,onChange){
   const $=id=>document.getElementById(id);
   const controls=$('time-controls'),status=$('weather-status'),liveButton=$('local-weather');
   const buttons=[];
   const state={...presets.film};
+  let filmSample=film.sample(start),fallbackDate,calendarSample;
   let mode='film',target=presets.film,nextMinute=0,nextCheck=0;
   for(const [key,[text,shape]] of Object.entries(icons)){
     const b=document.createElement('button');
     b.type='button';b.dataset.weather=key;
     b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+shape+'</svg>'+text;
-    if(key==='film')b.title='Ursprünglicher Film mit Fotoübergängen';
+    if(key==='film')b.title='Wetter aus der Startauswahl wiederherstellen';
     b.onclick=()=>choose(key);
     $('weather-presets').append(b);buttons.push(b);
   }
   const feed=weatherFeed((data,failed,retrySoon)=>{
-    target=data?.state||presets.film;
+    target=data?.state||filmSample.state;
     $('weather-title').textContent=failed?'Wetter offline':'Wetter vor Ort';
     $('weather-retry').hidden=!failed;
     if(data){
@@ -42,15 +44,15 @@ export function weatherPanel(initial,onChange){
     feed.stop();
     mode=key;
     const live=mode==='live';
-    target=presets[key]||presets.film;
+    target=key==='film'||live?filmSample.state:presets[key];
     for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.weather===mode));
     liveButton.setAttribute('aria-pressed',String(live));
     liveButton.removeAttribute('aria-busy');
     controls.dataset.weather=mode;
-    $('weather-value').textContent=live?'Wetter wird geladen …':'Jetzt in Sankt Olof';
+    $('weather-value').textContent=live?'Wetter wird geladen …':'Aktuelles Wetter laden';
     $('weather-title').textContent=live?'Wetter vor Ort':'Wetter & Zeit';
     $('weather-retry').hidden=true;
-    status.textContent=live?'Die Uhr zeigt die Ortszeit der Kirche.':'Aktuelles Wetter und Ortszeit übernehmen';
+    status.textContent=live?'Abruf bei Open-Meteo …':'Extern von Open-Meteo abrufen';
     if(live){
       liveButton.setAttribute('aria-busy','true');
       nextMinute=Math.floor(Date.now()/60000)+1;
@@ -60,12 +62,32 @@ export function weatherPanel(initial,onChange){
   }
   $('weather-retry').onclick=()=>feed.poll(true);
   liveButton.onclick=()=>choose(mode==='live'?'film':'live');
-  choose(initial==='live'||Object.hasOwn(presets,initial)?initial:'film');
+  choose('film');
   Object.assign(state,target);
   return {
     state,
     get live(){return mode==='live';},
-    get original(){return mode==='film';},
+    at(instant,date,occasion){
+      // Outside the film, never label a different day's data as an
+      // observation for the newly selected date. Do not fetch silently.
+      const outOfRange=!Object.hasOwn(presets,film.source)&&
+        (instant<start||+instant>+start+86400000);
+      if(outOfRange&&fallbackDate!==date){
+        fallbackDate=date;calendarSample=typicalDay(date);
+      }
+      filmSample=outOfRange?calendarSample(instant):film.sample(instant);
+      if(mode==='film')target=filmSample.state;
+      const source={today:'Ortswetter und Vorhersage',past:'Historische Wetterdaten',
+        typical:film.failed?'Wetterdienst nicht erreichbar · Typischer Verlauf':'Typischer Verlauf 1991–2020',
+        film:'Leicht bewölkt'};
+      const key=mode==='film'?(outOfRange?'typical':film.source):mode;
+      const label=source[key]||icons[key]?.[0]||'Aktuelles Wetter';
+      const temp=mode==='film'&&Number.isFinite(filmSample.temperature)?
+        (key==='typical'?'Tagesmittel ':filmSample.label+' · ')+number.format(filmSample.temperature)+' °C':'';
+      $('film-info').textContent=[date.split('-').reverse().join('.'),occasion,label,temp].filter(Boolean).join(' · ');
+      controls.dataset.source=key;
+      if(film.failed&&mode==='film')$('weather-title').textContent='Ersatzwetter';
+    },
     tick(dt,reduced){
       let minuteChanged=false;
       if(mode==='live'){

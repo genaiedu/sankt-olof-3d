@@ -64,8 +64,8 @@ export class Atmosphere {
     this.stars=new THREE.Points(geo,new THREE.ShaderMaterial({vertexShader:`attribute float size;varying float elevation;uniform float pixelRatio;void main(){vec4 p=modelMatrix*vec4(position,1.);elevation=normalize(p.xyz-cameraPosition).y;gl_PointSize=size*pixelRatio;gl_Position=projectionMatrix*viewMatrix*p;}`,fragmentShader:`uniform float night;varying float elevation;void main(){float r=length(gl_PointCoord-.5)*2.;float a=(1.-smoothstep(.05,1.,r))*night*smoothstep(0.,.15,elevation);gl_FragColor=vec4(.77,.85,1.,a);}`,uniforms:{night:{value:0},pixelRatio:{value:1}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));
     this.stars.name='Illustrativer Sternenhimmel, kein Sternkatalog';this.stars.renderOrder=1;scene.add(this.stars);
   }
-  setTime(date,minutes) {
-    const v=celestial(date,minutes);this.values=v;this.sunDirection.fromArray(celestialDirection(v.sun));this.moonDirection.fromArray(celestialDirection(v.moon));
+  setTime(date,minutes,instant) {
+    const v=celestial(date,minutes,instant);this.values=v;this.sunDirection.fromArray(celestialDirection(v.sun));this.moonDirection.fromArray(celestialDirection(v.moon));
     this.day=.37*smooth(-.164,.036,this.sunDirection.y)+.63*smooth(-.01,.23,this.sunDirection.y);this.night=1-smooth(-.22,-.07,this.sunDirection.y);
     this.sky.material.uniforms.sunPosition.value.copy(this.sunDirection).multiplyScalar(1000);this.sky.material.uniforms.nightAmount.value=1-smooth(-.21,-.015,this.sunDirection.y);
     this.sun.position.copy(this.sunDirection).multiplyScalar(85);this.sun.intensity=3.18*smooth(-.012,.192,this.sunDirection.y);this.sun.color.set('#ffa263').lerp(new THREE.Color('#fff3dd'),smooth(0,.45,this.sunDirection.y));

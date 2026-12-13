@@ -7,9 +7,15 @@ const browser=await chromium.launch({executablePath:'/Applications/Google Chrome
 try{
   const page=await browser.newPage({viewport:{width:1440,height:1000}}),requests=[],errors=[];
   page.on('request',r=>{if(new URL(r.url()).origin!==new URL(base).origin)requests.push(r.url());});page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(base);await page.evaluate(()=>document.fonts.ready);
+  await page.goto(base);
+  await page.locator('#film-dialog').waitFor();
+  assert.equal(await page.locator('#film-photos').isChecked(),false);
+  await page.locator('#film-date').fill('2026-12-13');
+  await page.locator('#film-time').fill('05:00');
+  await page.locator('#start-local').click();
+  await page.evaluate(()=>document.fonts.ready);
   await page.waitForFunction(()=>Number(document.querySelector('#viewport').dataset.flightTime)>0,undefined,{timeout:60000});
-  assert.equal(await page.locator('#entry').count(),0);assert.deepEqual(requests,[]);
+  assert(await page.locator('#film-dialog').isHidden());assert.deepEqual(requests,[]);
   await page.mouse.move(225,186);
   await page.locator('#photos-jump').click();const stopped=await page.locator('#viewport').getAttribute('data-position');await page.waitForTimeout(500);assert.equal(await page.locator('#viewport').getAttribute('data-position'),stopped);assert.equal(await page.locator('.photo-card').count(),14);assert.equal(await page.locator('.photo-card img[src]').count(),0);await page.screenshot({path:out+'/02-ohne-fotos.png'});
   await page.locator('#photo-toggle').click();assert.equal(await page.locator('html').getAttribute('data-external-photos'),'true');

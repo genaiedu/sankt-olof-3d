@@ -9,7 +9,7 @@
   <link rel="preload" href="/assets/sankt-olof.glb" as="fetch" crossorigin>
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
 </head>
-<body class="tour-view">
+<body class="tour-view choosing-film">
   <noscript><p>Für den 3D-Rundflug ist JavaScript erforderlich. <a href="https://www.svenskakyrkan.se/simrishamn/st-olofs-kyrka">Zur Kirchengemeinde</a></p></noscript>
   <div id="app-content">
   <a class="skip" href="#places">Zur Ortsauswahl</a>
@@ -53,10 +53,11 @@
       <details class="time-controls" id="time-controls">
         <summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg><span id="weather-title">Wetter &amp; Zeit</span><output id="clock-label">14:00</output></summary>
         <div class="time-body">
+          <p id="film-info"></p>
           <section class="weather-section" aria-label="Wetter in Sankt Olof">
             <button type="button" id="local-weather" aria-pressed="false">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>
-              <span aria-live="polite"><strong id="weather-value">Jetzt in Sankt Olof</strong><small id="weather-status">Aktuelles Wetter und Ortszeit übernehmen</small></span>
+              <span aria-live="polite"><strong id="weather-value">Jetzt in Sankt Olof</strong><small id="weather-status">Aktuelles Wetter extern laden</small></span>
             </button>
             <button id="weather-retry" type="button" hidden>Erneut versuchen</button>
             <div id="weather-presets" role="group" aria-label="Wetter wählen"></div>
@@ -70,7 +71,7 @@
           <label class="date-label" for="date">Datum<input id="date" type="date" min="2000-01-01" max="2099-12-31" value="2026-05-10"></label>
           <div class="timelapse"><button id="time-play" aria-pressed="false">Zeitraffer starten</button><label class="sr-only" for="time-speed">Geschwindigkeit des Zeitraffers</label><select id="time-speed" aria-label="Geschwindigkeit"><option value="4" selected>24 h in 2 Flügen · 6 min</option><option value="1.2">24 h in 20 min</option><option value="6">24 h in 4 min</option><option value="12">24 h in 2 min</option><option value="24">24 h in 1 min</option></select></div>
           </div>
-          <p class="tour-time-note">Die zwei Rundflüge zeigen 24 Stunden. Beim freien Erkunden kannst du die Uhr stellen.</p>
+          <p class="tour-time-note">Die Filmzeit läuft bei jedem Wetter über 24 Stunden.</p>
           <p id="sun-events">Sonnenstand wird berechnet …</p>
           <p id="moon-info" class="moon-info"></p>
         </div>
@@ -78,7 +79,7 @@
       <div id="loading" class="loading" role="status">
         <img src="/assets/references/02.jpg" alt="" fetchpriority="high">
         <div class="opening"><span>Österlen · Südschweden</span><div class="loading-title">Sankt Olof</div>
-          <p id="load-text">Der 3D-Rundflug wird geladen …</p>
+          <p id="load-text">Zwei Rundflüge · Sechs Minuten</p>
           <progress id="progress" max="100" value="0" aria-label="Ladefortschritt"></progress>
           <button type="button" class="opening-screen" id="opening-screen" hidden>Im Vollbild ansehen ↗</button>
         </div>
@@ -111,21 +112,57 @@
     <button class="surface" id="back-to-church">Zurück zur 3D-Ansicht</button>
   </section>
   </div>
+  <dialog id="film-dialog" aria-labelledby="film-title">
+    <form id="film-form" autocomplete="off">
+      <div class="film-kicker"><strong>SANKT OLOF</strong> <span>ÖSTERLEN · SCHWEDEN</span></div>
+      <h1 id="film-title">Ein Tag in Sankt Olof</h1>
+      <p class="film-intro">Zwei Rundflüge zeigen in sechs Minuten 24 Stunden. Kirchenraum und Festschmuck sind frei nachgebildet.</p>
+      <label id="view-choice" hidden>Startansicht<select id="film-view"><option value="">Rundflug</option></select></label>
+      <div class="film-pair">
+        <label>Datum<input type="date" id="film-date" min="2000-01-01" max="2099-12-31" required></label>
+        <label>Ortszeit in Schweden<input type="time" id="film-time" required></label>
+      </div>
+      <div class="film-date-tools">
+        <select id="film-festival" aria-label="Festtag auswählen"></select>
+        <button id="film-now" type="button">Heute &amp; jetzt</button>
+      </div>
+      <p id="film-occasion" aria-live="polite" hidden></p>
+      <label>Wetter<select id="film-weather">
+        <option value="auto">Automatisch zum Datum</option>
+        <option value="sonne">Sonne</option><option value="wolken">Wolken</option>
+        <option value="regen">Regen</option><option value="nebel">Nebel</option>
+        <option value="schnee">Schnee</option><option value="film">Leicht bewölkt</option>
+      </select></label>
+      <label class="film-check"><input id="film-photos" type="checkbox"> Fünf Originalfotos im Film einblenden</label>
+      <div class="film-data">
+        <strong id="film-source" aria-live="polite"></strong>
+        <p id="film-privacy">Bei Freigabe erhält <a href="https://open-meteo.com/en/terms" rel="noopener noreferrer" target="_blank">Open-Meteo</a> deine IP-Adresse, den Zeitraum und die Koordinaten der Kirche. Dein Standort wird nicht abgefragt. Ohne Freigabe oder bei Ausfall nutzen wir typische Wetterwerte der Region.</p>
+        <p id="film-local" hidden></p>
+      </div>
+      <div class="film-actions">
+        <button type="submit" class="surface" id="start-local" value="local">Ohne externe Daten starten</button>
+        <button type="submit" class="surface" id="start-weather" value="weather">Wetter laden und starten</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="photo-dialog" aria-labelledby="photo-title"><div class="dialog-head"><h2 id="photo-title">Fotografie</h2><button class="icon-button close" aria-label="Foto schließen">×</button></div><div class="photo-lightbox"><img id="photo-full" alt="" referrerpolicy="no-referrer"><p id="photo-source"></p></div></dialog>
   <dialog id="sources-dialog" aria-labelledby="sources-title"><div class="dialog-head"><div><span class="eyebrow">Herkunft &amp; Genauigkeit</span><h2 id="sources-title">Was zeigen wir hier?</h2></div><button class="icon-button close" aria-label="Fenster schließen">×</button></div><div class="dialog-body">
     <p class="lead">Eine begehbare Annäherung an den heutigen Kirchenraum. Fotografien belegen die Formen; sie ersetzen keine Vermessung.</p>
     <div class="evidence-grid"><section><h3>Durch Quellen belegt</h3><p>Zweischiffiges Langhaus, Treppengiebel, rote Ziegeldächer, bemalte Gewölbe sowie Altäre, Taufstein, Orgel und Kanzel. Chor und Sakristei sind die ältesten Bauteile.</p></section><section><h3>Im Modell angenähert</h3><p>Alle Maße, Wandstärken, Wölbungen, Fensterprofile und die genaue Lage der Ausstattung. Freskenranken, Bankmalerei, Kanzel, Orgel und Taufstein sind vereinfacht. Kirchhof, Bepflanzung, Wege, Felder und Höfe sind frei gestaltet. Die Grabsteine tragen keine Inschriften.</p></section></div>
     <p>Mittelschrein, Seitenflügel und Unterbau sind räumlich nachgebildet. Die Figuren erscheinen als vereinfachte Reliefs mit den Fotografien von David Castor. <a href="https://commons.wikimedia.org/wiki/File:Koret_i_Sankt_Olofs_kyrka.jpg" target="_blank" rel="noopener">Hochaltar</a> · <a href="https://commons.wikimedia.org/wiki/File:Treenigheten_i_Sankt_Olof.jpg" target="_blank" rel="noopener">Trinitätsaltar</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.de" target="_blank" rel="noopener">CC0</a>. Die Gewölbemalerei ist frei nachempfunden.</p>
+    <h3>Festschmuck und Wetter</h3>
+    <p>Der Schmuck ist ein Gestaltungsvorschlag für das gewählte Startdatum. Er bleibt während der Fahrt erhalten. Für die Festtage orientieren wir uns am <a href="https://www.svenskakyrkan.se/johannes-doparens-dag" target="_blank" rel="noopener noreferrer">schwedischen Kirchenjahr</a> und an der <a href="https://pilgrimsvagen.se/pilgrimsveckan-pa-osterlen/" target="_blank" rel="noopener noreferrer">Pilgerwoche in Österlen</a>.</p>
+    <p>Die Wetterautomatik nutzt nach Freigabe für heute Modellwerte und Vorhersagen, für vergangene Tage historische Modelldaten. Für künftige Termine, bei Ausfall oder ohne Abruf wird aus regionalen Werten von 1991 bis 2020 ein typischer Tagesverlauf gestaltet. Wolken und Schauer sind dabei beispielhaft. Wetterdaten von <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>), für die Darstellung bearbeitet.</p>
     <h3>Filmmusik</h3><p>„Sankt Olof – Licht über Österlen“ wurde mit Suno für den Rundflug erstellt. Mit M lässt sich die Musik ein- und ausschalten. Die Aufnahme wird zusammen mit der Seite bereitgestellt.</p>
     <h3>Primärquellen</h3><ul class="source-list"><li><a href="https://www.svenskakyrkan.se/simrishamn/st-olofs-kyrka" target="_blank" rel="noopener">Simrishamns församling – Kirche, Baugeschichte und offizielle 360°-Ansichten ↗</a></li><li><a href="https://www.kyrkoguiderlundsstift.se/skane_049_text.html" target="_blank" rel="noopener">Kirchenführer des Bistums Lund – Bau und Ausstattung ↗</a></li></ul>
     <p>Die Kirche gehört heute zur evangelisch-lutherischen Svenska kyrkan. Ihr mittelalterlicher Ursprung liegt vor der Reformation. Die Darstellung verbindet den heutigen Bau mit überlieferten Ausstattungsstücken; sie zeigt keinen erfundenen historischen Zeitschnitt.</p>
     <h3>Fotografien zum Vergleich</h3><p>Unter der 3D-Ansicht steht eine eigene Fotostrecke mit gemeinfreien Aufnahmen. Sie wird erst nach deiner Freigabe direkt von Wikimedia geladen. Quellen, Urheber und Rechteangaben bleiben an jedem Foto sichtbar.</p><button class="surface" id="photos-from-sources">Zur Fotostrecke</button>
     <h3>Originalaufnahmen im Rundflug</h3>
-    <p>Bei fünf Motiven geht das Modell in die Fotografie über. Die Kamera orientiert sich an markanten Konturen. Leuchter, Bäume und einzelne Bauteile können ihre Position beim Übergang sichtbar ändern.</p>
-    <p>Die <a href="https://commons.wikimedia.org/wiki/File:1256S-t_Olof_kyrka.jpg">Luftaufnahme von L.G.foto</a> und ihr Bildausschnitt stehen unter <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. <a href="https://commons.wikimedia.org/wiki/File:St_Olof_indre1.jpg">Langhaus</a>, Südgiebel und Kanzel stammen von Gunnar Bach Pedersen (gemeinfrei), der Chor von David Castor (CC0). Die fünf Fotos werden mit der Seite geladen. Der Bildausschnitt passt sich an den Bildschirm an.</p>
+    <p>Auf Wunsch geht bei fünf Motiven das Modell in die Fotografie über. Die Kamera orientiert sich an markanten Konturen. Leuchter, Bäume und einzelne Bauteile können ihre Position beim Übergang sichtbar ändern.</p>
+    <p>Die <a href="https://commons.wikimedia.org/wiki/File:1256S-t_Olof_kyrka.jpg">Luftaufnahme von L.G.foto</a> und ihr Bildausschnitt stehen unter <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. <a href="https://commons.wikimedia.org/wiki/File:St_Olof_indre1.jpg">Langhaus</a>, Südgiebel und Kanzel stammen von Gunnar Bach Pedersen (gemeinfrei), der Chor von David Castor (CC0). Die fünf Aufnahmen liegen auf dem Server dieser Seite. Die Einblendungen sind unabhängig vom Wetter und von der externen Fotostrecke. Der Bildausschnitt passt sich an den Bildschirm an.</p>
     <h3>Fotofilm</h3>
     <p>Ohne WebGL 2 läuft ein Fotofilm mit lokalen Aufnahmen der Kirche. Bildausschnitte und Überblendungen sind für die Präsentation angepasst. Die Außenansichten stammen von L.G.foto (CC BY-SA 4.0), jorchr und Hans A. Rosbach (CC BY-SA 3.0) sowie Gunnar Bach Pedersen (gemeinfrei). Die Innenaufnahmen stammen von Hans A. Rosbach (CC BY-SA 3.0) und Gunnar Bach Pedersen (gemeinfrei). <a href="./assets/references/credits.json" target="_blank" rel="noopener">Einzelnachweise und Lizenzen</a></p>
-    <h3>Material &amp; Herstellung</h3><p>Das Eröffnungsfoto <a href="https://commons.wikimedia.org/wiki/File:St_Olof_ydre1.jpg">St Olof ydre1</a> von Gunnar Bach Pedersen ist gemeinfrei und wird mit der Seite ausgeliefert.</p><p>Die Bildfelder und Medaillons der Kanzel verwenden Ausschnitte aus zwei lokal gespeicherten Aufnahmen von Gunnar Bach Pedersen (2007, Public Domain). <a href="https://commons.wikimedia.org/wiki/File:St_Olof_pr%C3%A6dikestol1.jpg">Gesamtansicht</a> · <a href="https://commons.wikimedia.org/wiki/File:St_Olof_pr%C3%A6dikestol2.jpg">Detail des Korbs</a></p><p>Das Grundmodell stammt aus Blender. Beim Laden der Webansicht entstehen unter anderem die Gewölberippen, die Kanzel, die Orgel und der Taufstein. Als Vorlagen dienten Fotos und der 360°-Rundgang der Gemeinde. Zahl und Anordnung der Pfeifen, Tasten und Registerzüge sind angenähert. Glockengiebel, Blendnischen, Fenstermaßwerk und Dachrelief sind anhand der Fotografien angenähert. Blätter, Wiese und Wolken werden vor Ort im Browser erzeugt; sie sind keine Erfassung der realen Vegetation.</p><p>Sonnen- und Mondstände werden mit <a href="https://github.com/mourner/suncalc" target="_blank" rel="noopener">SunCalc</a> für den Standort und das gewählte Datum berechnet. Die Uhr zeigt schwedische Ortszeit einschließlich Sommerzeit. Himmelsfarben, Wolken, Sternverteilung, atmosphärische Sicht und Belichtung sind künstlerische Annäherungen, keine Wettervorhersage, Lichtvermessung oder Sternkarte. Zwei Rundflüge beginnen um 05:00 Uhr und zeigen zusammen genau 24 Stunden. Danach endet die Fahrt auf Augenhöhe vor dem Westportal. Die Fahrt pausiert, wenn die 3D-Ansicht nicht sichtbar ist. Während des Flugs schaltet die Leertaste zwischen Pause und Wiedergabe um. Mit F oder einem Klick ins Bild öffnest du das Vollbild. Mit T blendest du die Titel aus oder ein.</p><p>Fotomaterialien von <a href="https://polyhaven.com/license" target="_blank" rel="noopener">Poly Haven (CC0)</a>: <a href="https://polyhaven.com/a/white_plaster_02">White Plaster 02</a>, <a href="https://polyhaven.com/a/brick_floor_02">Brick Floor 02</a>, <a href="https://polyhaven.com/a/clay_roof_tiles">Clay Roof Tiles</a>, <a href="https://polyhaven.com/a/grass_ground">Grass Ground</a> und <a href="https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky">Kloofendal Daylight</a>. Diese Materialien wurden nicht an der Kirche aufgenommen.</p><p>Letzter Fotoabgleich am 13. Dezember 2026. Keine offizielle digitale Vermessung und keine Darstellung im Auftrag der Kirchengemeinde.</p><a href="https://github.com/genaiedu/sankt-olof-3d" class="text-link" target="_blank" rel="noopener">Blender-Datei, Quellcode und Rekonstruktionsnachweis auf GitHub ↗</a>
+    <h3>Material &amp; Herstellung</h3><p>Das Eröffnungsfoto <a href="https://commons.wikimedia.org/wiki/File:St_Olof_ydre1.jpg">St Olof ydre1</a> von Gunnar Bach Pedersen ist gemeinfrei und wird mit der Seite ausgeliefert.</p><p>Die Bildfelder und Medaillons der Kanzel verwenden Ausschnitte aus zwei lokal gespeicherten Aufnahmen von Gunnar Bach Pedersen (2007, Public Domain). <a href="https://commons.wikimedia.org/wiki/File:St_Olof_pr%C3%A6dikestol1.jpg">Gesamtansicht</a> · <a href="https://commons.wikimedia.org/wiki/File:St_Olof_pr%C3%A6dikestol2.jpg">Detail des Korbs</a></p><p>Das Grundmodell stammt aus Blender. Beim Laden der Webansicht entstehen unter anderem die Gewölberippen, die Kanzel, die Orgel und der Taufstein. Als Vorlagen dienten Fotos und der 360°-Rundgang der Gemeinde. Zahl und Anordnung der Pfeifen, Tasten und Registerzüge sind angenähert. Glockengiebel, Blendnischen, Fenstermaßwerk und Dachrelief sind anhand der Fotografien angenähert. Blätter, Wiese und Wolken werden vor Ort im Browser erzeugt; sie sind keine Erfassung der realen Vegetation.</p><p>Sonnen- und Mondstände werden mit <a href="https://github.com/mourner/suncalc" target="_blank" rel="noopener">SunCalc</a> für den Standort und das gewählte Datum berechnet. Die Uhr zeigt schwedische Ortszeit einschließlich Sommerzeit. Himmelsfarben, Wolken, Sternverteilung, atmosphärische Sicht und Belichtung sind künstlerische Annäherungen, keine Wettervorhersage, Lichtvermessung oder Sternkarte. Zwei Rundflüge zeigen ab der gewählten Ortszeit genau 24 Stunden. Danach endet die Fahrt auf Augenhöhe vor dem Westportal. Die Fahrt pausiert, wenn die 3D-Ansicht nicht sichtbar ist. Während des Flugs schaltet die Leertaste zwischen Pause und Wiedergabe um. Mit F oder einem Klick ins Bild öffnest du das Vollbild. Mit T blendest du die Titel aus oder ein.</p><p>Fotomaterialien von <a href="https://polyhaven.com/license" target="_blank" rel="noopener">Poly Haven (CC0)</a>: <a href="https://polyhaven.com/a/white_plaster_02">White Plaster 02</a>, <a href="https://polyhaven.com/a/brick_floor_02">Brick Floor 02</a>, <a href="https://polyhaven.com/a/clay_roof_tiles">Clay Roof Tiles</a>, <a href="https://polyhaven.com/a/grass_ground">Grass Ground</a> und <a href="https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky">Kloofendal Daylight</a>. Diese Materialien wurden nicht an der Kirche aufgenommen.</p><p>Letzter Fotoabgleich am 13. Dezember 2026. Keine offizielle digitale Vermessung und keine Darstellung im Auftrag der Kirchengemeinde.</p><a href="https://github.com/genaiedu/sankt-olof-3d" class="text-link" target="_blank" rel="noopener">Blender-Datei, Quellcode und Rekonstruktionsnachweis auf GitHub ↗</a>
   </div></dialog>
   <dialog id="settings-dialog" aria-labelledby="settings-title">
     <div class="dialog-head"><h2 id="settings-title">Deine Ansicht</h2><button class="icon-button close" aria-label="Fenster schließen">×</button></div>
@@ -133,7 +170,7 @@
       <label>Lesepalette<select id="palette"><option value="graphite">Graphit</option><option value="atelier">Papier &amp; Wald</option><option value="slate">Schieferblau</option><option value="plum">Pflaume</option><option value="bordeaux">Bordeaux</option></select></label>
       <label>Darstellung<select id="theme"><option value="light">Hell</option><option value="dark">Dunkel</option></select></label>
       <label>Grafikqualität<select id="quality"><option value="auto">Automatisch</option><option value="high">Hoch · Schatten, Laub &amp; Lichtsaum</option><option value="low">Sparsam</option></select></label>
-      <p class="fine">Zwei unterschiedlich geführte Rundflüge beginnen um 05:00 Uhr und zeigen in zusammen sechs Minuten genau einen Tag. West- und Südportal dienen abwechselnd als Ein- und Ausgang. Danach endet die Fahrt auf Augenhöhe vor dem Westportal und die Pfeiltasten übernehmen. „Selbst erkunden“ beendet die geführte Ansicht auch früher. Es werden keine Wetterdaten abgerufen.</p>
+      <p class="fine">Zwei unterschiedlich geführte Rundflüge zeigen in zusammen sechs Minuten genau einen Tag ab der gewählten Ortszeit. West- und Südportal dienen abwechselnd als Ein- und Ausgang. Danach endet die Fahrt auf Augenhöhe vor dem Westportal und die Pfeiltasten übernehmen. „Selbst erkunden“ beendet die geführte Ansicht auch früher. Wetterdaten werden nur nach Freigabe abgerufen.</p>
       <p class="fine">↑ / ↓ oder W / S: vorwärts und rückwärts. ← / → oder A / D: sanft drehen, solange die Taste gehalten wird. Loslassen stoppt die Drehung sofort. Mit Ziehen kannst du weiter frei umsehen. Das Steuerkreuz auf dem Smartphone funktioniert genauso. Nachts ist der Innenraum warm beleuchtet.</p>
     </div>
   </dialog>

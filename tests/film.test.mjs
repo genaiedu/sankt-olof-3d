@@ -1,0 +1,133 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Scene,Vector3} from 'three';
+import {FLIGHT_STOPS,flightRoute,filmInstant,flightClock} from '../src/flight.js';
+import {matches} from '../src/matches.js';
+import {filmWeather,filmWeatherURL,weatherTimeline,typicalDay} from '../src/film-weather.js';
+import {presets} from '../src/weather.js';
+import {localInstant} from '../src/daylight.js';
+import {churchYear,festival} from '../src/church-year.js';
+import {seasonalDisplay} from '../src/festive.js';
+
+const now=Date.parse('2026-12-13T14:18:00Z'),start=new Date(now),day=86400000;
+test('the Swedish clock advances 24 real hours at all start times, including DST and New Year',()=>{
+  for(const date of ['2026-03-28','2026-03-29','2026-10-24','2026-10-25','2026-12-31']){
+    for(const time of [0,78,589,1439]){
+      const anchor=localInstant(date,time);
+      assert.equal(+filmInstant(anchor,0),+anchor);
+      assert.equal(+filmInstant(anchor,180),+anchor+day/2);
+      assert.equal(+filmInstant(anchor,360),+anchor+day);
+    }
+  }
+  assert.deepEqual(flightClock('2026-03-28',360,720),{date:'2026-03-29',time:780});
+  assert.deepEqual(flightClock('2026-10-24',360,720),{date:'2026-10-25',time:660});
+  assert.deepEqual(flightClock('2026-12-31',360,1393),{date:'2027-01-01',time:1393});
+});
+
+test('each of the five dissolves can be omitted without a hold or a lens change',()=>{
+  for(const shot of matches){
+    const t=FLIGHT_STOPS.slice(0,shot.leg).reduce((s,v)=>s+v.seconds,0)+(shot.leg===0?3.5:0);
+    for(const route of [flightRoute(),flightRoute(matches.filter(m=>m!==shot))]){
+      assert.equal(route(t).comparison,null);
+      const a=route(t-.05).position,b=route(t).position,c=route(t+.05).position;
+      assert(a.distanceTo(c)>.012,shot.subject);
+      assert(new Vector3().subVectors(b,a).angleTo(c.sub(b))<.2,shot.subject);
+    }
+    const match=flightRoute(matches)(t).comparison;
+    assert.equal(match.shot,shot);
+    assert.equal(match.mix,1);
+  }
+});
+
+test('no external request after declining, for future dates or when specifying weather',async()=>{
+  let n=0;
+  const spy=async()=>{n++;return {ok:false};};
+  for(const d of [start,new Date(now-300*day),new Date(now+day)]){
+    for(const weather of Object.keys(presets)){
+      const model=await filmWeather({start:d,weather,external:true},spy,now);
+      assert.equal(model.sample(d).state,presets[weather]);
+    }
+    const model=await filmWeather({start:d,weather:'auto',external:false},spy,now);
+    assert.equal(model.source,'typical');
+  }
+  const future=new Date(now+day);
+  await filmWeather({start:future,weather:'auto',external:true},spy,now);
+  assert.equal(n,0);
+  assert.equal(filmWeatherURL(future,now),null);
+  const recent=new URL(filmWeatherURL(new Date(now-day),now));
+  assert.equal(recent.hostname,'api.open-meteo.com');
+  assert(!recent.searchParams.has('current'));
+  const historical=new URL(filmWeatherURL(new Date(now-100*day),now));
+  assert.equal(historical.hostname,'archive-api.open-meteo.com');
+  assert(!historical.searchParams.get('hourly').includes('visibility'));
+  const fallback=await filmWeather({start,weather:'auto',external:true},spy,now);
+  assert.equal(n,1);assert(fallback.failed);assert.equal(fallback.source,'typical');
+});
+
+test('weather starts at the latest observation and follows the requested hour into tomorrow',async()=>{
+  const base=Date.parse('2026-12-13T14:00:00Z')/1000;
+  const row={temperature_2m:8,weather_code:3,cloud_cover:100,wind_speed_10m:5,wind_direction_10m:7};
+  const hourly={time:Array.from({length:26},(_,i)=>base+i*3600)};
+  for(const [key,value] of Object.entries(row))hourly[key]=Array(26).fill(value);
+  const current={...row,time:now/1000-180,temperature_2m:-3,weather_code:0,cloud_cover:0};
+  const model=await filmWeather({start,weather:'auto',external:true},async(url,options)=>{
+    assert.equal(options.credentials,'omit');assert.equal(options.referrerPolicy,'no-referrer');
+    assert(new URL(url).searchParams.has('current'));
+    return {ok:true,json:async()=>({hourly,current})};
+  },now);
+  assert.equal(model.sample(start).temperature,-3);
+  assert.equal(model.sample(start).state.cloud,0);
+  assert.equal(model.sample(now+21*60000).state.cloud,.5);
+  assert.equal(model.sample(now+day).temperature,8);
+  assert.equal(weatherTimeline({hourly},start,now)(start).temperature,8);
+  assert.throws(()=>weatherTimeline({hourly:{time:[]}},start,now));
+});
+
+test('typical days use the 366-day reference, including leap day, without a forecast',()=>{
+  for(let i=0;i<366;i++){
+    const instant=new Date(Date.UTC(2028,0,1+i,12));
+    const {state,temperature}=typicalDay(instant.toISOString().slice(0,10))(instant);
+    assert(Number.isFinite(temperature));assert(Object.values(state).every(Number.isFinite));
+    for(const k of ['rain','snow','cover','cloud','fog'])assert(state[k]>=0&&state[k]<=1);
+  }
+});
+
+test('movable festivals, local observances and overlapping Advent and Lucia',()=>{
+  for(const [date,id] of Object.entries({
+    '2026-01-06':'christmas','2026-04-05':'easter','2027-03-28':'easter',
+    '2026-05-24':'pentecost','2027-05-16':'pentecost','2026-06-06':'sweden',
+    '2026-06-19':'summer','2027-06-26':'summer','2027-06-27':'john','2026-06-24':'john',
+    '2026-07-29':'olof','2026-10-11':'harvest','2026-10-31':'memorial',
+    '2026-11-01':'memorial','2026-12-13':'lucia','2026-12-24':'christmas'
+  }))assert(festival(date).ids.has(id),date);
+  for(const date of ['2026-01-07','2026-04-03','2026-07-30','2026-11-28'])assert.equal(festival(date).label,'');
+  for(const [i,d] of ['11-29','12-06','12-13','12-23'].entries())assert.equal(festival('2026-'+d).candles,i+1);
+  for(let year=2000;year<=2099;year++){
+    const summer=churchYear(year).find(f=>f.id==='summer');
+    assert.equal(new Date(summer.start).getUTCDay(),5);
+    assert.equal(new Date(summer.end).getUTCDay(),6);
+    const fourth=churchYear(year).find(f=>f.candles===4);
+    assert.equal(festival(fourth.start).candles,4);
+    assert.equal(festival(year+'-12-23').candles,fourth.start.endsWith('12-24')?3:4);
+  }
+});
+
+test('festive geometry is finite, reusable and removed cleanly between dates',()=>{
+  const scene=new Scene(),show=seasonalDisplay(scene);
+  for(const f of churchYear(2026)){
+    show(f.start);
+    assert.equal(scene.children.length,1);
+    const [group]=scene.children;
+    assert(group.children.length>0&&group.children.length<=6);
+    for(const mesh of group.children){
+      assert(mesh.instanceMatrix.array.every(Number.isFinite));
+      assert(mesh.instanceColor.array.every(Number.isFinite));
+    }
+    if(f.id==='advent'){
+      assert.equal(group.children.find(m=>m.name.endsWith('light')).count,f.candles+(f.start==='2026-12-13'?7:0));
+    }
+    show(f.start);assert.equal(scene.children[0],group);
+    assert.equal(show.blocks(12.81,1.17),f.id==='christmas');
+  }
+  show('2026-09-10');assert.equal(scene.children.length,0);
+});

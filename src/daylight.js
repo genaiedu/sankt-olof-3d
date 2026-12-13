@@ -2,6 +2,8 @@ import SunCalc from 'suncalc';
 
 export const SITE = { latitude: 55.63489, longitude: 14.12213, zone: 'Europe/Stockholm' };
 const formatter = new Intl.DateTimeFormat('sv-SE', { timeZone: SITE.zone, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
+const calendar=new Intl.DateTimeFormat('sv-SE',{timeZone:SITE.zone,year:'numeric',month:'2-digit',day:'2-digit'});
+export const localDate=instant=>calendar.format(instant);
 export function clockText(minutes) {
   const n=((Math.floor(minutes)%1440)+1440)%1440;
   return `${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;
@@ -22,8 +24,8 @@ export function localMinutes(instant) {
   const p=Object.fromEntries(formatter.formatToParts(instant).map(x=>[x.type,x.value]));
   return +p.hour*60+(+p.minute);
 }
-export function celestial(date, minutes) {
-  const instant=localInstant(date,minutes),sun=SunCalc.getPosition(instant,SITE.latitude,SITE.longitude),moon=SunCalc.getMoonPosition(instant,SITE.latitude,SITE.longitude);
+export function celestial(date, minutes,instant=localInstant(date,minutes)) {
+  const sun=SunCalc.getPosition(instant,SITE.latitude,SITE.longitude),moon=SunCalc.getMoonPosition(instant,SITE.latitude,SITE.longitude);
   const illumination=SunCalc.getMoonIllumination(instant);
   return {instant,sun,moon,illumination};
 }

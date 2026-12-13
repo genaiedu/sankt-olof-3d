@@ -28,8 +28,9 @@ export function matchLens(shot,dt,aspect){
     width:w/(height*aspect),height:h/height,x:cx/w,y:cy/h};
 }
 
-export function matchFrame(t,times,aspect){
+export function matchFrame(t,times,aspect,holds){
   for(const shot of matches){
+    if(holds&&!holds.has(shot.leg))continue;
     const dt=t-times[shot.leg]-(shot.leg===0?3.5:0);
     const distance=Math.abs(dt);
     const ramp=shot.leg===36?6.95:shot.leg===0?9:5.55;
@@ -43,7 +44,7 @@ export function matchFrame(t,times,aspect){
 
 // Decode before entry. If a local file fails or arrives after its cue, stay
 // with the live model for that shot. Never flash a late or incomplete image.
-export function comparisonLayer(viewport,asset,caption){
+export async function comparisonLayer(viewport,asset,caption){
   const pictures=new Map();
   const layer=document.createElement('div'),byline=document.createElement('span');
   layer.className='match-frame';layer.hidden=true;layer.setAttribute('aria-hidden','true');
@@ -51,13 +52,15 @@ export function comparisonLayer(viewport,asset,caption){
   viewport.append(layer);caption.prepend(byline);
   const live=viewport.querySelector('canvas');
   let current=null,shown=false;
-  for(const shot of matches){
+  // Settle all five local assets before selecting the route. A missing
+  // image leaves a moving camera in that section, even on a slow device.
+  await Promise.all(matches.map(async shot=>{
     const img=new Image();
-    img.alt='';img.decoding='async';img.fetchPriority=shot.leg===0?'high':'low';img.src=asset(shot.file);
-    img.decode().then(()=>pictures.set(shot,img)).catch(()=>{});
-  }
+    img.alt='';img.decoding='async';img.src=asset(shot.file);
+    try{await img.decode();pictures.set(shot,img);}catch{ /* Keep the 3D leg. */ }
+  }));
   const shortSide=()=>Math.min(viewport.clientWidth,viewport.clientHeight);
-  return frame=>{
+  function show(frame){
     if(!frame||frame.mix<=0){
       if(current){
         layer.hidden=byline.hidden=true;live.style.filter='';
@@ -86,5 +89,6 @@ export function comparisonLayer(viewport,asset,caption){
     live.style.filter=img.style.filter=radius>.025?'blur('+radius.toFixed(2)+'px)':'';
     layer.style.opacity=String(ease(mix,.08,.92));
     byline.style.opacity=String(ease(mix,0,.68));
-  };
+  }
+  return {show,visible:[...pictures.keys()]};
 }

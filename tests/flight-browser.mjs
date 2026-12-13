@@ -7,12 +7,18 @@ const base=process.env.CHURCH_URL||'http://127.0.0.1:8890/',out=process.env.CHUR
 const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
 try{
   const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-  await page.goto(base);await page.waitForFunction(()=>document.querySelector('#loading').hidden,{timeout:60000});
+  await page.goto(base);
+  await page.locator('#film-dialog').waitFor();
+  assert.equal(await page.locator('#film-photos').isChecked(),false);
+  await page.locator('#film-date').fill('2026-12-13');
+  await page.locator('#film-time').fill('05:00');
+  await page.locator('#start-local').click();
+  await page.waitForFunction(()=>document.querySelector('#loading').hidden,{timeout:60000});
   assert.equal(await page.locator('#viewport').getAttribute('data-mode'),'flight');assert.equal(await page.locator('#time-speed').inputValue(),'4');assert.match(await page.locator('#clock-label').textContent(),/^05:/);assert(await page.locator('#walking-tools').isHidden());const startDate=await page.locator('#date').inputValue();
   assert(await page.evaluate(()=>document.querySelector('.stage').getBoundingClientRect().height===innerHeight));
   await page.waitForFunction(()=>Number(document.querySelector('#viewport').dataset.flightTime)>1);
   assert(await page.locator('#flight-title').isVisible());
-  assert.equal(await page.locator('#entry').count(),0);
+  assert(await page.locator('#film-dialog').isHidden());
   await page.mouse.move(120,150);await page.locator('#flight').click();await page.waitForFunction(()=>document.querySelector('#viewport').dataset.flightPaused==='true');const stopped=await page.locator('#viewport').getAttribute('data-position');await page.waitForTimeout(250);assert.equal(await page.locator('#viewport').getAttribute('data-position'),stopped);
   await page.screenshot({path:out+'/start.png'});await page.locator('#fullscreen').click();await page.waitForFunction(()=>Boolean(document.fullscreenElement));await page.locator('#flight').click();
   const phases=[];

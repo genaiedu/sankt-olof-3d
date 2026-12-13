@@ -10,7 +10,10 @@ try{
   const ctx=await browser.newContext({viewport:{width:1440,height:1000}}),page=await ctx.newPage();
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});page.on('response',r=>{if(r.status()>=400)badResponses.push([r.status(),r.url()]);});
   await page.route('**/*',r=>{if(!r.request().url().startsWith(new URL(base).origin)){external.push(r.request().url());return r.abort();}return r.continue();});
-  const start=async()=>{await page.waitForFunction(()=>document.querySelector('#loading').hidden,{timeout:60000});};
+  const start=async()=>{
+    await page.locator('#film-time').fill('05:00');
+    await page.locator('#start-local').click();
+    await page.waitForFunction(()=>document.querySelector('#loading').hidden,{timeout:60000});};
   await page.goto(base);await start();await page.evaluate(()=>document.fonts.ready);
   assert.equal(await page.locator('#viewport').getAttribute('data-mode'),'flight');await page.mouse.move(110,140);await page.locator('#flight').click();await page.waitForFunction(()=>document.querySelector('#viewport').dataset.flightPaused==='true');
   await page.screenshot({path:out+'/00-drohnenstart.png'});await page.locator('#explore').click();

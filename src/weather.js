@@ -1,15 +1,14 @@
-import {SITE,localMinutes} from './daylight.js';
+import {SITE,localMinutes,localDate} from './daylight.js';
 
-const calendar=new Intl.DateTimeFormat('sv-SE',{timeZone:SITE.zone,year:'numeric',month:'2-digit',day:'2-digit'});
 export function swedishNow(now=new Date()){
-  return {date:calendar.format(now),time:localMinutes(now)};
+  return {date:localDate(now),time:localMinutes(now)};
 }
 
 // Model input only. No browser location, visitor identifier or API key.
 export const weatherURL='https://api.open-meteo.com/v1/forecast?latitude='+SITE.latitude+
   '&longitude='+SITE.longitude+'&current=temperature_2m,weather_code,cloud_cover,precipitation,snowfall,wind_speed_10m,wind_direction_10m,visibility,snow_depth&wind_speed_unit=ms&timeformat=unixtime';
 const clamp=v=>Math.max(0,Math.min(1,v));
-function sky(cloud,fog,rain,snow,cover,speed,bearing){
+export function sky(cloud,fog,rain,snow,cover,speed,bearing){
   // Meteorological bearings indicate where the wind comes FROM.
   const a=bearing*Math.PI/180;
   return {cloud,fog,rain,snow,cover,windX:-speed*Math.sin(a),windZ:speed*Math.cos(a)};

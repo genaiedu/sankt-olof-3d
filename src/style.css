@@ -172,8 +172,57 @@ html:has(body.tour-view)::-webkit-scrollbar{display:none}
 .time-controls #weather-retry{margin-top:5px;font-size:12px;width:100%}
 .weather-source,.time-controls .tour-time-note{font-size:11px;line-height:1.42;color:var(--muted);margin:7px 0 0}
 .weather-source a{color:inherit;text-decoration:underline;text-underline-offset:2px}
-.time-controls:not([data-weather=live]) .weather-current,.time-controls[data-weather=live] :is(.weather-info,.simulation-time,.tour-time-note),.tour-view .simulation-time{display:none}
+.time-controls:not([data-weather=live]) .weather-current,.time-controls[data-weather=live] :is(.weather-info,.simulation-time),body:not(.tour-view) .tour-time-note,.tour-view .simulation-time{display:none}
 @media(max-height:640px){.time-controls .time-body{max-height:calc(100dvh - 163px)}}
 @media(max-width:760px){.time-controls .time-body{max-height:min(49dvh,385px)}}
 @media(max-width:760px){body:not(.tour-view,.explore-view) .time-controls .time-body{max-height:min(41dvh,348px)}}
 @media(max-height:460px){.time-controls .time-body{max-height:calc(100dvh - 148px)}}
+
+/* The opening view uses the local church photograph already in the loader. */
+body:has(#film-dialog[open]){overflow:hidden}
+.choosing-film .opening :is(progress,button){visibility:hidden}
+#film-dialog{width:min(490px,calc(100% - 24px));margin:auto max(5.2vw,24px) auto auto;
+  max-height:calc(100dvh - 28px);overscroll-behavior:contain;border:0;border-radius:10px}
+#film-dialog::backdrop{background:linear-gradient(90deg,#08121c0a,#0b18235e);backdrop-filter:none}
+#film-form{padding:clamp(20px,3vw,34px);line-height:1.42;font-size:15px}
+.film-kicker{display:flex;gap:.65em;align-items:baseline;color:var(--red);font-size:11px;letter-spacing:.115em}
+#film-title{font:italic 500 clamp(31px,4.2vw,43px)/1.08 Garamond,serif;letter-spacing:-.02em;margin:.32em 0 .22em}
+#film-form p{margin:0;text-wrap:pretty}
+#film-form .film-intro{font-size:15px;margin-bottom:18px;color:var(--muted)}
+#film-form label{display:grid;gap:4px;font-size:14px;font-weight:600;min-width:0}
+#film-form input:not([type=checkbox]),#film-form select{display:block;min-width:0;width:100%;height:44px;
+  padding:7px 10px;background:var(--white);color:var(--ink);border:1px solid var(--line);border-radius:5px;font-weight:400;font-size:16px}
+#film-form input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.film-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#view-choice{margin-bottom:10px}
+.film-date-tools{display:flex;align-items:center;justify-content:space-between;margin:3px 0 8px;gap:12px}
+#film-form .film-date-tools :is(button,select){width:auto;background:transparent;min-height:36px;height:auto;
+  padding:4px 0;border:none;color:var(--red);font-size:14px;font-weight:600;cursor:pointer}
+#film-form .film-date-tools button{flex:none}
+#film-form select option{background:var(--white);color:var(--ink)}
+#film-form #film-occasion{color:var(--red);font-size:14px;margin:0 0 12px}
+#film-form .film-check{display:flex;align-items:center;gap:10px;cursor:pointer;min-height:48px;margin:5px 0;font-weight:400;font-size:15px}
+.film-check input{width:19px;height:19px;flex:none;margin:0;accent-color:var(--button-bg)}
+.film-data{border-top:1px solid var(--line);padding-top:14px;color:var(--muted);font-size:13.5px}
+.film-data a{color:var(--red);text-underline-offset:2px}
+.film-data strong{display:block;color:var(--ink);font-weight:600;font-size:15px;margin-bottom:4px}
+.film-actions{display:flex;gap:10px;margin-top:18px}
+#film-form .film-actions button{flex:1;font-size:15px;font-weight:600;padding:10px 12px;line-height:1.3;min-height:48px;
+  border:1px solid var(--button-bg);color:var(--button-bg);box-shadow:none;text-wrap:balance}
+#film-form .film-actions button:hover,#film-form .film-actions button:focus-visible,#film-form .film-actions:has([hidden]) #start-local{
+  background:var(--button-bg);color:var(--button-ink)}
+#film-info{font-size:12px;line-height:1.48;padding-top:12px;margin:0;font-variant-numeric:lining-nums tabular-nums}
+@media(max-width:860px){
+  #film-dialog{margin:auto}
+  .choosing-film .opening{visibility:hidden}
+}
+@media(max-width:455px),(max-height:680px){
+  #film-form{padding:18px}
+  #film-form .film-intro{font-size:14px;margin-bottom:12px}
+  #film-form .film-actions button{font-size:14px;padding:9px 5px}
+  .film-pair{gap:7px}
+  #film-form input:not([type=checkbox]){padding-inline:5px}
+  .film-data{padding-top:10px;font-size:13px}
+  .film-actions{margin-top:12px}
+}
+@media(max-width:365px){.film-pair{grid-template-columns:1fr}.film-actions{flex-direction:column}}

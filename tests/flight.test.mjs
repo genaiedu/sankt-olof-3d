@@ -9,7 +9,7 @@ import {fittedCollisions} from '../src/fittings.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {FLIGHT_STOPS,sampleFlight,flightBlocked,flightCaption,flightClock,FLIGHT_DURATION,FIRST_FLIGHT_DURATION,SECOND_FLIGHT_START} from '../src/flight.js';
+import {FLIGHT_STOPS,flightRoute,sampleFlight,flightBlocked,flightCaption,flightClock,FLIGHT_DURATION,FIRST_FLIGHT_DURATION,SECOND_FLIGHT_START} from '../src/flight.js';
 const raw=JSON.parse(await readFile(new URL('../public/assets/collisions.json',import.meta.url),'utf8'));
 const boxes=fittedCollisions(raw).map(b=>({min:{x:b.min[0],y:b.min[2],z:-b.max[1]},max:{x:b.max[0],y:b.max[2],z:-b.min[1]}}));
 test('chancel arch stays open below a solid wall and engaged vault console',()=>{
@@ -542,6 +542,7 @@ test('a blocked score starts at the current shot, follows pauses and ends with t
 test('five registered photographs share the lens and keep a fixed centre through each dissolve',async()=>{
   const {Vector3}=await import('three');
   assert.equal(matches.length,5);
+  const registeredFlight=flightRoute(matches);
   for(const shot of matches){
     const file=await readFile(new URL('../public/assets/'+shot.file,import.meta.url));
     assert(file.length>10_000);
@@ -549,7 +550,7 @@ test('five registered photographs share the lens and keep a fixed centre through
     for(const aspect of [21/9,16/9,4/3,1,9/16,.4]){
       let last=0;
       for(let j=-210;j<=210;j++){
-        const frame=sampleFlight(centre+j*.01,aspect);
+        const frame=registeredFlight(centre+j*.01,aspect);
         const {lens,mix,weight}=frame.comparison;
         assert(Math.abs(mix-last)<.012);
         if(!j)assert.equal(mix,1);

@@ -1,6 +1,6 @@
 import {matches,matchFrame} from './matches.js';
 import {CatmullRomCurve3,Vector3,MathUtils} from 'three';
-import {nextDate} from './daylight.js';
+import {localInstant,localMinutes,localDate} from './daylight.js';
 
 // Two different three-minute flights share a continuous transition outside.
 // The first enters west/exits south; the second enters south/exits west.
@@ -45,18 +45,17 @@ for(const [i,stop] of FLIGHT_STOPS.entries()){
   times.push(times[i]+stop.seconds);
 }
 const knots=FLIGHT_STOPS.length-1;
-// Arrival and departure use real travel time. A hold therefore has zero
-// velocity at both ends, including if a photo was unavailable.
-const holds=new Map(matches.map(({leg})=>[leg,2.05]));
-holds.set(0,5.55);
-// Let the altar fill the frame before turning back, and steady the view
-// over the font. Short rests are part of the existing six-minute score.
-holds.set(SECOND_FLIGHT_START+15,1.45);
-holds.set(15,.48);
-const travel=FLIGHT_STOPS.map(({seconds},i)=>seconds-(holds.get(i)||0)-(holds.get(i+1)||0));
-function tangent(values,i) {
-  if(holds.has(i))return 0;
-  if(i===knots||i===0)return 0;
+// Keep the same spatial knots, portal timings and score. Only a decoded
+// photograph needs a stationary pupil. In 3D the whole leg is travel time.
+function timing(visible){
+  const holds=new Map([[SECOND_FLIGHT_START+15,1.45],[15,.48]]);
+  for(const shot of visible)holds.set(shot.leg,shot.leg===0?5.55:2.05);
+  const travel=FLIGHT_STOPS.map(({seconds},i)=>seconds-(holds.get(i)||0)-(holds.get(i+1)||0));
+  return {holds,travel};
+}
+const continuous=timing([]),registered=timing(matches);
+function tangent(values,i,{holds,travel}) {
+  if(holds.has(i)||i===knots||i===0)return 0;
   const a=(values[i]-values[i-1])/travel[i-1];
   const b=(values[i+1]-values[i])/travel[i];
   return a*b>0?2*a*b/(a+b):0;
@@ -67,34 +66,40 @@ function cubic(a,b,da,db,u){
 // Equalize the actual path speed on both sides of each stop. The ratio
 // cancels the chord-length scaling used by centripetal Catmull–Rom.
 const spans=FLIGHT_STOPS.slice(0,-1).map((_,i)=>Math.sqrt(path.points[i].distanceTo(path.points[i+1])));
-function slope(i) {
+function slope(i,{holds,travel}) {
   if(holds.has(i))return 0;
   if(!i||i===knots)return 0;
   const a=spans[i-1]/travel[i-1],b=spans[i]/travel[i];
   return 2*a*b/(a+b);
 }
-export function sampleFlight(seconds,aspect=16/9){
+export function flightRoute(visible=[]){
+  const profile=visible.length===0?continuous:visible.length===matches.length?registered:timing(visible);
+  return (seconds,aspect=16/9)=>sampleFlight(seconds,aspect,profile);
+}
+export function sampleFlight(seconds,aspect=16/9,profile=continuous){
+  const {travel,holds}=profile;
   const t=MathUtils.clamp(seconds,0,FLIGHT_DURATION);
   let i=0;
   while(i<knots-1&&t>=times[i+1]-1e-9)i++;
   const duration=travel[i];
   const u=MathUtils.clamp((t-times[i]-(holds.get(i)||0))/duration,0,1);
-  const fraction=cubic(0,1,slope(i)*duration/spans[i],slope(i+1)*duration/spans[i],u);
+  const fraction=cubic(0,1,slope(i,profile)*duration/spans[i],slope(i+1,profile)*duration/spans[i],u);
   const position=path.getPoint(MathUtils.clamp((i+fraction)/knots,0,1));
   // Interpolating aim points can whip the lens around as the target crosses
   // the camera. Interpolate unwrapped pan and tilt angles independently.
-  const pan=values=>cubic(values[i],values[i+1],duration*tangent(values,i),duration*tangent(values,i+1),u);
-  // Gently track the pulpit on the night approach, with zero angular
+  const pan=values=>cubic(values[i],values[i+1],duration*tangent(values,i,profile),duration*tangent(values,i+1,profile),u);
+  // Gently track the pulpit on the second approach, with zero angular
   // velocity from this offset at both ends of the aisle.
   const glance=i===SECOND_FLIGHT_START+12?Math.sin(Math.PI*u)**2:0;
-  const yaw=pan(headings)+.184*glance,pitch=pan(elevations)+.088*glance,r=2.5*Math.cos(pitch);
+  const correction=holds.has(SECOND_FLIGHT_START+12) ? .184 : .302;
+  const yaw=pan(headings)+correction*glance,pitch=pan(elevations)+.088*glance,r=2.5*Math.cos(pitch);
   const look=new Vector3(r*Math.cos(yaw),2.5*Math.sin(pitch),r*Math.sin(yaw)).add(position);
   // Use more working distance on tall screens. Fade the offset away well
   // before the doors so the aisles and all interior marks stay identical.
   const aerial=1-MathUtils.smoothstep(t,52,63)
     +MathUtils.smoothstep(t,179,189)*(1-MathUtils.smoothstep(t,216,234));
   const narrow=1-MathUtils.smoothstep(aspect,.44,1.18);
-  const comparison=matchFrame(t,times,aspect);
+  const comparison=profile===continuous?null:matchFrame(t,times,aspect,holds);
   const pullback=narrow*aerial*(1-(comparison?.weight||0))*MathUtils.smoothstep(position.y,7,13);
   if(pullback>0){
     const view=look.clone().sub(position).normalize();
@@ -105,9 +110,14 @@ export function sampleFlight(seconds,aspect=16/9){
   }
   return {position,look,comparison,leg:i,flight:t<FIRST_FLIGHT_DURATION?1:2,done:t>=FLIGHT_DURATION};
 }
-export function flightClock(date,seconds){
-  const total=300+1440*MathUtils.clamp(seconds/FLIGHT_DURATION,0,1);
-  return {date:total>=1440?nextDate(date):date,time:total%1440};
+// Advance in absolute minutes, even across a Swedish clock change. Use
+// the same instant for both luminaries throughout the repeated autumn hour.
+export function filmInstant(start,seconds){
+  return new Date(+start+Math.floor(86400000*MathUtils.clamp(seconds/FLIGHT_DURATION,0,1)));
+}
+export function flightClock(date,seconds,startMinutes=300){
+  const instant=filmInstant(localInstant(date,startMinutes),seconds);
+  return {date:localDate(instant),time:localMinutes(instant)};
 }
 export function flightBlocked(p,boxes,radius=.18){
   return boxes.some(b=>p.x>b.min.x-radius&&p.x<b.max.x+radius&&p.y>b.min.y-radius&&p.y<b.max.y+radius&&p.z>b.min.z-radius&&p.z<b.max.z+radius);
