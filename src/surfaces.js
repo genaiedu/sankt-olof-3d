@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {tapers} from './taper-light.js';
 import {skyField} from './window-light.js';
 import {chandelierRange} from './church-lights.js';
 
@@ -42,6 +43,17 @@ const lamps=THREE.ShaderChunk.lights_fragment_begin;
 const roomTest=`((vSite.x > -10.14 && vSite.x < 8.16 && abs(vSite.z)<6.13 && vSite.y<7.68)
     ||(vSite.x > 8.0 && vSite.x < 21.1 && abs(vSite.z)<3.12 && vSite.y<(vSite.x<16.0?5.98:4.39))
     ||(abs(vSite.x+1.0)<3.14 && vSite.z>5.95 && vSite.z<12.14 && vSite.y<7.76))`;
+const taperLight=`
+  uniform sampler2D uTapers;
+  uniform vec3 uTaperTint;
+  float taperFlux(vec4 wick,vec3 site,vec3 surface){
+    vec3 ray=wick.xyz-site;
+    float d2=dot(ray,ray);
+    float fade=max(0.,1.-d2/${tapers.range**2});
+    float angle=max(0.,dot(surface,ray))*inversesqrt(max(d2,.00001));
+    return wick.w*fade*fade*angle/(d2+.016);
+  }
+`;
 const windowLight=lamps.replace('getPointLightInfo( pointLight, geometryPosition, directLight );',`
     getPointLightInfo( pointLight, geometryPosition, directLight );
     {
@@ -56,6 +68,9 @@ const windowLight=lamps.replace('getPointLightInfo( pointLight, geometryPosition
       vec4 field=texture(uSkyMap,cell);
       vec3 direction=(field.xyz*255.-128.)/127.;
       vec3 surface=inverseTransformDirection(geometryNormal,viewMatrix);
+      vec2 tile=(vSite.xz+vec2(11.,8.))/vec2(64.,16.);
+      irradiance+=uTaperTint*(taperFlux(texture(uTapers,tile),vSite,surface)
+        +taperFlux(texture(uTapers,tile+vec2(.5,0.)),vSite,surface));
       irradiance+=uReflected*texture(uVault,cell).r*(.65+.35*surface.y);
       irradiance+=uSkyTint*(5.*field.w)*max(.06,.36+.57*dot(direction,surface));
     }`);
@@ -202,10 +217,11 @@ export function finish(material,kind='',outside=false,uniforms={},code=''){
   material.onBeforeCompile=shader=>{
     shader.uniforms.uGrain={value:surfaceMap()};
     if(!outside){
-      Object.assign(shader.uniforms,{uSkyMap:skyField.map,uVault:skyField.bounce,
+      Object.assign(shader.uniforms,{uTapers:tapers.map,uTaperTint:tapers.tint,
+        uSkyMap:skyField.map,uVault:skyField.bounce,
         uReflected:skyField.reflected,uSkyScale:skyField.scale,
         uSkyOffset:skyField.offset,uSkyTint:skyField.tint});
-      shader.fragmentShader='uniform highp sampler3D uSkyMap,uVault;\nuniform vec3 uSkyScale,uSkyOffset,uSkyTint,uReflected;\n'+shader.fragmentShader;
+      shader.fragmentShader=taperLight+'uniform highp sampler3D uSkyMap,uVault;\nuniform vec3 uSkyScale,uSkyOffset,uSkyTint,uReflected;\n'+shader.fragmentShader;
     }
     Object.assign(shader.uniforms,uniforms);
     const vary='varying vec3 vSite;\n';

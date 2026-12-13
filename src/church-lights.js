@@ -1,3 +1,4 @@
+import {installTapers,tapers} from './taper-light.js';
 import {PointLight,Vector3,MathUtils} from 'three';
 import {bakeWindows,bakeVault,skyField} from './window-light.js';
 
@@ -16,18 +17,14 @@ function centre(mesh,start,count){
   return sum.divideScalar(count);
 }
 
-// Individual altar and Advent candles keep their own positions. Broader
-// groups share their centre of light. Reuse six slots even on a change of
-// feast so the renderer never needs a new program during the flight.
+// The two brass stands always burn. Keep six further slots for the
+// feast lights, including Christmas Eve on the fourth Sunday of Advent.
 function candleGroups(altar,festival,advent){
   const groups=[];
-  function add(name,position,strength,range,permanent=false){
-    groups.push({name,position,strength,range,permanent});
+  function add(name,position,strength,range){
+    groups.push({name,position,strength,range});
   }
-  if(!advent){
-    for(const first of [0,7])add('Siebenarmiger Leuchter',centre(altar,first,7),.76,4.5);
-    for(const i of [14,15])add('Altarkerze',centre(altar,i,1),.135,2.7);
-  }
+  for(const first of [0,7])add('Siebenarmiger Leuchter',centre(altar,first,7),.76,4.5);
   if(!festival)return groups;
   const clusters=new Map();
   for(let i=0;i<festival.count;i++){
@@ -36,7 +33,7 @@ function candleGroups(altar,festival,advent){
     // trees straddle the aisle. Remaining flames are on the altar table.
     const name=p.z>6?'Luciakrone':p.x<12?'Gedenklichter':p.x<13.5?'Weihnachtsbaum':null;
     if(!name){
-      add(advent?'Adventskerze':'Osterkerze',p,advent?.145:.23,2.7,true);
+      add(advent?'Adventskerze':'Osterkerze',p,advent?.145:.23,2.7);
       continue;
     }
     const key=name==='Luciakrone'?name:name+Math.sign(p.z);
@@ -46,7 +43,7 @@ function candleGroups(altar,festival,advent){
   }
   for(const {name,sum,count} of clusters.values()){
     const crown=name==='Luciakrone',tree=name==='Weihnachtsbaum';
-    add(name,sum.divideScalar(count),crown?1.95:tree?.72:.46,crown?5.5:4.5,true);
+    add(name,sum.divideScalar(count),crown?1.95:tree?.72:.46,crown?5.5:4.5);
   }
   return groups;
 }
@@ -55,6 +52,7 @@ export function churchLights(scene,model){
   const panes=model.getObjectByName('Gewölbte Fensteröffnungen');
   skyField.map.value=bakeWindows(panes.userData.windows);
   const altar=model.getObjectByName('Chor · Kerzenschein');
+  const glow=installTapers(altar);
   const chandelierFlames=[];
   model.traverse(o=>{
     if(o.isMesh&&o.material.name==='Kerzenflamme'){
@@ -79,7 +77,7 @@ export function churchLights(scene,model){
     light.shadow.camera.updateProjectionMatrix();
     Object.assign(light.shadow,{normalBias:.022,bias:-.0001,intensity:.52,autoUpdate:false});
   }
-  const candles=Array.from({length:6},()=>{
+  const candles=Array.from({length:8},()=>{
     const light=new PointLight('#ffb367',0,2.7,2);
     scene.add(light);return light;
   });
@@ -120,9 +118,10 @@ export function churchLights(scene,model){
       refreshShadows();
     }
     const dusk=1-MathUtils.smoothstep(day,0,.78);
-    const lit=dusk>.002&&!advent;
-    altar.visible=lit;
-    altar.material.color.setRGB(3.9,1.56,.31).multiplyScalar((1+flicker(4))*dusk);
+    const level=.55+.45*dusk,flame=1+flicker(4);
+    altar.material.color.setRGB(3.9,1.56,.31).multiplyScalar(flame*(.89+.11*dusk));
+    glow.material.opacity=(.28+.58*dusk)*flame;
+    tapers.tint.value.copy(candles[0].color).multiplyScalar(level*flame);
     for(const mesh of chandelierFlames)mesh.material.emissiveIntensity=1.65+dusk*1.45;
     let output=0,power=0;
     for(let i=0;i<fixtures.length;i++){
@@ -133,8 +132,7 @@ export function churchLights(scene,model){
     }
     skyField.reflected.value.copy(fixtures[0].color).multiplyScalar(output/power);
     for(let i=0;i<groups.length;i++){
-      const {strength,permanent}=groups[i];
-      const level=permanent?.55+.45*dusk:lit?dusk:0;
+      const {strength}=groups[i];
       candles[i].intensity=strength*level*(1+flicker(7+i));
     }
   }

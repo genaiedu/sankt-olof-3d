@@ -1,3 +1,4 @@
+import {markWick} from './taper-light.js';
 import {westGable} from './west-gable.js';
 import {arch,solid,circle,ring} from './gable-shapes.js';
 import {porchTree} from './porch-tree.js';
@@ -328,11 +329,12 @@ function trinity(group,batch,icon,portrait){
     for(const y of [1.804,1.851,2.106,3.83,3.978])box(brass,y<3?.574:.506,y,s*.268,y<3?.09:.022,.009,.537);
     for(const y of [2.216,3.314,3.568])turned(brass,.606,y,s*.503,.024,.048);
     box(oak,.858,3.713,s*.485,.536,.209,.048);
-    // Two unlit taper candles in turned brass sockets on the projecting mensa.
+    // Two taper candles in turned brass sockets on the projecting mensa.
     for(const [y,r,h] of [[1.008,.082,.036],[1.042,.05,.038],[1.125,.022,.156],[1.203,.05,.024],[1.234,.034,.045]])
       turned(brass,.161,y,s*.594,r,h);
     turned(wax,.161,1.405,s*.594,.021,.314);
     turned(oak,.161,1.568,s*.594,.004,.014);
+    markWick(group,'Trinitätsaltar',.161,1.568,s*.594);
   }
   // An open arch and projecting canopy give the shrine depth from both aisles.
   const canopy=(r,h)=>Array.from({length:41},(_,i)=>{

@@ -1,3 +1,4 @@
+import {markWick} from './taper-light.js';
 import * as T from 'three';
 import {finish} from './surfaces.js';
 import {painted,oval,relief} from './altarpiece.js';
@@ -46,6 +47,7 @@ export function sideAltars(group,batch,photos){
       ball(gold,u,y+.094,v,.048,.045,.048);
       rod(cream,u,y+.247,v,.032,.19,.032);
       rod(dark,u,y+.346,v,.004,.014,.004);
+      markWick(group,name,x+sign*u,y+.346,z+sign*v);
     }
     function table(width,height){
       // A recessed opening in the front of the masonry, below the stone slab.

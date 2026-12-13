@@ -1,3 +1,4 @@
+import {markWick} from './taper-light.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {finish} from './surfaces.js';
@@ -182,6 +183,7 @@ export function buildPulpit(parent,batch,photos=[]){
       batch.add('Kanzel · Leuchter','rod',m,...point(a,0,y,.811),2*r,h,2*r);
     }
     bead(a,gold,0,2.858,.811,.054);
+    markWick(parent,'Kanzel',...point(a,0,3.22,.811));
   }
   trim(lectern,ink,0,3.041,.876,.038,.065,.411,-.37);
 

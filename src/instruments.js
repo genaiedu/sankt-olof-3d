@@ -1,3 +1,4 @@
+import {markWick} from './taper-light.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {finish} from './surfaces.js';
@@ -231,5 +232,6 @@ export function buildFont(parent,Batch){
   mount(group,'Taufleuchter',stem.translate(0,-.006,-.73),brass);
   batch.add('Taufkerze','rod',material('#ffefd4'),0,1.353,-.73,.074,.529,.074);
   batch.add('Docht','rod',material('#3f3022'),0,1.625,-.73,.006,.02,.006);
+  markWick(parent,'Taufstein',fontX,1.625,fontZ-.73);
   batch.build();
 }

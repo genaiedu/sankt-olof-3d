@@ -7,6 +7,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {buildPortals} from '../src/portals.js';
 import {detailChurch} from '../src/architecture.js';
 import {churchLights} from '../src/church-lights.js';
+import {tapers} from '../src/taper-light.js';
 import {skyField} from '../src/window-light.js';
 import {interiorLightValues} from '../src/interior-lighting.js';
 import {restoreMaterials} from '../src/surfaces.js';
@@ -57,6 +58,42 @@ test('each chandelier lights the centre of its two tiers in the fitted Blender m
   assert(!lamps.some(l=>l.castShadow));
 });
 
+test('all 25 permanent candles burn day and night, including Advent',()=>{
+  const choir=model.getObjectByName('Chor · Kerzenschein');
+  const nave=model.getObjectByName('Langhaus · Kerzenschein');
+  const glow=model.getObjectByName('Kerzen · Lichtschein');
+  const sites=nave.parent.userData.tapers;
+  assert.equal(choir.count,16);
+  assert.equal(nave.count,9);
+  assert.equal(glow.count,25);
+  for(const name of ['Annenaltar','Marienaltar','Trinitätsaltar','Kanzel','Taufstein']){
+    assert.equal(sites.filter(s=>s.name===name).length,name==='Taufstein'?1:2,name);
+  }
+  for(const date of ['2026-02-02','2026-04-05','2026-12-13','2023-12-24']){
+    for(const day of [0,.45,1]){
+      set(date,day);
+      assert.equal(named('Siebenarmiger Leuchter').length,2);
+      assert(choir.visible&&nave.visible&&choir.material.color.r>2&&nave.material.color.r>2);
+      assert(tapers.tint.value.r>0&&glow.material.opacity>0);
+    }
+  }
+  const {data,width}=tapers.map.value.image;
+  const pos=(mesh,i)=>new Vector3().fromArray(mesh.instanceMatrix.array,16*i+12);
+  for(let i=0;i<glow.count;i++){
+    const p=i<16?pos(choir,i):pos(nave,i-16);
+    assert(p.distanceTo(pos(glow,i))<.00001);
+    if(i<14)continue;
+    const cell=Math.floor((p.x+11)*2)+width*Math.floor((p.z+8)*2);
+    assert([cell,cell+width/2].some(j=>{
+      const [x,y,z,power]=data.subarray(4*j,4*j+4);
+      return power>0&&p.distanceTo(new Vector3(x,y,z))<.00001;
+    }),'individual taper must illuminate its own position');
+  }
+  for(const [x,z] of [[-2.815,5.019],[-2.185,5.019]]){
+    assert(sites.some(s=>s.name==='Annenaltar'&&s.position.distanceTo(new Vector3(x,1.305,z))<.001));
+  }
+});
+
 test('only burning candles light the altar, porch, trees and rail, even at overlapping feasts',()=>{
   const ids=lamps.map(l=>l.id);
   for(const [index,day] of ['11-29','12-06','12-13','12-20'].entries()){
@@ -69,8 +106,8 @@ test('only burning candles light the altar, porch, trees and rail, even at overl
     });
     assert.equal(named('Luciakrone').length,Number(index===2));
     if(index===2)assert(named('Luciakrone')[0].position.distanceTo(new Vector3(-1,3.162,9))<.005);
-    assert.equal(named('Siebenarmiger Leuchter').length,0);
-    assert(!model.getObjectByName('Chor · Kerzenschein').visible);
+    assert.equal(named('Siebenarmiger Leuchter').length,2);
+    assert(model.getObjectByName('Chor · Kerzenschein').visible);
   }
   set('2023-12-24');
   assert.equal(named('Weihnachtsbaum').length,2);
@@ -78,14 +115,14 @@ test('only burning candles light the altar, porch, trees and rail, even at overl
   set('2026-12-24');
   assert.equal(named('Weihnachtsbaum').length,2);
   assert.equal(named('Siebenarmiger Leuchter').length,2);
-  assert.equal(named('Altarkerze').length,2);
+  assert.equal(model.getObjectByName('Chor · Kerzenschein').count,16);
   set('2026-10-31');
   assert.equal(named('Gedenklichter').length,2);
   set('2026-04-05',1);
   assert.equal(named('Osterkerze').length,1);
-  assert.equal(named('Altarkerze').length,0);
+  assert.equal(named('Siebenarmiger Leuchter').length,2);
   set('2026-02-02',1);
-  assert.equal(lamps.filter(l=>l.intensity>0).length,7);
+  assert.equal(lamps.filter(l=>l.intensity>0).length,9);
   assert.deepEqual(scene.children.filter(m=>m.isPointLight).map(l=>l.id),ids);
 });
 
@@ -110,6 +147,8 @@ test('the diffuse sky faces the windows, disappears at night and never changes t
   const shader={...ShaderLib.standard,uniforms:{}};
   model.getObjectByName('Mauerwerk und Bogenlaibungen').material.onBeforeCompile(shader);
   assert.equal(shader.uniforms.uSkyMap.value,map);
+  assert.equal(shader.uniforms.uTapers.value,tapers.map.value);
+  assert(shader.fragmentShader.includes('taperFlux(texture(uTapers,'));
   assert(shader.fragmentShader.includes('texture(uSkyMap,'));
 });
 

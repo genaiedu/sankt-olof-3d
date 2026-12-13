@@ -1,6 +1,7 @@
 import {IrradianceNode,PointLight,PointLightNode} from 'three/webgpu';
 import {wgslFn,uniform,vec2,vec3,vec4,positionWorld,positionLocal,positionGeometry,positionView,normalWorldGeometry,normalView,cameraViewMatrix,
   cameraPosition,texture,texture3D,uv,materialColor,normalWorld,materialRoughness,lights,abs,mix,max,exp,fog,sin,smoothstep} from 'three/tsl';
+import {tapers} from '../taper-light.js';
 import {skyField} from '../window-light.js';
 import {chandelierRange} from '../church-lights.js';
 import {surfaceInputs,surfaceWeather,surfaceMap} from '../surfaces.js';
@@ -156,7 +157,15 @@ export function installMaterials(renderer,scene,sky,vegetation){
   const direction=field.xyz.mul(255).sub(128).div(127);
   const energy=field.w.mul(5).mul(max(.06,direction.dot(normalWorld).mul(.57).add(.36)));
   const indirect=uniform(skyField.tint.value).mul(energy).add(uniform(skyField.reflected.value).mul(bounce));
-  const skyLight=new IrradianceNode(indirect.mul(roomMask));
+  const tile=positionWorld.xz.add(vec2(11,8)).div(vec2(64,16));
+  function taperFlux(uv){
+    const wick=texture(tapers.map.value,uv),ray=wick.xyz.sub(positionWorld);
+    const d2=ray.lengthSq(),fade=max(0,d2.div(tapers.range**2).oneMinus());
+    const angle=max(0,normalWorld.dot(ray)).div(max(d2,.00001).sqrt());
+    return wick.w.mul(fade).mul(fade).mul(angle).div(d2.add(.016));
+  }
+  const warm=uniform(tapers.tint.value).mul(taperFlux(tile).add(taperFlux(tile.add(vec2(.5,0)))));
+  const skyLight=new IrradianceNode(indirect.add(warm).mul(roomMask));
   const weather=liveGroup(surfaceWeather),wind=live(vegetation.wind);
   const done=new Map();
   function convert(source){
