@@ -1,3 +1,4 @@
+import {prepareEntrance} from './flight-preparation.js';
 import {sanctuaryLight} from './sanctuary-light.js';
 import {startOptions,feastOptions} from './start.js';
 import {shrineViews} from './side-altars.js';
@@ -660,6 +661,15 @@ async function init(){
     if(gpu){
       $('load-text').textContent='WebGPU bereitet Licht und Materialien vor …';
       await gpu.convert(scene,camera,atmosphere,vegetation);
+    }
+    if(!options.view){
+      $('load-text').textContent='Westportal, Kirchenschiff und Chor vorbereiten …';
+      $('progress').value=96;
+      try{
+        await prepareEntrance({renderer,scene,camera,route,target:composer?.readBuffer,portals,updateDetail,display,vegetation});
+      }catch(error){
+        console.warn('Der Rundflug startet ohne vollständige Vorschau.',error);
+      }
     }
     clock.start();
     ready=true;$('walk').disabled=false;$('flight').disabled=false;$('progress').value=100;$('loading').hidden=true;

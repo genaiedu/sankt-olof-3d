@@ -80,7 +80,7 @@ export function sanctuaryLight(scene,model,lights){
     mesh.name=dust?'Staub im Gegenlicht':'Streulicht';mesh.frustumCulled=false;
     // The renderer allocates or replaces the shadow texture immediately
     // before the colour pass, including after a quality change.
-    mesh.onBeforeRender=()=>{uniforms.depthFromSun.value=shadow.map?.texture;};
+    mesh.onBeforeRender=()=>{uniforms.depthFromSun.value=shadow?.map?.texture;};
     mesh.userData.noOcclusion=true;mesh.renderOrder=3;volume.add(mesh);
   }
   let shadow;
