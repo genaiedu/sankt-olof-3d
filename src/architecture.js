@@ -10,6 +10,13 @@ import {sideAltars} from './side-altars.js';
 import {eastWall} from './lime-paint.js';
 import {rebuildOpenings} from './arches.js';
 
+// Both the three dressed stones and the cut in the churchyard use these
+// dimensions. The run is measured along the ground, from the brick floor.
+export const thresholds=[
+  {x:-10,z:0,width:1.8,west:true},
+  {x:-1,z:12,width:2.1,west:false}
+].map(portal=>({...portal,run:.815,slab:portal.width*.36}));
+
 // Share geometry and materials across all repeated mouldings and fittings.
 export class Batch {
   constructor(parent){this.parent=parent;this.items=new Map();this.temp=new THREE.Object3D();}
@@ -109,22 +116,21 @@ export function detailChurch(model,photos=[]){
   }
 
   // The door leaves and shaped heads are installed separately in portals.js.
-  function portal(x,z,dir,width){
+  for(const {x,z,west,width,run,slab} of thresholds){
+    const dir=west?-Math.PI/2:0;
     const at=(u,y,v)=>[x+Math.cos(dir)*u+Math.sin(dir)*v,y,z-Math.sin(dir)*u+Math.cos(dir)*v];
     // Continuous paving from the brick floor to the gravel. Even the joints
     // are flush, with no lip or interrupted strip under the open leaves.
-    const run=.815,drop=.00328,length=Math.hypot(run,drop),w=width*.36;
+    const drop=.00328,length=Math.hypot(run,drop),tilt=Math.atan2(drop,run);
     for(let j=-1;j<=1;j++){
-      const tilt=Math.atan2(drop,run);
-      box(stone,...at(j*w,-.00136-.022*Math.cos(tilt),run/2+.022*Math.sin(tilt)),
-        w,.044,length,dir,tilt,0,j?0xf9f6f0:0xffffff);
+      // Offset the box from the centre of its sloping upper face.
+      box(stone,...at(j*slab,-.00136-.022*Math.cos(tilt),run/2-.022*Math.sin(tilt)),
+        slab,.044,length,dir,tilt,0,j?0xf9f6f0:0xffffff);
     }
     for(const s of [-1,1]){
       box(stone,...at(s*(width/2+.24),.135,.31),.44,.27,.25,dir);
     }
   }
-  portal(-10,0,-Math.PI/2,1.8);
-  portal(-1,12,0,2.1);
   // A timber lining below the porch roof closes the view into the attic.
   box(oak,-1,6.27,9,5.56,.105,5.6);
   for(let i=-2;i<=2;i++)box(dark,-1,6.14,9+i*1.03,5.62,.175,.13);

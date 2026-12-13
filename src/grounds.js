@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {finish,seeded} from './surfaces.js';
-import {Batch} from './architecture.js';
+import {Batch,thresholds} from './architecture.js';
 
 // All plan coordinates here are Three.js X/Z (east/south). The only source
 // in east/north coordinates is the landscape exported with the Blender model.
@@ -163,15 +163,44 @@ const soil=`
   diffuseColor.rgb=grass*contact*woodland;
 `;
 
-function terrain(group,plan,grass,dusk){
-  const geom=new THREE.PlaneGeometry(1,1,196,196);geom.rotateX(-Math.PI/2);
-  const p=geom.attributes.position;
-  const expand=v=>Math.sign(v)*(Math.abs(v)*124+640*Math.pow(Math.abs(v)*2,4.4));
-  for(let i=0;i<p.count;i++){
-    const x=expand(p.getX(i)),z=expand(p.getZ(i));p.setXYZ(i,x,groundHeight(x,z),z);
-    geom.attributes.uv.setXY(i,x*.234,z*.234);
+// The illuminated gravel used to run beneath the threshold stones, meeting
+// them at zero depth separation. Give every slab its own opening in the grid
+// so the colour and occlusion passes both see just one surface.
+export function terrainGeometry(){
+  const openings=thresholds.map(({x,z,west,slab,run})=>{
+    const joints=[-1.5,-.5,.5,1.5].map(k=>(west?z:x)+k*slab);
+    return west?{x:[x-run,x],z:joints}:{x:joints,z:[z,z+run]};
+  });
+  function axis(key){
+    const spans=openings.map(o=>o[key]);
+    const values=spans.flat();
+    for(let i=-98;i<=98;i++){
+      const v=i/196,t=Math.sign(v)*(Math.abs(v)*124+640*Math.pow(Math.abs(v)*2,4.4));
+      if(!spans.some(a=>t>=a[0]-.1&&t<=a.at(-1)+.1))values.push(t);
+    }
+    return values.sort((a,b)=>a-b);
   }
+  const xs=axis('x'),zs=axis('z'),stride=xs.length;
+  const geom=new THREE.PlaneGeometry(1,1,stride-1,zs.length-1);
+  const {position,uv}=geom.attributes,indices=geom.index.array;
+  let count=0;
+  for(let j=0;j<zs.length;j++)for(let i=0;i<stride;i++){
+    const x=xs[i],z=zs[j],a=j*stride+i;
+    position.setXYZ(a,x,groundHeight(x,z),z);
+    uv.setXY(a,x*.234,z*.234);
+    if(i===stride-1||j===zs.length-1)continue;
+    if(openings.some(o=>x>=o.x[0]&&x<o.x.at(-1)&&z>=o.z[0]&&z<o.z.at(-1)))continue;
+    const b=a+stride;
+    indices[count++]=a;indices[count++]=b;indices[count++]=a+1;
+    indices[count++]=b;indices[count++]=b+1;indices[count++]=a+1;
+  }
+  geom.setIndex(new THREE.BufferAttribute(indices.subarray(0,count),1));
   geom.computeVertexNormals();
+  return geom;
+}
+
+function terrain(group,plan,grass,dusk){
+  const geom=terrainGeometry();
   const mat=new THREE.MeshStandardMaterial({map:grass.map,normalMap:grass.normalMap,roughness:1});
   mat.normalScale.set(.27,-.27);
   const mesh=new THREE.Mesh(geom,finish(mat,'grounds',true,{uPath:{value:plan.path},uContact:{value:plan.ambient},uDrive:{value:plan.access},uDusk:dusk,uGrove:{value:plan.distant}},soil));

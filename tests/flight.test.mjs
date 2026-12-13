@@ -2,8 +2,8 @@ import {buildPortals} from '../src/portals.js';
 import {pointBlocked} from '../src/navigation.js';
 import {porchTree} from '../src/porch-tree.js';
 import {porchBranches} from '../src/vegetation.js';
-import {groundHeight} from '../src/grounds.js';
-import {Box3,Group,Vector3} from 'three';
+import {groundHeight,terrainGeometry} from '../src/grounds.js';
+import {Box3,Group,Vector3,Mesh,Raycaster} from 'three';
 import {matches} from '../src/matches.js';
 import {fittedCollisions} from '../src/fittings.js';
 import test from 'node:test';
@@ -12,6 +12,26 @@ import {readFile} from 'node:fs/promises';
 import {FLIGHT_STOPS,flightRoute,sampleFlight,flightBlocked,flightCaption,flightClock,FLIGHT_DURATION,FIRST_FLIGHT_DURATION,SECOND_FLIGHT_START,ROOF_START,THIRD_FLIGHT_START} from '../src/flight.js';
 const raw=JSON.parse(await readFile(new URL('../public/assets/collisions.json',import.meta.url),'utf8'));
 const boxes=fittedCollisions(raw).map(b=>({min:{x:b.min[0],y:b.min[2],z:-b.max[1]},max:{x:b.max[0],y:b.max[2],z:-b.min[1]}}));
+test('gravel ends at the edges of all six threshold stones without gaps or overlap',()=>{
+  const ground=new Mesh(terrainGeometry());
+  const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,1);
+  for(const [x,z,width,west] of [[-10,0,1.8,true],[-1,12,2.1,false]]){
+    const gravelAt=(u,d)=>{
+      ray.ray.origin.set(x+(west?-d:u),.1,z+(west?u:d));
+      return ray.intersectObject(ground,false)[0];
+    };
+    for(const k of [-1,0,1]){
+      const u=k*width*.36;
+      for(const d of [.001,.4,.8149])assert(!gravelAt(u,d),'no gravel under stone');
+      assert(Math.abs(gravelAt(u,.8151).point.y+.003)<1e-6,'flush outer edge');
+    }
+    for(const s of [-1,1]){
+      assert(!gravelAt(s*(width*.54-.0001),.7));
+      assert(gravelAt(s*(width*.54+.0001),.7),'gravel abuts stone on both sides');
+    }
+  }
+  ground.geometry.dispose();ground.material.dispose();
+});
 test('chancel arch stays open below a solid wall and engaged vault console',()=>{
   assert(!flightBlocked({x:8,y:2,z:0},boxes),'walkable opening');
   assert(flightBlocked({x:8,y:5.8,z:0},boxes),'solid wall above the lower arch');
