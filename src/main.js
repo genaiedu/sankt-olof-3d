@@ -134,6 +134,7 @@ $('time-controls').addEventListener('toggle',showControls);
 document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',showControls));
 const move=new THREE.Vector3();const target=new THREE.Vector3();
 const stations={
+  kirchhof:{label:'Schmuck am Südportal',pos:[-4.1,1.66,24.4],look:[-3.85,5.25,12.58],tag:'Kirchhof',title:'Vor dem Südportal',text:'Im Advent und zu Weihnachten trägt die große Fichte einen leuchtenden Stern. Wähle unter „Datum & Wetter“ auch Ostern, Mittsommer oder Erntedank und gehe bis zum Eingang.'},
   ...shrineViews,
   baeume:{label:'Bäume im Jahreslauf',pos:[2.4,7.38,22.4],look:[2.53,6.35,15.86],tag:'Kirchhof',title:'Vom Blütenstand zur Frucht',text:'Als Vorbild für diesen Baum dient die Schwedische Mehlbeere. Die genaue Art vor Ort ist ungewiss. Vergleiche unter „Datum & Wetter“ Anfang Juni, Ende September und Mitte Dezember.'},
   sterne:{label:'Sternenhimmel',pos:[-2.6,1.66,29],look:[-.89,25.5,9.07],tag:'Blick nach Norden',title:'Über dem Glockengiebel',text:'Bei klarer Nacht steht der Polarstern über dem Giebel. Ziehe im Bild, um dich umzusehen. Unter „Datum & Wetter“ kannst du eine Winternacht und „Sonne“ für klaren Himmel wählen.'},
@@ -283,7 +284,7 @@ function frameLens(){
       Math.log(Math.tan(match.lens.fov*half)),match.weight)))/half;
   }
   if(mode==='walk'){
-    target=place==='sterne'?74+portrait*10:58;
+    target=place==='sterne'?74+portrait*10:place==='kirchhof'?64+portrait*26:58;
     if(Object.hasOwn(shrineViews,place)){
       const [x,,z]=stations[place].pos;
       const weight=1-THREE.MathUtils.smoothstep(Math.hypot(p.x-x,p.z-z),.08,.82);
@@ -319,7 +320,7 @@ function setMode(next) {
   $('flight').textContent=next==='flight'?(flightPaused?'Flug fortsetzen':'Flug pausieren'):'Rundflug';$('flight').setAttribute('aria-pressed',String(next==='flight'&&!flightPaused));
   $('walk').hidden=next==='walk';$('orbit').hidden=next==='orbit';$('walking-tools').hidden=next!=='walk';$('touch-pad').hidden=next!=='walk'||(!matchMedia('(pointer:coarse)').matches&&innerWidth>760);
   $('help').textContent=next==='orbit'?'Ziehen zum Drehen · Scrollen zum Zoomen':'↑ / ↓: vor & zurück · ← / →: drehen · Ziehen: umsehen';
-  $('reticle').hidden=next!=='walk'||Object.hasOwn(shrineViews,place)||['choir','altarbild','altartisch','leuchter','altar','sterne','adventskranz'].includes(place);
+  $('reticle').hidden=next!=='walk'||Object.hasOwn(shrineViews,place)||['choir','altarbild','altartisch','leuchter','altar','kirchhof','sterne','adventskranz'].includes(place);
   if(next==='orbit'&&document.pointerLockElement)document.exitPointerLock();
 }
 function updateFlight(dt){
@@ -695,7 +696,8 @@ $('show-feast').onclick=()=>{
   const requested=$('date').value;
   weather.stopLive();
   if(document.pointerLockElement)document.exitPointerLock();
-  goTo(festival(requested).ids.has('advent')?'adventskranz':'choir');
+  const {ids}=festival(requested);
+  goTo(ids.has('christmas')?'kirchhof':ids.has('advent')?'adventskranz':'choir');
   prefs.date=requested;selectTime(720);
   $('time-controls').open=false;
 };

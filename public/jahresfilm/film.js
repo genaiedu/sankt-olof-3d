@@ -81,6 +81,12 @@ document.addEventListener('keydown', e => {
 $('chapters').hidden = false;
 cover.hidden = false;
 video.controls = false;
+const params = new URLSearchParams(location.search);
+const seconds = Number(params.get('t'));
 if (video.error) failed();
-else if (new URLSearchParams(location.search).has('start')) play();
+else if (params.has('t') && Number.isFinite(seconds) && seconds >= 0 && seconds < 720) {
+  // Preserve the requested scene when autoplay requires an explicit tap.
+  if (video.readyState >= 1) play(seconds);
+  else video.addEventListener('loadedmetadata', () => play(seconds), {once:true});
+} else if (params.has('start')) play();
 
