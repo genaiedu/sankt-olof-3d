@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {seeded} from './surfaces.js';
+import {adventWreath,seasonalShapes} from './advent.js';
 import {festival} from './church-year.js';
 
 const tau=2*Math.PI,cos=Math.cos,sin=Math.sin;
@@ -19,8 +20,8 @@ export function festiveGroup({ids,candles,label}){
   const batches=new Map(),obj=new T.Object3D(),up=new T.Vector3(0,1,0);
   const shape={
     ball:()=>new T.SphereGeometry(1,10,7),leaf:()=>new T.OctahedronGeometry(1),
-    rod:()=>new T.CylinderGeometry(1,1,1,14),twig:()=>new T.CylinderGeometry(.02,1,1,6),
-    box:()=>new T.BoxGeometry(1,1,1),light:()=>new T.SphereGeometry(1,8,6)
+    rod:()=>new T.CylinderGeometry(1,1,1,has('advent')?24:14),twig:()=>new T.CylinderGeometry(.02,1,1,6),
+    box:()=>new T.BoxGeometry(1,1,1),...seasonalShapes
   };
   function add(kind,color,x,y,z,w,h,d,rotation){
     if(!batches.has(kind))batches.set(kind,[]);
@@ -158,27 +159,19 @@ export function festiveGroup({ids,candles,label}){
     }
     flame(x-.034,2.87,z,.021);
   }
-  // Wreath and sockets use a single origin. In particular, never
-  // position the flames on the central aisle independently of the ring.
-  function candleRing(x,y,z,r,thick,number,lit,offset){
-    wreath(x,y,z,r,thick);
-    for(let i=0;i<number;i++){
-      const a=i*tau/number+offset,advent=number===4;
-      const h=advent?.298-.031*Math.max(0,lit-i-1):.223;
-      const xx=x+r*cos(a),zz=z+r*sin(a);
-      candle(xx,y+.53*thick,zz,h,advent?.058:.023,i<lit,advent?'#aa1126':white);
-    }
-  }
   if(has('advent')){
-    candleRing(centre,table+.078,0,.38,.108,4,candles,.437);
-    ribbons(centre-.448,table+.10,0,[red,gold]);
+    adventWreath({add,ball,rod,flame},centre,table,candles);
     if(!has('christmas'))for(const s of sides)ribbons(11.64,.935,s*1.55,[red,red]);
   }
   if(has('lucia')){
     // Separate the two feasts: the crown hangs from the middle porch
     // beam, well above the flight path. The altar is reserved for Advent.
     const x=-1,y=2.83,z=9;
-    candleRing(x,y,z,.486,.075,7,7,.16);
+    wreath(x,y,z,.486,.075);
+    for(let i=0;i<7;i++){
+      const a=i*tau/7+.16;
+      candle(x+.486*cos(a),y+.53*.075,z+.486*sin(a),.223,.023);
+    }
     for(let i=0;i<3;i++){
       const a=i*tau/3+.60;
       stem(red,[x+.486*cos(a),y,z+.486*sin(a)],[x,y+1,z],.014);
@@ -246,11 +239,18 @@ export function festiveGroup({ids,candles,label}){
     }
   }
   for(const [kind,instances] of batches){
-    const material=kind==='light'?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.72});
-    const mesh=new T.InstancedMesh(shape[kind](),material,instances.length);
+    const geometry=shape[kind]();
+    const vertexColors=!!geometry.attributes.color;
+    const material=kind==='light'?new T.MeshBasicMaterial({vertexColors}):
+      kind==='halo'?new T.MeshBasicMaterial({vertexColors,transparent:true,blending:T.AdditiveBlending,
+        depthWrite:false,side:T.DoubleSide,forceSinglePass:true}):
+      new T.MeshStandardMaterial({vertexColors,roughness:kind==='cup'?.31:kind==='ball'?.43:.76,
+        metalness:kind==='cup'?.68:0,side:vertexColors?T.DoubleSide:T.FrontSide});
+    const mesh=new T.InstancedMesh(geometry,material,instances.length);
     mesh.name=root.name+' · '+kind;
     instances.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);});
-    mesh.castShadow=mesh.receiveShadow=kind!=='light';
+    mesh.castShadow=mesh.receiveShadow=kind!=='light'&&kind!=='halo';
+    if(kind==='spray')mesh.castShadow=false; // the core provides a solid, stable shadow
     root.add(mesh);
   }
   return root;
@@ -272,6 +272,19 @@ export function seasonalDisplay(scene){
     if(group)scene.add(group);
     return event.label;
   }
+  show.detail=(position,overhead)=>{
+    if(!group)return;
+    group.visible=!overhead;
+    if(overhead||!show.advent())return;
+    const distance=Math.hypot(position.x-centre,position.y-1.54,position.z);
+    for(const mesh of group.children){
+      const geo=mesh.geometry,coarse=geo.userData.distantCount;
+      if(coarse){
+        if(distance>9)geo.setDrawRange(0,coarse);
+        else if(distance<7.5)geo.setDrawRange(0,geo.index.count);
+      }
+    }
+  };
   show.advent=()=>event?.ids.has('advent');
   show.blocks=(x,z)=>event?.ids.has('christmas')&&trees.some(c=>Math.hypot(x-treeX,z-c)<.53);
   return show;

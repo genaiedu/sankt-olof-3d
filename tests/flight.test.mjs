@@ -169,6 +169,38 @@ test('reconstructed GLB with portals, vaults, furnishings and bell gable',async 
   const added=detailChurch(model,[908,908,908,900,2111,1921,1920,853,1920,1553].map(height=>new Texture({width:height===1553?1771:1280,height})));
   model.updateMatrixWorld(true);
   const ray=new Raycaster();
+  await t.test('distance meshes retain their images and overhead passes skip hidden furnishings',async()=>{
+    const {interiorDetail}=await import('../src/interior-detail.js');
+    let baked;
+    try{
+      baked=JSON.parse(await readFile(new URL('../src/generated/retables-lod.json',import.meta.url),'utf8'));
+    }catch(error){if(error.code!=='ENOENT')throw error;}
+    const panels=[];
+    model.traverseVisible(o=>{if(o.userData.reliefGrid)panels.push([o,o.geometry]);});
+    assert(panels.length>8);
+    const count=()=>{let n=0;model.traverseVisible(o=>{
+      if(o.isMesh)n+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.count??1);
+    });return n;};
+    const near=count(),update=interiorDetail(model,baked);
+    update(new Vector3(-24,5,0));
+    const far=count();
+    assert(near-far>150000);
+    for(const [o,full] of panels){
+      assert(o.geometry.index.count<full.index.count*.2);
+      assert(o.geometry.attributes.uv.array.every(Number.isFinite));
+      if(baked?.[o.name])assert.equal(o.geometry.index.count,baked[o.name].i.length);
+    }
+    assert(update(new Vector3(-4,17,0)));
+    const roof=count();
+    assert(roof<far&&added.getObjectByName('Gewölbte Fensteröffnungen').visible);
+    assert(update(new Vector3(-4,12.5,0)));
+    assert(!update(new Vector3(12.6,1.66,0)));
+    assert(added.getObjectByName('Hochaltar · Kreuzigung').visible);
+    console.log('Church triangle budget: full',near,'distant',far,'overhead',roof);
+    // Restore every panel to its original resolution for the detailed ray tests.
+    for(const [o,g] of panels)o.geometry=g;
+    assert.equal(count(),near);
+  });
   await t.test('side altars and painted details face the accessible visitor positions',async()=>{
     const {shrineViews}=await import('../src/side-altars.js');
     for(const [id,view] of Object.entries(shrineViews)){

@@ -46,25 +46,55 @@ export function relief(parent,name,mat,place,w,h,corners,n,m,model,dimensions=[1
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geo.setIndex(indices);geo.computeVertexNormals();
-  mesh(parent,name,geo,mat);
+  const panel=mesh(parent,name,geo,mat);
+  panel.userData.reliefGrid=[n,m];
+  return panel;
 }
 export const oval=(x,y,cx,cy,rx,ry)=>Math.max(0,1-((x-cx)/rx)**2-((y-cy)/ry)**2)**1.35;
 const softness=(d,r)=>1-T.MathUtils.smoothstep(Math.abs(d),r*.62,r);
+// Smooth, narrow modelling along a measured line in the front photograph.
+function ridge(x,y,ax,ay,bx,by,r){
+  const u=bx-ax,v=by-ay;
+  const t=T.MathUtils.clamp(((x-ax)*u+(y-ay)*v)/(u*u+v*v),0,1);
+  return Math.max(0,1-((x-ax-t*u)**2+(y-ay-t*v)**2)/(r*r))**1.25;
+}
+// Head positions in the two ranks. The front group includes the three
+// seated women to the left of the cross and the kneeling men to its right.
+const crowd=[
+  [494,276],[508,274],[523,270],[539,268],[501,289],[517,289],[528,282],[547,280],
+  [560,277],[601,276],[619,288],[719,275],[732,271],[741,279],[762,271],[773,276],
+  [786,273],[797,272],[809,273],[791,284],[803,282],[813,282],
+  [485,298],[499,299],[519,304],[537,287],[553,294],[571,294],[587,314],[601,319],
+  [617,318],[644,291],[694,280],[690,315],[686,331],[718,285],[728,293],[752,285],
+  [769,292],[795,298],[812,298],[829,299]
+];
 function calvary(x,y){
   let depth=.006;
-  // Three crosses above the groups of figures on Calvary.
-  for(const [cx,cy,rise] of [[548,204,62],[661,219,92],[774,205,60]]){
-    const mid=cx===661;
-    const beam=softness(y-cy,mid?10:5)*softness(x-cx,mid?54:21);
-    const post=softness(x-cx,mid?10:5)*softness(y-cy-rise*.30,rise*.71);
-    depth=Math.max(depth,.032*Math.max(beam,post)+.049*oval(x,y,cx,cy+22,12,32)
-      +.043*oval(x,y,cx,cy+(mid?5:-5),9,10));
+  // Central cross, gilded quatrefoils and the carved figure before it.
+  if(x>598&&x<725&&y<329){
+    const beam=softness(y-217,7.8)*softness(x-662,54);
+    const post=softness(x-662,7)*softness(y-248,78);
+    const ends=Math.max(oval(x,y,613,217,12,12),oval(x,y,710,217,12,12),
+      oval(x,y,662,184,11,11),oval(x,y,662,308,12,12));
+    const figure=Math.max(oval(x,y,661,222,6.7,7.3),oval(x,y,662,242,8,19),
+      ridge(x,y,630,214,660,231,3.8),ridge(x,y,663,231,695,214,3.8),
+      ridge(x,y,659,255,662,292,4.2),ridge(x,y,665,254,662,292,3.6));
+    depth+=Math.max(.049*Math.max(beam,post),.065*ends,.103*figure);
   }
-  // Stagger the crowd in two ranks rather than embossing image brightness.
-  for(const [cx,cy] of [[496,286],[513,282],[530,274],[548,282],[605,277],[625,284],[686,276],[716,288],[740,276],[760,276],[790,286],[812,284],[830,293],
-    [489,309],[508,307],[533,302],[552,295],[571,297],[594,314],[616,316],[644,303],[682,322],[708,301],[730,296],[753,301],[775,292],[798,299],[817,310]]){
-    const d=cy>290?.085:.047;
-    depth=Math.max(depth,d*oval(x,y,cx,cy+27,15,37)+d*.74*oval(x,y,cx,cy,9,11));
+  for(const [cx,cy] of [[548,202],[774,206]]){
+    const beam=softness(y-cy,5)*softness(x-cx,21);
+    const post=softness(x-cx,5)*softness(y-cy-34,42);
+    depth=Math.max(depth,.038*Math.max(beam,post),.071*oval(x,y,cx,cy+13,9,19),
+      .075*oval(x,y,cx,cy-5,6,7),.059*ridge(x,y,cx,cy+21,cx,cy+60,6.5));
+  }
+  if(y<257||y>364)return depth;
+  for(let i=0;i<crowd.length;i++){
+    const [cx,cy]=crowd[i];
+    if(Math.abs(x-cx)>17||y<cy-11)continue;
+    const front=i>=21,reach=Math.min(360-cy,front?63:44);
+    const robe=oval(x,y,cx,cy+reach*.56,front?14:11,reach*.63);
+    const head=oval(x,y,cx,cy,7.7,9.2);
+    depth=Math.max(depth,(front?.123:.073)*head,(front?.101:.065)*robe*(1+.11*Math.cos((x-cx)*1.3)));
   }
   return depth;
 }
@@ -88,9 +118,9 @@ export function buildTriptych(group,batch,texture){
   const rod=(m,x,y,z,r,h)=>add('rod',m,x,y,z,2*r,h,2*r);
   const photo=texture?painted(texture):null;
   const fillets=[];
-  function curve(points,r){
+  function curve(points,r,segments=16){
     const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
-    fillets.push(new T.TubeGeometry(path,16,r,6,false));
+    fillets.push(new T.TubeGeometry(path,segments,r,5,false));
   }
   // The pivot lies on the vertical hinge line. Positive depth faces west.
   function panel(side){
@@ -108,6 +138,8 @@ export function buildTriptych(group,batch,texture){
       rail(oak,z,mid,front/2,margin,high,front+.012);
       rail(edge,z,mid,front+.006,margin*.63,high,.012);
       rail(gilt,dir*(inner/2+.003),mid,front-.004,.009,high-.035,.013);
+      rail(shadow,dir*(inner/2-.006),mid,front-.024,.009,high-.063,.017);
+      rail(baseMetal,z,mid,front+.014,.008,high-.05,.006);
       const y=dir===1?top-.025:base+.025;
       rail(oak,0,y,front*.51,inner,.05,front+.018);
       rail(edge,0,y,front+.01,inner,.023,.013);
@@ -133,23 +165,43 @@ export function buildTriptych(group,batch,texture){
       }
       if(photo)relief(root,side?'Hochaltar · '+(side<0?'linker':'rechter')+' Flügel '+(row+1):'Hochaltar · Kreuzigung',
         photo,(u,y,d)=>point(u,y+(upper+lower)/2,d+.003),inner+.004,upper-lower+.004,
-        corners,side?88:182,side?48:112,side?saints:calvary);
-      // A projecting cornice above every bay, with a gilded arch and a finial.
+        corners,side?88:244,side?48:150,side?saints:calvary);
+      // Eight shallow arches across the centre and four above each wing.
+      // Smaller cusps follow the gilded lip. Keep the centre clear for the
+      // top of the cross, and batch all the mouldings into one draw call.
       const count=side?4:8,step=inner/count;
       rail(oak,0,upper-.011,front-.032,inner,.028,.064);
-      rail(gilt,0,upper-.014,front+.002,inner,.011,.014);
+      rail(gilt,0,upper-.014,front+.002,inner,.009,.014);
       for(let k=0;k<count;k++){
         const start=-inner/2+k*step;
-        curve(Array.from({length:9},(_,j)=>{
-          const a=j*Math.PI/8;
-          return point(start+.5*step*(1-Math.cos(a)),upper-.145+.087*Math.sin(a),front-.036);
-        }),.008);
-        if(k)add('ball',gilt,...point(start,upper-.15,front-.036),.021,.04,.021);
+        const lip=t=>upper-.126+.079*Math.sqrt(Math.max(0,4*t*(1-t)));
+        const points=(offset,rise)=>Array.from({length:17},(_,j)=>{
+          const u=.5-.5*Math.cos(j*Math.PI/16);
+          return point(start+u*step,lip(u)+rise,front+offset);
+        });
+        curve(points(-.022,0),.0062);
+        curve(points(-.026,.013),.0032);
+        for(let j=0;j<11;j++){
+          const u=(j+.5)/11,h=upper-lip(u)-.021;
+          rail(j%2?edge:baseMetal,start+step*u,upper-.018-h/2,front-.041,.005,h,.012);
+        }
+        for(let j=0;j<6;j++){
+          const cusp=Array.from({length:7},(_,i)=>{
+            const f=i/6,u=(j+f)/6;
+            return point(start+step*u,lip(u)-.026+.017*Math.sin(Math.PI*f),front-.021);
+          });
+          curve(cusp,.0038,6);
+          if(j)add('ball',gilt,...cusp[0],.011,.016,.011);
+        }
+        if(k){
+          add('ball',gilt,...point(start,upper-.15,front-.022),.021,.031,.021);
+          add('ball',gilt,...point(start,upper-.17,front-.022),.009,.017,.009);
+        }
       }
     }
     if(!side){
-      rail(oak,0,base+.17,.066,inner,.022,.13);
-      rail(gilt,0,base+.179,.135,inner,.011,.01);
+      rail(oak,0,base+.158,.066,inner,.019,.13);
+      rail(gilt,0,base+.164,.135,inner,.009,.01);
       for(let i=-2;i<=2;i++)rail(gilt,i*inner/6,base+.11,.084,.013,.112,.099);
     }
   }
@@ -180,6 +232,13 @@ export function buildTriptych(group,batch,texture){
   }
   mesh(root,'Hochaltar · vergoldete Bogenfriese',mergeGeometries(fillets),gilt);
   fillets.forEach(g=>g.dispose());
+  // The seven arcades under the shrine share a marbled, ochre-painted
+  // wooden backing. Crop inside the two tapers, leaving both candlesticks
+  // as freestanding objects. Perspective is corrected at each corner.
+  if(photo)relief(root,'Hochaltar · bemalte Predella',photo,
+    (u,y,d)=>[14.905-d,1.609+y,u],2.08,.487,
+    [[544,431],[774,431],[774,463],[544,463]],108,24,
+    (x,y)=>.001+.002*softness((x-544)%33-16,15));
   // Linen with slight vertical folds. The centre band follows the same folds.
   box(linen('#c6baa5'),14.435,.637,0,1.065,1.274,2.14);
   box(cloth,14.40,1.308,0,1.12,.067,2.24);
@@ -217,12 +276,52 @@ export function buildTriptych(group,batch,texture){
   }
 }
 
+// Relative depths measured along the viewing direction are estimates.
+// Trace the contours in Castor's photograph (524 × 900 reference space).
+function throne(x,y){
+  const line=(...p)=>ridge(x,y,...p);
+  const relief=(...p)=>oval(x,y,...p);
+  let d=.009;
+  if(y<148){
+    // Scrollwork overhead, standing free of the oak backboard.
+    d+=.047*softness(y-64,71)*(.76+.24*Math.cos(x*.17+Math.sin(y*.12)));
+  }
+  for(const s of [-1,1]){
+    const a=s===-1?122:367;
+    const feather=1+.1*Math.cos((x-a)*.49+y*.027);
+    d=Math.max(d,.08*relief(a,314,63,125)*feather,
+      .081*line(a+41*s,302,a+66*s,458,22)*feather,
+      .10*relief(a,365,45,63),.135*relief(a,310,24,27));
+  }
+  // Tiara, face, beard, red mantle and folded blue sleeves.
+  d=Math.max(d,.146*relief(250,220,57,51),.174*relief(249,272,58,78),
+    .15*relief(247,326,46,54),.158*relief(248,434,125,132),
+    .172*line(134,472,211,509,44),.172*line(365,462,290,511,44),
+    .224*relief(119,439,38,34),.226*relief(380,438,40,36),
+    .244*relief(394,405,27,28));
+  if(y>500){
+    const folds=1+.105*Math.cos(.115*x+.008*y+.86*Math.sin(y*.050));
+    d=Math.max(d,.14*relief(245,647,150,154)*folds,
+      .19*relief(168,606,62,81)*folds,.19*relief(308,612,62,81)*folds,
+      .105*line(110,743,368,743,39)*folds);
+  }
+  // The cross, the hands carrying it and Christ form the front rank.
+  const cross=Math.max(line(240,362,232,781,12),line(109,421,389,432,13));
+  const figure=Math.max(relief(240,431,21,24),relief(255,482,29,53),
+    line(149,412,235,454,10),line(260,455,366,427,10),
+    line(246,528,236,625,12),line(267,528,245,627,12));
+  const backing=d+Math.max(0,.222-d)*cross;
+  return backing+Math.max(0,.302-backing)*figure;
+}
 export function gracePanel(group,map){
-  // The complete figure group stays within the open red canopy.
-  relief(group,'Trinitätsaltar · Gnadenstuhl',painted(map),
+  const mat=painted(map);
+  // Stop before the lower strip. It belongs on the projecting base of
+  // the shrine and used to appear a second time directly under the feet.
+  relief(group,'Trinitätsaltar · Gnadenstuhl',mat,
     (u,y,d)=>[1.041-d,2.975+y,u],.927,1.656,
-    [[42,35],[484,35],[484,880],[27,880]],92,155,
-    (x,y)=>.012+.085*oval(x,y,249,266,77,104)+.14*oval(x,y,253,478,173,184)
-      +.104*oval(x,y,255,488,55,98)+.078*oval(x,y,262,668,157,130)
-      +.047*oval(x,y,108,308,57,90)+.047*oval(x,y,377,296,62,90),[524,900]);
+    [[45,6],[475,6],[477,787],[30,787]],146,236,throne,[524,900]);
+  relief(group,'Trinitätsaltar · Maßwerk am Sockel',mat,
+    (u,y,d)=>[.626-d,1.976+y,u],.995,.248,
+    [[29,798],[479,798],[479,898],[25,898]],120,28,
+    (x,y)=>.004+.014*softness((x-24)%42-21,6)+.012*softness(y-805,8),[524,900]);
 }

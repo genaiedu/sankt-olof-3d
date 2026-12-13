@@ -161,8 +161,10 @@ test('festive geometry is finite, reusable and removed cleanly between dates',()
     show(f.start);
     assert.equal(scene.children.length,1);
     const [group]=scene.children;
-    assert(group.children.length>0&&group.children.length<=6);
+    const advent=festival(f.start).ids.has('advent');
+    assert(group.children.length>0&&group.children.length<=(advent?13:6));
     for(const mesh of group.children){
+      assert(mesh.geometry.attributes.position.array.every(Number.isFinite));
       assert(mesh.instanceMatrix.array.every(Number.isFinite));
       assert(mesh.instanceColor.array.every(Number.isFinite));
     }
@@ -282,6 +284,27 @@ test('the four Advent candles sit on their own ring, seven Lucia candles on the 
     assert(frame.focus===1&&target.angleTo(frame.look.sub(frame.position))<.001);
   }
 });
+test('the wreath keeps the ring, bow, candles and cones while needle detail follows the lens',()=>{
+  const scene=new Scene(),show=seasonalDisplay(scene);
+  show('2026-12-20');
+  const group=scene.children[0];
+  const find=name=>group.children.find(m=>m.name.endsWith(' · '+name));
+  const spray=find('spray'),full=spray.geometry.index.count;
+  assert(spray.count>=60&&full*spray.count/3<90000);
+  assert(find('bow')&&find('cone').count>=6);
+  assert.equal(find('cup').count,4);
+  assert.equal(find('halo').count,4);
+  show.detail(new Vector3(1,2,0),false);
+  assert(spray.geometry.drawRange.count<full/3);
+  show.detail(new Vector3(0,20,0),true);
+  assert(!group.visible);
+  show.detail(new Vector3(11.4,2.7,0),false);
+  assert(group.visible&&spray.geometry.drawRange.count===full);
+  show('2026-12-13');
+  assert.equal(scene.children.length,1);
+  assert.equal(scene.children[0].children.find(m=>m.name.endsWith(' · halo')).count,3);
+});
+
 test('festival fittings are clear of all three flight paths including simultaneous feasts',()=>{
   const occasions=new Map();
   for(let y=2000;y<=2099;y++)for(const f of churchYear(y)){

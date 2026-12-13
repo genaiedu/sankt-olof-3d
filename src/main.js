@@ -2,8 +2,9 @@ import {sanctuaryLight} from './sanctuary-light.js';
 import {startOptions,feastOptions} from './start.js';
 import {shrineViews} from './side-altars.js';
 import {filmWeather} from './film-weather.js';
+import {interiorDetail} from './interior-detail.js';
 import {seasonalDisplay} from './festive.js';
-import {decorationLabel} from './church-year.js';
+import {decorationLabel,festival} from './church-year.js';
 import {comparisonLayer} from './matches.js';
 import './style.css';
 import * as THREE from 'three';
@@ -83,7 +84,7 @@ let trial,gpu,renderer,scene,camera,controls,model,sun,hemi,pmrem,clock,composer
 let ready=false,mode='orbit',place='overview',yaw=0,pitch=0,indoors=false,frameCount=0,lastStats=0;
 let playing=false,skyInstant,detailWeight=0,skyWeight=0,subjectWidth=0,turnVelocity=0,timeElapsed=0,interiorBlend=0;
 let flightTime=0,flightPaused=true,filmStart,filmDate;
-let route=flightRoute(),captions,display,firstFrame=true,photoStops=[];
+let route=flightRoute(),captions,display,updateDetail,firstFrame=true,photoStops=[];
 function setFilmStart(instant){
   filmStart=instant;filmDate=localDate(instant);
   route=flightRoute(photoStops,filmDate);
@@ -135,6 +136,7 @@ const stations={
   overview:{label:'Außenansicht',pos:[-26,11.4,26],look:[1,5.9,1.8],tag:'Architektur',title:'Ein auffälliger Umriss.',text:'Weiße Wände, rote Dächer und gestufte Giebel prägen den heutigen Bau. Die ältesten Teile sind Chor und Sakristei.'},
   nave:{label:'Im Langhaus',pos:[-7,1.66,3],look:[12,2.4,0],tag:'Der Kirchenraum',title:'Zwei Schiffe. Ein Raum.',text:'Das im 15. Jahrhundert hinzugefügte Langhaus hat zwei Schiffe. Pfeiler tragen die Gewölbe. Ihre Bemalung ist hier ornamental angenähert; genaue Motive lassen sich in den Fotografien prüfen.'},
   choir:{label:'Im Chor',pos:[10.94,1.66,0],look:[15,2.34,0],tag:'Der Hochaltar',title:'Der Flügelaltar',text:'Im Mittelschrein drängen sich die Menschen unter den drei Kreuzen. Auf den beiden Seitenflügeln stehen je acht Figuren in zwei Reihen. Der Altar entstand um die Mitte des 15. Jahrhunderts.'},
+  adventskranz:{label:'Am Adventskranz',pos:[12.84,2.29,-.06],look:[14.22,1.46,0],tag:'Im Chor',title:'Der Adventskranz',text:'Jeden Adventssonntag kommt eine Flamme hinzu. An der Höhe der roten Kerzen erkennt man, welche schon länger gebrannt haben.'},
   altarbild:{label:'Die Kreuzigung',pos:[12.64,1.66,0],look:[15.04,2.67,0],tag:'Im Mittelschrein',title:'Die Kreuzigung',text:'Im Zentrum steht das Kreuz Christi. Die beiden kleineren Kreuze ragen links und rechts über die Figurengruppen hinaus. Der blaue Grund hebt die vergoldeten Bögen und die farbigen Gewänder hervor.'},
   portal:{label:'Vor dem Südportal',pos:[-1.42,1.66,16.75],look:[-1,1.78,12],tag:'Südportal',title:'Unter dem Glockengiebel',text:'Mehrere gestaffelte Spitzbögen rahmen den Eingang. Beim Näherkommen öffnen sich die beiden Türflügel zur Vorhalle.'},
   vorhalle:{label:'In der Vorhalle',pos:[-.67,1.66,10.26],look:[-1,1.68,6],tag:'Am Südportal',title:'Vom Kirchhof ins Langhaus',text:'Die Vorhalle verbindet den Kirchhof mit dem südlichen Schiff. Gehe auf die innere Tür zu, um ins Langhaus zu gelangen.'},
@@ -290,6 +292,10 @@ function frameLens(){
       const fit=2*Math.atan(width/(2*camera.aspect))*180/Math.PI;
       target=THREE.MathUtils.lerp(58,Math.max(fov,Math.min(fit,115)),weight);
     }
+    if(place==='adventskranz'){
+      const fit=2*Math.atan(.43/camera.aspect)*180/Math.PI;
+      target=THREE.MathUtils.lerp(58,Math.max(42,Math.min(110,fit)),wreathView(p));
+    }
     if(place==='choir'||place==='altarbild'){
       const [x,,z]=stations[place].pos;
       const weight=1-THREE.MathUtils.smoothstep(Math.hypot(p.x-x,p.z-z),.06,1.22);
@@ -313,7 +319,7 @@ function setMode(next) {
   $('flight').textContent=next==='flight'?(flightPaused?'Flug fortsetzen':'Flug pausieren'):'Rundflug';$('flight').setAttribute('aria-pressed',String(next==='flight'&&!flightPaused));
   $('walk').hidden=next==='walk';$('orbit').hidden=next==='orbit';$('walking-tools').hidden=next!=='walk';$('touch-pad').hidden=next!=='walk'||(!matchMedia('(pointer:coarse)').matches&&innerWidth>760);
   $('help').textContent=next==='orbit'?'Ziehen zum Drehen · Scrollen zum Zoomen':'↑ / ↓: vor & zurück · ← / →: drehen · Ziehen: umsehen';
-  $('reticle').hidden=next!=='walk'||Object.hasOwn(shrineViews,place)||['choir','altarbild','altar','sterne'].includes(place);
+  $('reticle').hidden=next!=='walk'||Object.hasOwn(shrineViews,place)||['choir','altarbild','altar','sterne','adventskranz'].includes(place);
   if(next==='orbit'&&document.pointerLockElement)document.exitPointerLock();
 }
 function updateFlight(dt){
@@ -461,6 +467,10 @@ function updateMap(){
   const angle=Math.atan2(-direction.z,direction.x)*180/Math.PI;
   $('map-marker').setAttribute('transform',`translate(${camera.position.x.toFixed(2)} ${(-camera.position.z).toFixed(2)}) rotate(${angle.toFixed(1)})`);
 }
+function wreathView(p){
+  const [x,,z]=stations.adventskranz.pos;
+  return 1-THREE.MathUtils.smoothstep(Math.hypot(p.x-x,p.z-z),.06,.7);
+}
 function stepWalk(dt) {
   const f=Number(keys.has('KeyW')||keys.has('ArrowUp')||pressedMoves.has('forward'))-Number(keys.has('KeyS')||keys.has('ArrowDown')||pressedMoves.has('backward'));
   const turn=Number(keys.has('KeyD')||keys.has('ArrowRight')||pressedMoves.has('right'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')||pressedMoves.has('left'));
@@ -475,7 +485,7 @@ function stepWalk(dt) {
     const n=Math.max(1,Math.ceil(move.length()/.08));
     for(let i=0;i<n;i++){if(!blocked(camera.position.x+move.x/n,camera.position.z))camera.position.x+=move.x/n;if(!blocked(camera.position.x,camera.position.z+move.z/n))camera.position.z+=move.z/n;}
   }
-  camera.position.y=1.66;
+  camera.position.y=1.66+(place==='adventskranz'?.63*wreathView(camera.position):0);
   const inside=insideBuilding(camera.position);if(inside!==indoors)setInteriorLighting(inside);
 }
 function loop(){
@@ -503,6 +513,9 @@ function loop(){
     panes.uniforms.wet.value=conditions.rain;panes.uniforms.elapsed.value+=motion;
     atmosphere.applyWeather(conditions,motion);
     interiorBlend=blendInterior(interiorBlend,indoors,elapsed);applyInteriorLighting();
+    const zoom=Math.max(1,.554/Math.tan(camera.fov*Math.PI/360));
+    const overhead=updateDetail(camera.position,zoom);
+    display.detail(camera.position,overhead);
     interiorFX(motion,atmosphere,interiorBlend,prefs.quality!=='high',display.advent());
     atmosphere.tick(motion,camera);
     vegetation.tick(motion,atmosphere.day,Math.hypot(conditions.windX,conditions.windZ));
@@ -603,6 +616,8 @@ async function init(){
     model=gltf.scene;
     restoreMaterials(model,renderer);
     const details=detailChurch(model,photos);
+    const [panels]=Object.values(import.meta.glob('./generated/*-lod.json',{eager:true,import:'default'}));
+    updateDetail=interiorDetail(model,panels);
     panes=details.getObjectByName('Gewölbte Fensteröffnungen').material;
     panes.uniforms.daylight.value=atmosphere.day;
     portals=buildPortals(details,()=>{
@@ -626,7 +641,7 @@ async function init(){
     clock.start();
     ready=true;$('walk').disabled=false;$('flight').disabled=false;$('progress').value=100;$('loading').hidden=true;
     const view=options.view;
-    if(!cinema&&Object.hasOwn(stations,view))goTo(view);
+    if(!cinema&&Object.hasOwn(stations,view))goTo(view==='adventskranz'&&!display.advent()?'choir':view);
     else {
       const offset=Number(query.get('t'));
       startFlight(matchMedia('(prefers-reduced-motion:reduce)').matches,Number.isFinite(offset)&&offset>0&&offset<FLIGHT_DURATION?offset:0);
@@ -670,7 +685,7 @@ $('show-feast').onclick=()=>{
   const requested=$('date').value;
   weather.stopLive();
   if(document.pointerLockElement)document.exitPointerLock();
-  goTo('choir');
+  goTo(festival(requested).ids.has('advent')?'adventskranz':'choir');
   prefs.date=requested;selectTime(720);
   $('time-controls').open=false;
 };

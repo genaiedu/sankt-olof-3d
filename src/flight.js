@@ -155,7 +155,7 @@ export function flightRoute(visible=[],date){
   const profile=visible.length===0?continuous:visible.length===matches.length?registered:timing(visible);
   return (seconds,aspect=16/9,starVisibility=0,night=starVisibility)=>{
     const frame=sampleFlight(seconds,aspect,profile,night);
-    // Keep the music cues and camera path fixed. The pans use the existing
+    // Keep the music cues fixed. The pans use the existing
     // turn through the choir and the two approaches to the side altars.
     const mural=glance(seconds,96,99.9,102.2,105.8)*(1-(frame.comparison?.weight||0));
     const king=glance(seconds,119.3,122.4,124.5,128.4);
@@ -195,6 +195,9 @@ export function flightRoute(visible=[],date){
       const f=frame.focus=glance(seconds,268.14,273.48,277.01,281.45);
       frame.subjectWidth=ids.has('advent')?1.62:2.08;
       if(f){
+        // Clear the front pair of candles during the slow approach. The
+        // endpoints and the subsequent view of the retable stay unchanged.
+        if(ids.has('advent'))frame.position.y+=.67*f;
         const aim=new Vector3(14.32,ids.has('advent')?1.565:1.75,0).sub(frame.position).setLength(2.5).add(frame.position);
         frame.look.lerp(aim,f);
       }

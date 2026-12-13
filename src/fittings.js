@@ -303,7 +303,7 @@ function trinity(group,batch,icon,portrait){
       }
     }
     panel(.614,1.653,1.808,.956,[[89,448],[185,450]],[[89,427],[185,427]]);
-    panel(.627,1.852,2.101,.996,[[89,418],[185,419]],[[89,390],[185,390]]);
+    if(!portrait)panel(.627,1.852,2.101,.996,[[89,418],[185,419]],[[89,390],[185,390]]);
     if(!portrait){
       panel(1.043,2.154,3.281,.915,[[67,381],[171,382]],[[67,238],[168,234]]);
       panel(1.043,3.281,3.81,.915,[[91,232],[178,235]],[[92,164],[179,169]]);
@@ -318,7 +318,14 @@ function trinity(group,batch,icon,portrait){
   for(const s of [-1,1]){
     box(red,1.055,2.986,.462*s,.135,1.684,.057);
     box(brass,.98,2.986,.449*s,.024,1.674,.016);
-    turned(oak,.606,2.924,s*.503,.014,1.59);
+    // Slender polychrome uprights with gilded bases and stepped capitals.
+    turned(oak,.606,2.924,s*.503,.019,1.59);
+    turned(red,.582,2.882,s*.503,.011,1.463);
+    for(const z of [.479,.526])turned(brass,.592,2.882,s*z,.0045,1.459);
+    for(const [h,r] of [[2.165,.041],[2.189,.032],[3.469,.024],[3.496,.035],[3.519,.045]]){
+      turned(h===3.496?red:brass,.602,h,s*.503,r,.022);
+    }
+    for(const y of [1.804,1.851,2.106,3.83,3.978])box(brass,y<3?.574:.506,y,s*.268,y<3?.09:.022,.009,.537);
     for(const y of [2.216,3.314,3.568])turned(brass,.606,y,s*.503,.024,.048);
     box(oak,.858,3.713,s*.485,.536,.209,.048);
     // Two unlit taper candles in turned brass sockets on the projecting mensa.
@@ -328,9 +335,17 @@ function trinity(group,batch,icon,portrait){
     turned(oak,.161,1.568,s*.594,.004,.014);
   }
   // An open arch and projecting canopy give the shrine depth from both aisles.
-  const border=ring(arch(0,.52,3.24,3.837,.524),arch(0,.455,3.24,3.766,.458),0,.085);
+  const canopy=(r,h)=>Array.from({length:41},(_,i)=>{
+    const a=i*Math.PI/40;
+    return [-r*Math.cos(a),3.482+h*Math.sin(a)];
+  });
+  const outer=canopy(.52,.355),inner=canopy(.455,.284);
+  const border=ring(outer,inner,0,.085);
   border.rotateY(-Math.PI/2).translate(.622,0,0);
   part(group,'Trinitätsaltar · Bogen des Baldachins',border,red);
+  const beading=ring(canopy(.473,.304),inner,0,.014);
+  beading.rotateY(-Math.PI/2).translate(.542,0,0);
+  part(group,'Trinitätsaltar · vergoldeter Innenbogen',beading,brass);
   box(oak,.86,3.811,0,.657,.065,1.11);
   box(red,.835,3.91,0,.65,.141,1.095);
   box(brass,.83,3.988,0,.677,.022,1.132);
