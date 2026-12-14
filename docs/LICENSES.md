@@ -21,3 +21,9 @@
 - **Zusätzlicher Himmel und Blatt-/Grasatlanten:** eigene prozedurale Umsetzung im Anwendungscode, MIT. Keine zusätzlich heruntergeladenen Wetter-, Sternkarten- oder Vegetationsbilder. Die Blattdarstellung im Browser ist kein fotografisches Abbild des Kirchhofs. Objektivreflextexturen und der zugehörige Effekt sind entfernt.
 - **Meshoptimizer:** MIT, Copyright Arseny Kapoulkine; mit dem Three.js-Meshopt-Decoder ausgeliefert, Lizenztext unter `public/licenses/Meshoptimizer-MIT.txt`.
 - Offizielle Gemeinde- und Bistumswebseiten sowie die Panoramen werden verlinkt; ihre Medien wurden nicht kopiert. Zusätzliche vom Auftraggeber gezeigte Fotoreferenzen wurden nicht in die auslieferbaren Dateien übernommen.
+
+## Jahresfilm „Ein Jahr in Österlen“
+
+Für die Langfassung wurden die vier Flügel des Marienaltars aus zwei Aufnahmen von Hans A. Rosbach vom 22. Juni 2009 perspektivisch entzerrt und auf reliefartig modellierte Holztafeln übertragen. Die Aufnahmen [25](https://commons.wikimedia.org/wiki/File:St_Olofs_kyrka_20090622-25.JPG) und [28](https://commons.wikimedia.org/wiki/File:St_Olofs_kyrka_20090622-28.JPG) stammen aus Wikimedia Commons und stehen unter [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Die Bildspur von genaiedu steht ebenfalls unter dieser Lizenz. Die weiteren Vorlagen sind oben aufgeführt.
+
+Die vier Instrumentalstücke wurden mit Suno erstellt. Glocken und Orgel sind für den Film nachgebildete Klänge. Die [Bildtexte mit Quellen](../public/jahresfilm/bildtexte.html) unterscheiden historische Angaben und die freie Ausgestaltung für den Film.

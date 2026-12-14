@@ -35,7 +35,8 @@ async function play(at) {
   }
 }
 function month() {
-  const pos = 1 + Math.min(11, Math.floor(video.currentTime / 60));
+  let pos = 1;
+  while (pos < 12 && video.currentTime >= Number(jump.options[pos + 1].value)) pos++;
   $('month').textContent = cover.hidden ? jump.options[pos].text.split(' · ')[0] : 'Kapitel';
 }
 video.addEventListener('play', () => {
@@ -84,7 +85,7 @@ video.controls = false;
 const params = new URLSearchParams(location.search);
 const seconds = Number(params.get('t'));
 if (video.error) failed();
-else if (params.has('t') && Number.isFinite(seconds) && seconds >= 0 && seconds < 720) {
+else if (params.has('t') && Number.isFinite(seconds) && seconds >= 0 && seconds < 940) {
   // Preserve the requested scene when autoplay requires an explicit tap.
   if (video.readyState >= 1) play(seconds);
   else video.addEventListener('loadedmetadata', () => play(seconds), {once:true});
