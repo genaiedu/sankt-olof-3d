@@ -3,7 +3,6 @@
 Eine im Browser begehbare **interpretative Rekonstruktion des heutigen Bauzustands** der Sankt Olofs kyrka in Sankt Olof, Österlen / Skåne, Schweden. Eigenständiges Projekt von genaiedu; keine offizielle Vermessung der Kirchengemeinde.
 
 - Anwendung: https://genaiedu.github.io/sankt-olof-3d/
-- Religionsregister: https://genaiedu.github.io/LearningApps/heft65wl2.html#religion
 - [Rekonstruktionsnachweis und Quellen](docs/RECONSTRUCTION.md)
 - [Blender-Original](blender/sankt-olof.blend) · [weboptimiertes GLB](public/assets/sankt-olof.glb)
 
