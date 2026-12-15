@@ -9,7 +9,7 @@ video,#start{position:absolute;inset:0;width:100%;height:100%;display:block}
 video{background:#05070a;object-fit:contain}
 button,select{cursor:pointer;color:inherit;font:inherit;-webkit-tap-highlight-color:transparent}
 #start{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:left;border:0;
-  background:linear-gradient(0deg,#060d16eb 0%,#09152280 33%,#0d131617 73%),url(kirchenraum.jpg?v=kirchenraum-b24ab56c) center/cover no-repeat;
+  background:linear-gradient(0deg,#060d16eb 0%,#09152280 33%,#0d131617 73%),url(kirchenraum.jpg?v=kirchenraum-2f8698ee) center/cover no-repeat;
   padding:max(5vmin,env(safe-area-inset-top)) max(6vw,env(safe-area-inset-right)) max(8vh,env(safe-area-inset-bottom)) max(6vw,env(safe-area-inset-left))}
 .kicker{text-transform:uppercase;display:flex;align-items:center;gap:1em;font-size:clamp(11px,1.08vw,18px);letter-spacing:.18em;color:var(--gold);text-shadow:0 1px 5px #090902}
 .kicker i{width:3.2em;height:1px;background:currentColor}
@@ -30,7 +30,7 @@ main.quiet :is(#chapters,#download):not(:focus-within):not(:hover){opacity:0;poi
 #start:focus-visible,#download:focus-visible,#chapters:focus-within,video:focus-visible{outline:3px solid var(--gold);outline-offset:-4px}
 #hint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;padding:12px 20px;max-width:90vw;background:#09121dee;border-radius:6px;pointer-events:none}
 @media (max-aspect-ratio:4/5){
- #start{background-image:linear-gradient(0deg,#060d16 4%,#091522b5 32%,#0d131600 64%),url(kirchenraum.jpg?v=kirchenraum-b24ab56c);background-position:50% 50%;background-size:cover,auto 100%}
+ #start{background-image:linear-gradient(0deg,#060d16 4%,#091522b5 32%,#0d131600 64%),url(kirchenraum.jpg?v=kirchenraum-2f8698ee);background-position:50% 50%;background-size:cover,auto 100%}
  .name{font-size:min(15.8vw,11vh);max-width:8em;margin:.25em 0 .48em}
  .kicker{gap:.75em;letter-spacing:.13em}.kicker i{width:2.4em}
 }
