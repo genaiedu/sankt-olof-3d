@@ -91,7 +91,7 @@ export function installFurnishings(details,parts){
     }
     return {place,build};
   }
-  for(const nave of [-3,3]){
+  if(!details.userData.panorama)for(const nave of [-3,3]){
     for(const half of [-1,1]){
       const {place,build}=location('Gestühl',half<0?-5.7:1.55,.65,nave,7.6);
       for(let row=0;row<10;row++){
@@ -127,7 +127,7 @@ export function installFurnishings(details,parts){
     place('Pendant',6.91,.871,-3,0,.45);
     build();
   }
-  for(const [x,y,z] of chandelierSites){
+  if(!details.userData.panorama)for(const [x,y,z] of chandelierSites){
     const {place,build}=location('Kronleuchter',x,y,z,7.25);
     place('Chandelier',x,y,z);
     place('Pendant',x,y-.849,z,0,.77);
@@ -173,22 +173,21 @@ export function installFurnishings(details,parts){
     build();
   }
   {
-    const {place,build}=location('Marienaltar',-7.42,1.42,-5.45,5);
+    const {place,build}=location('Marienaltar',6.48,1.42,-5.45,5);
     for(const s of [-1,1]){
-      place('Cup',-7.42+s*.64,.995,-4.975,0,.386);
-      for(const y of [1.052,1.837])place('Pendant',-7.42+s*.277,y,-5.435,0,.102);
+      place('Cup',6.48+s*.64,.995,-4.975,0,.386);
+      for(const y of [1.052,1.837])place('Pendant',6.48+s*.277,y,-5.435,0,.102);
     }
-    for(let i=-2;i<=2;i++)place('Fleuron',-7.42+i*.112,2.035,-5.308,0,.48);
+    for(let i=-2;i<=2;i++)place('Fleuron',6.48+i*.112,2.035,-5.308,0,.48);
     build();
   }
   {
     const {place,build}=location('Annenaltar',-2.5,1.45,5.32,5);
     for(const s of [-1,1])place('Cup',-2.5+s*.315,1.074,5.019,0,.39);
     for(let i=-2;i<=2;i++)place('Fleuron',-2.5+i*.118,2.116,5.259,Math.PI,.68);
-    place('PageEdges',-2.5-Math.sin(.21)*.14,.957,5.029-Math.cos(.21)*.14,Math.PI+.21);
     build();
   }
-  {
+  if(!details.userData.panorama){
     const {place,build}=location('Olafskonsole',12,1.61,-2.72,6);
     for(const s of [-1,1])place('Console',12+s*.225,1.067,-2.863);
     build();

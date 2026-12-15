@@ -1,3 +1,4 @@
+import {glassInlays} from './glas.js';
 import {stonePattern,leadLines} from './tracery.js';
 import * as T from 'three';
 import {windowGlass} from './glazing.js';
@@ -162,6 +163,7 @@ export function rebuildOpenings(model,group,batch){
   // End the exterior plinth inside each side wall of the porch.
   for(const s of [-1,1])batch.add('Außensockel','box',materials.plaster,-1+s*6.15,.18,6.28,6.30,.36,.10);
   const wall=new Surface(),trim=new Surface(),glass=new Surface(),stone=new Surface(),lead=new Surface(),windows=[];
+  const colorGlass=glassInlays();
   let cross,plane,half;
   function vertex(surface,u,h,d,nu,nh,nd,x=u,y=h){
     return cross?surface.vertex(plane-d,h,u,-nd,nh,nu,x*.5,1-y*.5):
@@ -247,6 +249,7 @@ export function rebuildOpenings(model,group,batch){
     const outward=cross?(plane===2||plane===21?-1:1):Math.sign(plane);
     const path=archPath(x,r,base,top,1.3*r,32);
     const {stone:frame,holes,apex,R}=stonePattern(x,r,base,top,simple,archPath);
+    if(!cross&&!simple)colorGlass.window(x,plane,base,R,apex,holes);
     const section=(ratio,depth)=>{
       const radius=r*ratio,head=top-(1-ratio)*r*1.3;
       return {points:archPath(x,radius,base,head,1.3*radius,32),d:outward*depth};
@@ -359,5 +362,6 @@ export function rebuildOpenings(model,group,batch){
   lead.finish(group,'Fenster · Bleiruten',metal);
   const panes=glass.finish(group,'Gewölbte Fensteröffnungen',windowGlass(),false);
   panes.userData.windows=windows;
+  colorGlass.finish(group);
   panes.receiveShadow=false;panes.userData.noOcclusion=true;panes.renderOrder=1;
 }

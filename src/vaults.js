@@ -46,7 +46,7 @@ function samples(point,n,striped){
   }
   if(!striped)return nodes;
   const rows=[nodes[0]];
-  let cut=.024,boundary=1;
+  let cut=.015,boundary=1;
   for(let i=1;i<=n;i++){
     const a=nodes[i-1],b=nodes[i];
     while(cut<b.distance){
@@ -55,7 +55,7 @@ function samples(point,n,striped){
         rows.push({p:a.p.clone().lerp(b.p,f),tangent:a.tangent.clone().lerp(b.tangent,f).normalize(),distance:cut});
       }
       boundary++;
-      cut=Math.floor(boundary/2)*.68+(boundary%2)*.024;
+      cut=Math.floor(boundary/2)*.315+(boundary%2)*.015;
     }
     rows.push(b);
   }
@@ -85,7 +85,7 @@ function rib(point,width,depth,red,pale){
     for(let i=1;i<rows.length;i++){
       const p=rows[i-1],q=rows[i];
       if(p.embedded&&q.embedded){last=null;continue;}
-      const surface=red&&((p.distance+q.distance)/2)%.68>=.024?red:pale;
+      const surface=red&&((p.distance+q.distance)/2)%.315>=.015?red:pale;
       if(surface!==last)[a,b]=edge(surface,p);
       const [c,d]=edge(surface,q);
       surface.quad(a,b,d,c);
@@ -115,13 +115,13 @@ export function rebuildVaults(model,group){
     shell(caps,x,z,a);
     const at=(u,v,d)=>new T.Vector3(x+a*u,height(x,z,u,v)-d,z+3*v);
     for(const s of [-1,1]){
-      rib(t=>at(sine(t),s*sine(t),.045),.23,.21,s<0&&x<8?grey:brick,lime);
+      rib(t=>at(sine(t),s*sine(t),.045),.23,.21,s<0?grey:brick,lime);
       const along=x+':'+(z+3*s),across=(x+a*s)+':'+z;
       if(!edges.has(along))rib(t=>at(sine(t),s,.055),.34,.26,grey,lime);
       if(!edges.has(across))rib(t=>at(s,sine(t),.055),.31,.25,brick,lime);
       edges.add(along);edges.add(across);
     }
-    if(x===10){
+    {
       // Eight rays in the first choir bay, visible from the nave.
       rib(t=>at(sine(t),0,.064),.154,.186,brick,lime);
       rib(t=>at(0,sine(t),.064),.154,.186,grey,lime);
@@ -129,7 +129,7 @@ export function rebuildVaults(model,group){
   }
   caps.finish(group,'Bemalte Gewölbekappen',paintedCaps(painting));
   const wash=color=>finish(new T.MeshStandardMaterial({color,roughness:.95,side:red.side}),'lime');
-  brick.finish(group,'Kreuzrippen und Schildbögen',wash('#b06450'));
-  grey.finish(group,'Graublaue Gewölberippen',wash('#999993'));
+  brick.finish(group,'Kreuzrippen und Schildbögen',wash('#d89e88'));
+  grey.finish(group,'Graublaue Gewölberippen',wash('#c2c0b9'));
   lime.finish(group,'Gurtbögen und helle Fugen',pale);
 }

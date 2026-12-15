@@ -1,3 +1,4 @@
+import {festtage} from './festtage.js';
 import {courtyardGroup,yardBlocks} from './courtyard.js';
 import * as T from 'three';
 import {finish,seeded} from './surfaces.js';
@@ -12,7 +13,7 @@ const sides=[-1,1];
 
 // Coordinates follow the communion rail, the two stone plinths and the
 // existing mensa. All additions stand on existing furniture.
-export function festiveGroup({ids,candles,label},kit){
+export function festiveGroup({ids,candles,label},kit,close=false){
   const has=id=>ids.has(id);
   const root=new T.Group();
   root.name='Festschmuck · '+label;
@@ -184,7 +185,8 @@ export function festiveGroup({ids,candles,label},kit){
     for(const y of [1.451,1.49,2.103])rod(gold,x,y,z,.074,.014);
     box(red,x-.074,1.82,z,.008,.27,.026);
     box(red,x-.074,1.88,z,.008,.025,.119);
-    bouquet(14.14,table,.396,[white,white,'#ffde53']);
+    if(close&&kit)add('Vase',0xffffff,14.14,table,.396,1,1,1);
+    else bouquet(14.14,table,.396,[white,white,'#ffde53']);
     frontal('#fdf4d7',gold);
   }
   if(has('pentecost')){
@@ -205,7 +207,7 @@ export function festiveGroup({ids,candles,label},kit){
     frontal(red,'crown');
     for(const s of sides)bouquet(14.12,table,s*.42,[red,white]);
   }
-  if(has('harvest')){
+  if(has('harvest')&&!close){
     for(const s of sides){
       const z=s*.46;
       for(let j=0;j<28;j++){
@@ -262,16 +264,25 @@ export function festiveGroup({ids,candles,label},kit){
     if(prototype&&['Ear','Leaf','Rose','Daisy','Cornflower','Lily'].includes(kind))mesh.castShadow=false;
     root.add(mesh);
   }
-  return root;
+  return close?festtage(root,ids,false):root;
 }
 
-export function seasonalDisplay(scene,kit){
+export function seasonalDisplay(scene,kit,detailed=false){
+  let near,close=false;
   let lastDate,group,outside,event,lights;
   function show(date){
     if(lastDate===date)return event.label;
     lastDate=date;
     const next=festival(date);
     if(event?.label===next.label)return event.label;
+    if(near){
+      scene.remove(near);
+      for(const mesh of near.children){
+        mesh.dispose?.();
+        if(!mesh.userData.seasonPart){mesh.geometry.dispose();mesh.material.dispose()}
+      }
+      near=null;close=false;
+    }
     if(group){
       scene.remove(group);
       for(const mesh of group.children){
@@ -288,6 +299,9 @@ export function seasonalDisplay(scene,kit){
     }
     event=next;
     group=event.label?festiveGroup(event,kit):null;
+    if(detailed&&kit&&(event.ids.has('easter')||event.ids.has('harvest'))){
+      near=festiveGroup(event,kit,true);near.visible=false;scene.add(near);
+    }
     lights=group?.children.find(m=>m.name.endsWith(' · light'));
     outside=group?courtyardGroup(event):null;
     if(group)scene.add(group,outside);
@@ -297,8 +311,14 @@ export function seasonalDisplay(scene,kit){
     if(!group)return;
     outside.userData.wave?.(performance.now()*.001);
     group.visible=!overhead;
+    if(near)near.visible=false;
     if(overhead)return;
     const distance=Math.hypot(position.x-centre,position.y-1.54,position.z);
+    if(near){
+      close=distance<(close?11:9.5);
+      near.visible=close;group.visible=!close;
+      lights=(close?near:group).children.find(m=>m.name.endsWith(' · light'));
+    }
     for(const mesh of group.children){
       const geo=mesh.geometry,coarse=geo.userData.distantCount;
       if(mesh.userData.limit){

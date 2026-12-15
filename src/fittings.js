@@ -260,9 +260,9 @@ function bellGable(group,batch,wall){
 // West-facing Trinity shrine in front of the polygonal pier at x=2.
 // All components, including the cornice, end west of the capital (x=1.30).
 function trinity(group,batch,icon,portrait){
-  const oak=material('#422923','timber'), red=material('#70362b','timber');
+  const oak=material('#5f4337','timber'), red=material('#95584a','timber');
   const brass=material('#ae8548','',.52,.47),wax=material('#fff3cd');
-  const brick=material('#bb8063','rock'),mortar=material('#baa996','rock'),slab=material('#cbbba2','rock');
+  const brick=material('#dfb693','rock'),mortar=material('#baa996','rock'),slab=material('#cbbba2','rock');
   const add=(shape,m,...args)=>batch.add('Trinitätsaltar',shape,m,...args);
   const box=(m,...args)=>add('box',m,...args);
   const turned=(m,x,y,z,r,h)=>add('rod',m,x,y,z,r*2,h,r*2);

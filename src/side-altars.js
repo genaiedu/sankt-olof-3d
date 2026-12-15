@@ -3,27 +3,27 @@ import * as T from 'three';
 import {finish} from './surfaces.js';
 import {painted,oval,relief} from './altarpiece.js';
 
-// Guide to the diocese of Lund, S:t Olof. The altar locations are documented.
+// Present-day arrangement from the parish panoramas, including the Marian altar by the font.
 // Depths and details in the wings are interpreted, as are the wall offsets.
 export const sideBounds=[
-  {name:'Marienaltar',min:[-8.28,4.76,0],max:[-6.57,5.68,2.1]},
-  {name:'Annenaltar',min:[-2.94,-5.68,0],max:[-2.06,-4.78,2.43]},
-  {name:'Olofsfigur und Wandvorlage',min:[11.52,2.61,0],max:[12.48,2.98,3.56]}
+  {name:'Marienaltar',min:[5.65,4.76,0],max:[7.31,5.68,2.1]},
+  {name:'Annenaltar',min:[-3.06,-5.68,0],max:[-1.94,-4.78,2.43]},
+  {name:'Olofsfigur und Wandvorlage',min:[11.52,2.607,0],max:[12.48,2.98,3.56]}
 ];
 export const shrineViews={
-  maria:{label:'Marienaltar',pos:[-7.08,1.66,-3.22],look:[-7.42,1.4,-5.36],tag:'Nordwestecke',title:'Maria mit dem Kind',text:'Die gekrönte Maria trägt das Kind auf ihrem linken Knie. Über ihr breitet eine Taube die Flügel aus. In den vier schmalen Flügeltüren stehen je zwei weibliche Heilige übereinander.'},
-  madonna:{label:'Maria mit dem Kind',pos:[-7.12,1.66,-4.33],look:[-7.42,1.43,-5.39],tag:'Marienaltar',title:'Die geschnitzte Madonna',text:'Das Kind greift nach dem Mantel der Mutter. An der Mensa darunter befand sich laut Kirchenführer eine Nische für geweihtes Öl.'},
-  olof:{label:'Der heilige Olaf',pos:[11.04,1.66,-.42],look:[12,1.99,-2.72],tag:'Nordseite des Chors',title:'Olaf und seine Axt',text:'Krone, Bart und blauer Mantel kennzeichnen die Figur des norwegischen Königs. Das farbig gefasste Bildwerk ist an der Nordwand des Chors angebracht.'},
+  maria:{label:'Marienaltar',pos:[6.05,1.66,-3.09],look:[6.48,1.4,-5.36],tag:'Beim Taufstein',title:'Maria mit dem Kind',text:'Die gekrönte Maria trägt das Kind auf ihrem linken Knie. Über ihr breitet eine Taube die Flügel aus. In den vier schmalen Flügeltüren stehen je zwei weibliche Heilige übereinander.'},
+  madonna:{label:'Maria mit dem Kind',pos:[6.28,1.66,-4.19],look:[6.48,1.43,-5.39],tag:'Marienaltar',title:'Die geschnitzte Madonna',text:'Das Kind greift nach dem Mantel der Mutter. An der Mensa darunter befand sich laut Kirchenführer eine Nische für geweihtes Öl.'},
+  olof:{label:'Der heilige Olaf',pos:[11.04,1.66,-.25],look:[12,1.99,-2.66],tag:'Nordseite des Chors',title:'Olaf und seine Axt',text:'Krone, Bart und blauer Mantel kennzeichnen die Figur des norwegischen Königs. Das farbig gefasste Bildwerk ist an der Nordwand des Chors angebracht.'},
   anna:{label:'Annenaltar',pos:[-2.42,1.66,3.21],look:[-2.5,1.39,5.4],tag:'Neben der Vorhalle',title:'Anna selbdritt',text:'Die kleine Figurengruppe am südlichen Durchgang zeigt drei Generationen. Anna sitzt mit ihrer Tochter Maria und dem Jesuskind unter einem geschnitzten Baldachin.'},
-  fresken:{label:'Malereien am Chorbogen',pos:[3.03,1.66,0],look:[7.575,5.15,0],tag:'Ostwand des Langhauses',title:'Malerei auf dem Kalkputz',text:'Über dem Bogen sind Figuren, ein geflügelter Engel und kleine Blüten zu erkennen. Die schwer lesbaren Stellen der Malereien bleiben auch im Modell blass.'},
-  gewaelbe:{label:'Chorgewölbe',pos:[9.44,1.66,.35],look:[10.35,5.95,0],tag:'Blick nach oben',title:'Ranken und Rippen',text:'Im Chor füllen rotbraune Blattranken die Zwickel zwischen den Rippen. Die Zeichnung folgt den Fotos in freier Nachbildung.'}
+  fresken:{label:'Malereien am Chorbogen',pos:[5.49,1.66,-1.34],look:[7.575,5.15,-2.74],tag:'Ostwand des Langhauses',title:'Malerei auf dem Kalkputz',text:'Über dem Bogen sind Figuren, ein geflügelter Engel und kleine Blüten zu erkennen. Die schwer lesbaren Stellen der Malereien bleiben auch im Modell blass.'},
+  gewaelbe:{label:'Chorgewölbe',pos:[10.89,1.66,.15],look:[13.65,5.76,0],tag:'Blick nach oben',title:'Ranken und Rippen',text:'Im Chor füllen rotbraune Blattranken die Zwickel zwischen den Rippen. Die Zeichnung folgt den Fotos in freier Nachbildung.'}
 };
 
 export function sideAltars(group,batch,photos){
   const [maria,anna,olof,,cross,wings]=photos.slice(4);
   const surface=(color,type='timber',metalness=0)=>finish(new T.MeshStandardMaterial({
     color,roughness:metalness?.44:.83,metalness}),type);
-  const oak=surface('#5a3224'),red=surface('#81372f'),gold=surface('#cea451','gilding',.4);
+  const oak=surface('#866147'),red=surface('#97624a'),gold=surface('#cea451','gilding',.4);
   const frame=surface('#a9a092'),chalk=surface('#e0d4bc','lime'),cream=surface('#f1e4cd','cloth');
   const dark=surface('#241916');
   // Local coordinates face the viewer, with positive depth toward the aisle.
@@ -62,7 +62,7 @@ export function sideAltars(group,batch,photos){
     return {add,box,ball,rod,candle,table,image};
   }
   {
-    const {box,ball,rod,candle,table,image}=shrine('Marienaltar',-7.42,-5.665,1);
+    const {box,ball,rod,candle,table,image}=shrine('Marienaltar',6.48,-5.665,1);
     table(1.63,.756);
     box(oak,0,.906,.17,.655,.116,.324);
     box(oak,0,.97,.178,.69,.018,.35);
@@ -96,7 +96,7 @@ export function sideAltars(group,batch,photos){
         for(const y of [1.052,1.837])rod(dark,pivot,y,front,.011,.062,.011);
         if(saints)relief(group,'Marienaltar · Flügel '+(index+1),saints,(u,y,v)=>{
           const [x,z]=point(u,v);
-          return [-7.42+x,1.451+y,-5.665+z];
+          return [6.48+x,1.451+y,-5.665+z];
         },w,.949,panels[index],40,112,(_x,_y,u,v)=>{
           const row=v*2%1,head=[.49,.5,.46,.54][index];
           const dress=oval(u,row,.5,.665,.34,.36);
@@ -127,12 +127,12 @@ export function sideAltars(group,batch,photos){
   }
   {
     const {box,ball,candle,table,image}=shrine('Annenaltar',-2.50,5.665,-1);
-    table(.863,.836);
+    table(1.105,.836);
     box(oak,0,1.006,.195,.606,.142,.368);
     box(oak,0,1.556,.07,.533,.965,.126);
     // The right-hand taper also appears in the foreground of the photo.
     // Fit the painted panel inside it, leaving the two live candles in 3D.
-    image('Anna selbdritt',anna,0,1.534,.136,.375,.913,
+    image('Anna selbdritt',anna,0,1.534,.136,.448,.913,
       [[695,571],[1041,540],[1002,1300],[683,1291]],(x,y)=>
         .008+.079*oval(x,y,821,727,81,104)+.066*oval(x,y,942,764,66,79)
         +.102*oval(x,y,893,886,149,150)+.075*oval(x,y,912,1137,125,175));
@@ -144,26 +144,24 @@ export function sideAltars(group,batch,photos){
       ball(gold,i*.052,1.947+.067*Math.cos(i*.32),.39,.026,.067,.027);
       if(i%2===0)box(red,.059*i,2.244,.376,.083,.083,.044,0,0,.785);
     }
-    box(oak,0,.944,.636,.223,.031,.298,.21);
-    box(cream,0,.976,.636,.207,.043,.279,.21);
-    box(oak,0,1.005,.636,.223,.017,.298,.21);
+
   }
   {
-    const {box,rod,image}=shrine('Chorwand mit Olofsfigur',12,-2.98,1);
+    const {box,rod,image}=shrine('Chorwand mit Olofsfigur',12,-3.228,1);
     for(let i=-2;i<=2;i++){
       const depth=.11-.019*Math.abs(i);
-      rod(chalk,i*.158,1.533,.016,.205,3.066,depth*2);
-      for(const y of [2.91,3.09])rod(red,i*.158,y,.024,.222,.064,depth*2+.06);
+      rod(chalk,i*.158,1.533,.202,.205,3.066,depth*2+.16);
+      for(const y of [2.91,3.09])rod(red,i*.158,y,.218,.222,.064,depth*2+.198);
     }
-    box(oak,0,1.654,.139,.648,1.105,.075);
-    box(oak,0,1.105,.224,.733,.072,.287);
-    image('Olaf mit Krone und Axt',olof,0,1.799,.185,.674,1.367,
+    box(oak,0,1.871,.393,.596,1.076,.075);
+    box(oak,0,1.333,.452,.644,.036,.235);
+    image('Olaf mit Krone und Axt',olof,0,1.975,.445,.608,1.263,
       [[572,878],[959,878],[965,1736],[547,1736]],(x,y)=>
         .009+.116*oval(x,y,771,998,92,139)+.094*oval(x,y,766,1209,167,163)
         +.089*oval(x,y,651,1144,43,78)+.084*oval(x,y,887,1203,47,105)
-        +.144*oval(x,y,757,1425,172,154)+.081*oval(x,y,744,1608,188,100),1.63);
-    box(dark,0,2.783,.168,.703,.614,.069);
-    image('Schrifttafel über Olaf',olof,0,2.783,.205,.664,.576,
+        +.144*oval(x,y,757,1425,172,154)+.081*oval(x,y,744,1608,188,100),1.36);
+    box(dark,0,2.924,.576,.703,.614,.069);
+    image('Schrifttafel über Olaf',olof,0,2.924,.613,.664,.576,
       [[591,534],[993,561],[969,901],[576,877]],()=>.002,1.3);
   }
   if(cross){

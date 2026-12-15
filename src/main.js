@@ -1,3 +1,7 @@
+import {paving} from './steinboden.js';
+import {bankwerk} from './bankwerk.js';
+import {raumkunst} from './raumkunst.js';
+import {panoramaCollisions,prepareReliefs} from './panorama.js';
 import {prepareEntrance} from './flight-preparation.js';
 import {churchLights} from './church-lights.js';
 import {sanctuaryLight} from './sanctuary-light.js';
@@ -140,18 +144,18 @@ const stations={
   sterne:{label:'Sternenhimmel',pos:[-2.6,1.66,29],look:[-.89,25.5,9.07],tag:'Blick nach Norden',title:'Über dem Glockengiebel',text:'Bei klarer Nacht steht der Polarstern über dem Giebel. Ziehe im Bild, um dich umzusehen. Unter „Datum & Wetter“ kannst du eine Winternacht und „Sonne“ für klaren Himmel wählen.'},
   overview:{label:'Außenansicht',pos:[-26,11.4,26],look:[1,5.9,1.8],tag:'Architektur',title:'Ein auffälliger Umriss.',text:'Weiße Wände, rote Dächer und gestufte Giebel prägen den heutigen Bau. Die ältesten Teile sind Chor und Sakristei.'},
   nave:{label:'Im Langhaus',pos:[-7,1.66,3],look:[12,2.4,0],tag:'Der Kirchenraum',title:'Zwei Schiffe. Ein Raum.',text:'Das im 15. Jahrhundert hinzugefügte Langhaus hat zwei Schiffe. Pfeiler tragen die Gewölbe. Ihre Bemalung ist hier ornamental angenähert; genaue Motive lassen sich in den Fotografien prüfen.'},
-  choir:{label:'Im Chor',pos:[10.94,1.66,0],look:[15,2.34,0],tag:'Der Hochaltar',title:'Der Flügelaltar',text:'Im Mittelschrein drängen sich die Menschen unter den drei Kreuzen. Auf den beiden Seitenflügeln stehen je acht Figuren in zwei Reihen. Der Altar entstand um die Mitte des 15. Jahrhunderts.'},
+  choir:{label:'Im Chor',pos:[10.94,1.66,0],look:[15,2.34,0],tag:'Der Hochaltar',title:'Der Flügelaltar',text:'Der Schrein entstand um die Mitte des 15. Jahrhunderts. Hier siehst du die Flügelstellung aus dem Panoramarundgang der Kirchengemeinde. In zwei Reihen stehen helle Schnitzfiguren vor Goldgrund.'},
   leuchter:{label:'Siebenarmiger Leuchter',pos:[13.45,1.66,1.72],look:[14.49,1.637,1.76],tag:'Im Chor',title:'Die siebenarmigen Leuchter',text:'Auf den Steinsockeln links und rechts des Hochaltars steht je ein Messingleuchter. Drei geschwungene Armpaare tragen die äußeren Kerzen. Die siebte sitzt etwas höher auf dem mittleren Schaft.'},
   altartisch:{label:'Am Altartisch',pos:[13.03,1.66,0],look:[14.32,1.528,0],tag:'Festschmuck',title:'Im Lauf des Kirchenjahres',text:'Wähle unter „Datum & Wetter“ einen Adventssonntag. Mit jeder Woche brennt eine weitere Kerze. Vergleiche den Tisch mit dem zu Ostern oder an Erntedank.'},
   adventskranz:{label:'Am Adventskranz',pos:[12.84,2.29,-.06],look:[14.22,1.46,0],tag:'Im Chor',title:'Der Adventskranz',text:'Jeden Adventssonntag kommt eine Flamme hinzu. An der Höhe der roten Kerzen erkennt man, welche schon länger gebrannt haben.'},
-  altarbild:{label:'Die Kreuzigung',pos:[12.64,1.66,0],look:[15.04,2.67,0],tag:'Im Mittelschrein',title:'Die Kreuzigung',text:'Im Zentrum steht das Kreuz Christi. Die beiden kleineren Kreuze ragen links und rechts über die Figurengruppen hinaus. Der blaue Grund hebt die vergoldeten Bögen und die farbigen Gewänder hervor.'},
+  altarbild:{label:'Die 16 Bildfelder',pos:[12.64,1.66,0],look:[15.04,2.67,0],tag:'Am Hochaltar',title:'Figuren vor Goldgrund',text:'Schau auf die schmalen Scharniere zwischen den vier Tafeln. Die Bögen darüber gliedern jede Reihe in acht Felder. Die Motive im Modell sind freie Nachbildungen. Auf dem älteren Chorfoto siehst du eine andere Ansicht des Altars.'},
   portal:{label:'Vor dem Südportal',pos:[-1.42,1.66,16.75],look:[-1,1.78,12],tag:'Südportal',title:'Unter dem Glockengiebel',text:'Mehrere gestaffelte Spitzbögen rahmen den Eingang. Beim Näherkommen öffnen sich die beiden Türflügel zur Vorhalle.'},
   vorhalle:{label:'In der Vorhalle',pos:[-.67,1.66,10.26],look:[-1,1.68,6],tag:'Am Südportal',title:'Vom Kirchhof ins Langhaus',text:'Die Vorhalle verbindet den Kirchhof mit dem südlichen Schiff. Gehe auf die innere Tür zu, um ins Langhaus zu gelangen.'},
   westportal:{label:'Vor dem Westportal',pos:[-14.6,1.66,.35],look:[-10,1.74,0],tag:'Auf dem Kirchhof',title:'Das Westportal',text:'Unter dem Spitzbogen schließt die Holztür rund ab. Wenn du auf sie zugehst, gibt sie den Blick ins Langhaus frei.'},
   westgiebel:{label:'Am Westgiebel',pos:[-21.15,11.86,-1.62],look:[-10.23,10.47,.05],tag:'Über dem Westportal',title:'Acht Spitzbogennischen',text:'In den beiden breiten Mittelfeldern sitzen je zwei kleine Spitzbögen unter einer runden Blende. Nur das linke Feld hat ein kleines Fenster.'},
   giebel:{label:'Am Glockengiebel',pos:[2.45,10.75,28.2],look:[-1,9.35,12.2],tag:'Südportal',title:'Die Schallöffnung',text:'Hinter den Holzlamellen über dem Südportal hängen die Glocken. Durch die Schallöffnung gelangt ihr Klang ins Freie. Die schrägen Lamellen halten Regen ab. Die kleineren Bögen daneben sind Nischen im Mauerwerk.'},
-  kanzel:{label:'An der Kanzel',...pulpitView,tag:'Am Chorbogen',title:'Die Kanzel',text:'Über den Aufgang an der Wand gelangt man in den Kanzelkorb. Zwischen den hellen Pilastern stehen vergoldete Figuren in Bogennischen. Der breite Schalldeckel darüber lenkt die Stimme ins Langhaus.'},
-  altar:{label:'Am Trinitätsaltar',pos:[-3.04,1.66,-.16],look:[.86,2.34,0],tag:'Im Langhaus',title:'Der Gnadenstuhl.',text:'Vor dem östlichen Mittelpfeiler steht der Trinitätsaltar. Gottvater hält den gekreuzigten Christus vor sich. Die Bildfelder des Schreins zeigen Ausschnitte einer Fotografie von Hans A. Rosbach.'},
+  kanzel:{label:'An der Kanzel',...pulpitView,tag:'Am Chorbogen',title:'Die Kanzel',text:'Über den Aufgang an der Wand gelangt man in den Kanzelkorb. Zwischen den hellen Pilastern stehen die Evangelisten in goldgerahmten Nischen. Der breite Schalldeckel darüber lenkt die Stimme ins Langhaus.'},
+  altar:{label:'Am Trinitätsaltar',pos:[-1.42,1.66,-.08],look:[.86,2.34,0],tag:'Im Langhaus',title:'Der Gnadenstuhl.',text:'Vor dem östlichen Mittelpfeiler steht der Trinitätsaltar. Gottvater hält den gekreuzigten Christus vor sich. Das Schnitzwerk des Baldachins setzt sich am Sockel fort.'},
   orgel:{label:'Vor der Orgel',...organView,tag:'Im nördlichen Schiff',title:'Die Orgel von 1970',text:'Über dem Spieltisch ragt eine Reihe von Pfeifen waagerecht in den Raum. Die Orgel stammt von Mårtensson in Lund. Torsten Leon-Nilsson entwarf die Schauseite mit den geschwungenen Seitenfeldern.'},
   spieltisch:{label:'Am Spieltisch',...deskView,tag:'An der Orgel',title:'Hände und Füße',text:'Die beiden Tastenreihen heißen Manuale. Mit den Füßen spielt man das Pedal. Die Registerzüge an den Seiten bestimmen, welche Pfeifen erklingen. Die einzelnen Tasten und Registerzüge sind im Modell beispielhaft dargestellt.'},
   font:{label:'Am Taufstein',...fontView,tag:'Am Chorbogen',title:'Der Taufstein',text:'Auf der Nordseite des Chorbogens steht eines der ältesten Stücke der Kirche. Laut Kirchenführer stammt der Taufstein vermutlich aus dem frühen 12. Jahrhundert. Die zugehörige Messingschale von 1626 ist hier nicht eingelegt.'}
@@ -583,19 +587,37 @@ async function init(){
     const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);pmrem=gpu?gpu.environment():new THREE.PMREMGenerator(renderer);
     const environmentPromise=new HDRLoader().loadAsync(asset('textures/daylight.hdr')).then(hdr=>{const env=pmrem.fromEquirectangular(hdr);scene.environment=env.texture;hdr.dispose();pmrem.dispose();}).catch(()=>{ /* Hemisphere and local lights remain a usable fallback. */ });
     const landscapePromise=fetch(asset('landscape.json')).then(r=>{if(!r.ok)throw Error('Landschaftsdaten fehlen');return r.json();});
-    const collisionPromise=fetch(asset('collisions.json')).then(r=>{if(!r.ok)throw Error('Kollisionsdaten fehlen');return r.json();}).then(rows=>{colliders=fittedCollisions(rows).map(b=>new THREE.Box3(new THREE.Vector3(b.min[0],b.min[2],-b.max[1]),new THREE.Vector3(b.max[0],b.max[2],-b.min[1])));});
+    const collisionPromise=fetch(asset('collisions.json')).then(r=>{if(!r.ok)throw Error('Kollisionsdaten fehlen');return r.json();}).then(rows=>{colliders=panoramaCollisions(fittedCollisions(rows)).map(b=>new THREE.Box3(new THREE.Vector3(b.min[0],b.min[2],-b.max[1]),new THREE.Vector3(b.max[0],b.max[2],-b.min[1])));});
     // Local details of the altars and pulpit are independent of the optional external gallery.
     const pictureLoader=new THREE.TextureLoader();
-    const photoMaps=Promise.all(['textures/kanzel-1.jpg','textures/kanzel-2.jpg','textures/hochaltar.webp','textures/gnadenstuhl.webp',
+    const sources=['textures/kanzel-1.jpg','textures/kanzel-2.jpg','textures/hochaltar.webp','textures/gnadenstuhl.webp',
       'textures/maria.jpg','textures/anna.jpg','references/12.jpg','references/10.jpg','references/13.jpg',
-      'textures/maria-wings.jpg'].map(async filename=>{
-      try{
-        const map=await pictureLoader.loadAsync(asset(filename));
-        map.colorSpace=THREE.SRGBColorSpace;
-        map.anisotropy=Math.min(8,(renderer.capabilities??renderer).getMaxAnisotropy());
-        return map;
-      }catch{ return null; }
-    }));
+      'textures/maria-wings.jpg','textures/bildtafeln.webp','textures/ranken.webp',
+      ...Array.from({length:6},(_,i)=>'textures/bank'+i+'.webp')];
+    // Limit simultaneous decodes, particularly on phones. A dropped texture
+    // request gets a second chance before using the unpainted fallback.
+    const photoMaps=(async()=>{
+      const images=Array(sources.length).fill(null);
+      let next=0;
+      async function worker(){
+        while(next<sources.length){
+          const index=next++,filename=sources[index];
+          for(let attempt=0;attempt<2;attempt++){
+            try{
+              const map=await pictureLoader.loadAsync(asset(filename));
+              map.colorSpace=THREE.SRGBColorSpace;
+              map.anisotropy=Math.min(8,(renderer.capabilities??renderer).getMaxAnisotropy());
+              images[index]=map;
+              break;
+            }catch(error){
+              if(attempt)console.warn('Bild fehlt: '+filename,error);
+            }
+          }
+        }
+      }
+      await Promise.all(Array.from({length:4},()=>worker()));
+      return images;
+    })();
     const woodwork=loader.loadAsync(asset('furnishings.glb'))
       .then(({scene})=>furnishingParts(scene))
       .catch(error=>{console.warn('Grundausstattung wird verwendet.',error);return null;});
@@ -616,7 +638,13 @@ async function init(){
     });
     model=gltf.scene;
     restoreMaterials(model,renderer);
-    const details=detailChurch(model,photos,furniture?.Seven);
+    if(photos[10])prepareReliefs(photos[2]??={userData:{}},photos[10]);
+    const details=detailChurch(model,photos,furniture?.Seven,true);
+    bankwerk(model,details,photos.slice(12,18));
+    raumkunst(model,details,photos[11]);
+    paving(model);
+    viewport.dataset.interior='panorama';
+    viewport.dataset.retabel=photos[2]?.userData.schnitzwerk?'gold':'archiv';
     const [panels]=Object.values(import.meta.glob('./generated/*-lod.json',{eager:true,import:'default'}));
     updateDetail=interiorDetail(model,panels);
     panes=details.getObjectByName('Gewölbte Fensteröffnungen').material;
@@ -633,7 +661,7 @@ async function init(){
     vegetation=new Vegetation(scene,landscape,model,lowQuality(),year);
     vegetation.setQuality(lowQuality());
     precip=precipitation(scene,gpu?.rainMaterial);
-    display=seasonalDisplay(scene,year);
+    display=seasonalDisplay(scene,year,true);
     weather.tick(0,true);
     applyLight(filmStart);
     if(gpu){

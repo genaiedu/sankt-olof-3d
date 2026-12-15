@@ -110,19 +110,121 @@ export function altarBounds(){
 
 export function buildTriptych(group,batch,texture){
   const root=new T.Group();root.name='Hochaltar · Flügelretabel';group.add(root);
-  const oak=wood('#72482e'),shadow=wood('#3c281c'),edge=wood('#9a693e');
+  const oak=wood('#977051'),shadow=wood('#3c281c'),edge=wood('#bd925f');
   const gilt=brass('#d3aa69'),baseMetal=brass('#9b6a36'),iron=brass('#423833');
-  const cloth=linen('#ece2cf'),wax=linen('#f9efce'),sky=wood('#465958');
+  const cloth=linen('#fffcf6'),wax=linen('#f9efce'),sky=wood('#d6ae5b');
   const add=(shape,m,...args)=>batch.add('Hochaltar · Schreinerarbeit',shape,m,...args);
   const box=(m,...args)=>add('box',m,...args);
   const rod=(m,x,y,z,r,h)=>add('rod',m,x,y,z,2*r,h,2*r);
-  const photo=texture?painted(texture):null;
+  const photo=texture?.isTexture?painted(texture):null;
   const fillets=[];
   function curve(points,r,segments=16){
     const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
     fillets.push(new T.TubeGeometry(path,segments,r,5,false));
   }
   // The pivot lies on the vertical hinge line. Positive depth faces west.
+  if(texture?.userData.schnitzwerk){
+  // Sixteen newly illustrated panels inspired by the second opening of the
+  // altarpiece. The subjects and poses are interpretive, not a transcription.
+  // Use luminance, pigment and a smoothed depth field to raise the garments
+  // off the gold. Keep the existing photograph only on the predella.
+  const reliefMap=texture.userData.schnitzwerk;
+  const raw=texture.userData.reliefPixels,material=painted(reliefMap);
+  material.color.setRGB(.865,.94,1.10);
+  function lift(u,v){
+    let val=0;
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+      const k=4*((Math.floor(u*raw.width)+i*2)+(Math.floor(v*raw.height)+j*2)*raw.width);
+      const R=raw.data[k],G=raw.data[k+1],B=raw.data[k+2];
+      const gilded=T.MathUtils.smoothstep(G-B,48,82)*T.MathUtils.smoothstep(R,166,211);
+      val+=(1-gilded)*(.023+.027*T.MathUtils.smoothstep(G,22,171));
+    }
+    return val/9;
+  }
+  const goldleaf=wood('#e5b553'), darkleaf=wood('#bc8d46');
+  function panel(side,outer){
+    const angle=outer?-side*.152:0,c=Math.cos(angle),s=Math.sin(angle);
+    const width=1.214,offset=side*(width/2+.005);
+    const point=(u,y,d)=>[oakFace-c*d+s*(offset+u),y,(outer?side*half:0)+s*d+c*(offset+u)];
+    const rail=(mat,u,y,d,w,h,depth)=>box(mat,...point(u,y,d),depth,h,w,angle);
+    const mid=(base+top)/2,high=top-base,margin=.038,front=.123,inner=width-margin*2;
+    rail(shadow,0,mid,-.055,width,high,.106);
+    rail(goldleaf,0,mid,.001,inner,high-.07,.014);
+    for(const dir of [-1,1]){
+      const z=dir*(width-margin)/2;
+      rail(oak,z,mid,front/2,margin,high,front+.012);
+      rail(edge,z,mid,front+.006,margin*.63,high,.012);
+      rail(darkleaf,dir*(inner/2+.003),mid,front-.004,.009,high-.035,.013);
+      rail(shadow,dir*(inner/2-.006),mid,front-.024,.009,high-.063,.017);
+      const y=dir===1?top-.025:base+.025;
+      rail(oak,0,y,front*.51,inner,.05,front+.018);
+      rail(edge,0,y,front+.01,inner,.023,.013);
+    }
+    rail(oak,0,mid,front/2,inner,.05,front+.01);
+    rail(edge,0,mid,front+.005,inner,.022,.014);
+    rail(oak,0,mid,.055,.031,high-.078,.107);
+    rail(edge,0,mid,.112,.017,high-.078,.011);
+    for(let row=0;row<2;row++){
+      const upper=row===0?top-.047:mid-.023,lower=row===1?base+.047:mid+.023;
+      for(let cell=0;cell<2;cell++){
+        const index=row*8+((side<0?(outer?0:1):(outer?3:2))*2+cell);
+        const centre=(cell-.5)*inner/2;
+        const verts=[],uv=[],tri=[],n=39,m=41;
+        const elev=new Float32Array((n+1)*(m+1));
+        for(let j=0;j<=m;j++)for(let k=0;k<=n;k++){
+          const u=(index%4+.013+.974*k/n)*.25,v=(Math.floor(index/4)+.013+.974*j/m)*.25;
+          uv.push(u,1-v);elev[j*(n+1)+k]=lift(u,v);
+        }
+        for(let j=0;j<=m;j++)for(let k=0;k<=n;k++){
+          const a=j*(n+1)+k,b=a+n+1;
+          const weight=Math.min(1,j/3,(m-j)/3,k/3,(n-k)/3);
+          let d=0;
+          if(weight>0){
+            let va=elev[a]*4;
+            for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++)va+=elev[a+di*(n+1)+dj];
+            d=va/13;
+          }
+          verts.push(...point(centre+(.5*inner-.029)*(k/n-.5),lower+.013+.515*(1-j/m),.0105+weight*d));
+          if(k<n&&j<m)tri.push(a,b,a+1,b,b+1,a+1);
+        }
+        const g=new T.BufferGeometry();
+        g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+        g.setIndex(tri);g.computeVertexNormals();mesh(root,'Hochaltar · Figurengruppe '+(1+index),g,material).userData.reliefGrid=[n,m];
+        rail(edge,centre,lower+.014,.049,inner/2-.027,.022,.092);
+      }
+      const step=inner/4;
+      rail(oak,0,upper-.011,front-.032,inner,.028,.064);
+      rail(edge,0,upper-.014,front+.002,inner,.009,.014);
+      for(let k=0;k<4;k++){
+        const start=-inner/2+k*step;
+        const lip=t=>upper-.126+.079*Math.sqrt(Math.max(0,4*t*(1-t)));
+        const points=(offset,rise)=>Array.from({length:17},(_,j)=>{
+          const u=.5-.5*Math.cos(j*Math.PI/16);
+          return point(start+u*step,lip(u)+rise,front+offset);
+        });
+        curve(points(-.022,0),.0062);curve(points(-.026,.013),.0032);
+        for(let j=0;j<11;j++){
+          const u=(j+.5)/11,h=upper-lip(u)-.021;
+          rail(j%2?edge:oak,start+step*u,upper-.018-h/2,front-.041,.009,h,.012);
+        }
+        for(let j=0;j<6;j++){
+          const cusp=Array.from({length:7},(_,i)=>{
+            const f=i/6,u=(j+f)/6;
+            return point(start+step*u,lip(u)-.026+.017*Math.sin(Math.PI*f),front-.021);
+          });
+          curve(cusp,.0038,6);
+          if(j)add('ball',gilt,...cusp[0],.011,.016,.011);
+        }
+        if(k)add('ball',gilt,...point(start,upper-.145,front-.022),.018,.034,.018);
+      }
+    }
+  }
+  for(const side of [-1,1]){panel(side,false);panel(side,true)}
+  for(const side of [-1,0,1])for(const y of [base+.18,top-.43]){
+    rod(iron,14.934,y,side*1.226,.016,.138);
+    for(const h of [-.055,0,.055])rod(baseMetal,14.934,y+h,side*1.226,.018,.012);
+  }
+  }else{
   function panel(side){
     const angle=-side*.335,c=Math.cos(angle),s=Math.sin(angle);
     const width=side?1.202:2*half,offset=side*(width/2+.011);
@@ -213,6 +315,7 @@ export function buildTriptych(group,batch,texture){
       for(const h of [-.055,0,.055])rod(baseMetal,14.918,y+h,side*1.226,.018,.012);
     }
   }
+  }
   // The predella spans the uprights behind the altar table.
   box(oak,15.085,.965,0,.22,1.93,2.4);
   for(const side of [-1,1]){
@@ -250,7 +353,7 @@ export function buildTriptych(group,batch,texture){
     geo.computeVertexNormals();mesh(root,name,geo,mat);
   }
   fabric('Hochaltar · Leinen',cloth,2.205,0);
-  fabric('Hochaltar · gewebtes Mittelband',linen('#d8c6a9'),.825,.004);
+  fabric('Hochaltar · gewebtes Mittelband',linen('#ebe4d9'),.825,.004);
   for(const side of [-1,1]){
     box(cloth,14.405,.68,side*1.093,1.147,1.285,.022);
   }
@@ -271,8 +374,8 @@ export function buildTriptych(group,batch,texture){
     for(const [y,r,h] of [[1.354,.094,.026],[1.379,.077,.024],[1.404,.05,.03],[1.51,.018,.19],[1.602,.046,.026],[1.627,.07,.024],[1.655,.034,.045]])
       rod(baseMetal,14.325,y,z,r,h);
     for(const y of [1.435,1.573])add('ball',gilt,14.325,y,z,.066,.054,.066);
-    rod(wax,14.325,1.809,z,.027,.264);
-    rod(shadow,14.325,1.948,z,.003,.018);
+    rod(wax,14.325,1.882,z,.026,.41);
+    rod(shadow,14.325,2.092,z,.003,.018);
   }
 }
 
@@ -318,7 +421,7 @@ export function gracePanel(group,map){
   // Stop before the lower strip. It belongs on the projecting base of
   // the shrine and used to appear a second time directly under the feet.
   relief(group,'Trinitätsaltar · Gnadenstuhl',mat,
-    (u,y,d)=>[1.041-d,2.975+y,u],.927,1.656,
+    (u,y,d)=>[.995-d*1.38,2.975+y,u],.927,1.656,
     [[45,6],[475,6],[477,787],[30,787]],146,236,throne,[524,900]);
   relief(group,'Trinitätsaltar · Maßwerk am Sockel',mat,
     (u,y,d)=>[.626-d,1.976+y,u],.995,.248,

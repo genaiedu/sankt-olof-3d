@@ -19,8 +19,8 @@ export function railBounds(){
 export function buildCommunion(group,batch,seven){
   const paint=(color,type='timber',roughness=.66,metalness=0)=>
     finish(new T.MeshStandardMaterial({color,roughness,metalness}),type);
-  const green=paint('#203735'),walnut=paint('#74432a'),rim=paint('#b99865'),
-        velvet=paint('#892434','cloth',.89),welt=paint('#b64c49','cloth',.67);
+  const green=paint('#526968'),walnut=paint('#c29659'),rim=paint('#b99865'),
+        velvet=paint('#b02c37','cloth',.89),welt=paint('#b64c49','cloth',.67);
   const add=(shape,m,...args)=>batch.add('Altarschranke · Täfelung',shape,m,...args);
   function run(x,z,yaw,length,n){
     const c=Math.cos(yaw),s=Math.sin(yaw);
@@ -64,7 +64,7 @@ export function buildCandelabra(group,batch,seven){
   const branches=[],flames=[];
   const surface=(color,type='',roughness=.74,metalness=0)=>
     finish(new T.MeshStandardMaterial({color,roughness,metalness}),type);
-  const marble=surface('#c4b8a4','rock',.95),brass=surface('#d7aa5d','',.32,.68),
+  const marble=surface('#ded7c9','rock',.95),brass=surface('#d7aa5d','',.32,.68),
         wax=surface('#fff1d2','cloth'),dark=surface('#362720');
   const foot=1.345,x=14.49;
   if(seven){
@@ -103,7 +103,7 @@ export function buildCandelabra(group,batch,seven){
     arms.castShadow=arms.receiveShadow=true;arms.name='Chor · Messingleuchter';group.add(arms);
     branches.forEach(g=>g.dispose());
   }
-  for(const z of [-.812,.812])flames.push([14.325,1.985,z]);
+  for(const z of [-.812,.812])flames.push([14.325,2.127,z]);
   const flame=new T.MeshBasicMaterial({color:new T.Color(3.2,1.53,.39)});
   const geo=new T.SphereGeometry(1,10,10),p=geo.attributes.position;
   for(let i=0;i<p.count;i++){

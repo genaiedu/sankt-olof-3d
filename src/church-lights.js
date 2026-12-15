@@ -60,10 +60,10 @@ export function churchLights(scene,model){
       o.castShadow=false;
     }
   });
-  const fixtures=chandelierSites.map(([x,y,z])=>{
+  const fixtures=(model.userData.lightCentres??chandelierSites).map(([x,y,z])=>{
     const light=new PointLight('#ffd199',0,chandelierRange,2);
     light.name='Kronleuchter';
-    light.position.set(x,y+.795,z);
+    light.position.set(x,model.userData.lightCentres?y:y+.795,z);
     light.userData.strength=x>8?5.15:5.1;
     scene.add(light);
     return light;

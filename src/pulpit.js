@@ -11,8 +11,8 @@ const point=(a,u,y,d)=>new T.Vector3(X+Math.cos(a)*u+Math.sin(a)*d,y,Z-Math.sin(
 const paint=(color,metalness=0,roughness=.76)=>finish(new T.MeshStandardMaterial({color,roughness,metalness}),metalness>.45?'gilding':'');
 
 export function buildPulpit(parent,batch,photos=[]){
-  const bone=paint('#e4dac4'),sage=paint('#849183'),ash=paint('#a8967b'),
-    gold=paint('#dfb05b',.58,.33),ochre=paint('#966733',.32,.49),
+  const bone=paint('#eee8e2'),sage=paint('#a1b6b8'),ash=paint('#b2a79d'),
+    gold=paint('#c7aa72',.39,.33),ochre=paint('#966733',.32,.49),
     slate=paint('#474238'),ink=paint('#281f19'),blue=paint('#7a8a91');
   const chunks=new Map();
   function add(name,mat,geometry){
@@ -53,14 +53,14 @@ export function buildPulpit(parent,batch,photos=[]){
   function relief(a,image,corners,u,y,d,w,h,depth=0,gain=1){
     const mat=surfaces[image];
     if(!mat)return;
-    const g=new T.PlaneGeometry(w,h,12,16),{position:p,uv}=g.attributes;
+    const g=new T.PlaneGeometry(w,h,24,40),{position:p,uv}=g.attributes;
     // Balance the dark niche on the oblique, shaded side of the source photo.
     g.setAttribute('color',new T.BufferAttribute(new Float32Array(p.count*3).fill(gain),3));
     for(let i=0;i<p.count;i++){
       const s=uv.getX(i),t=uv.getY(i);
       const mix=j=>(1-s)*corners[j]+s*corners[j+2];
       uv.setXY(i,(mix(4)*(1-t)+mix(0)*t)/960,1-(mix(5)*(1-t)+mix(1)*t)/(image?1283:1863));
-      const bulge=depth*Math.sin(Math.PI*s)**4*Math.sin(Math.PI*t)**2;
+      const bulge=depth*1.6*Math.sin(Math.PI*s)**4*Math.sin(Math.PI*t)**2;
       p.setXYZ(i,...point(a,u+p.getX(i),y+p.getY(i),d+bulge));
     }
     g.computeVertexNormals();add('Kanzel · Bildfelder',mat,g);

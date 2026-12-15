@@ -28,7 +28,7 @@ export function interiorDetail(model,baked={}){
   const furnishings=[],panels=[];
   // The GLB uses Blender's category metadata. Additional fittings are
   // separate objects. Never change walls, roofs, window glass or doors.
-  const inside=/^(Hochaltar|Trinitätsaltar|Kanzel|Marienaltar|Annenaltar|Chorwand mit Olofsfigur|Altarschranke|Sitzpolster|Mårtensson-Orgel|Taufe am Chorbogen)/;
+  const inside=/^(Ausstattung|Barockleuchter|Raum ·|Lampen ·|Bänke im Schiff|Hochaltar|Trinitätsaltar|Kanzel|Marienaltar|Annenaltar|Chorwand mit Olofsfigur|Altarschranke|Sitzpolster|Mårtensson-Orgel|Taufe am Chorbogen)/;
   model.updateMatrixWorld(true);
   model.traverseVisible(o=>{
     const grid=o.userData.reliefGrid;

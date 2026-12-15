@@ -23,10 +23,13 @@ function indexTapers(sources){
     // Keep the side altar light in the nave, outside the adjacent porch.
     if(Math.abs(z)>6||x>16)continue;
     let n=0;
-    for(const {position:p} of sources){
+    // The font and the Marian altar now share cells. Keep the two nearest
+    // wicks in each cell, prioritising the actual flame over a distant one.
+    const distance=({position:p})=>(p.x-x)**2+(p.z-z)**2;
+    for(const {position:p} of [...sources].sort((a,b)=>distance(a)-distance(b))){
       const dx=Math.max(0,Math.abs(p.x-x)-.25),dz=Math.max(0,Math.abs(p.z-z)-.25);
       if(Math.hypot(dx,dz)>=tapers.range)continue;
-      if(n===2)throw new Error('Mehr als zwei Kerzen in derselben Lichtzelle.');
+      if(n===2)break;
       const offset=4*(j*2*cols+i+n++*cols);
       data.set([p.x,p.y,p.z,.135],offset);
     }
