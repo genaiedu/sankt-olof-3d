@@ -59,7 +59,19 @@ test('The walkable model uses the carved panels, coloured tracery, new pews and 
   restoreMaterials(model,{getMaxAnisotropy:()=>1});
   const details=detailChurch(model,photos,parts.Seven,true);
   bankwerk(model,details,photos.slice(12));raumkunst(model,details,photos[11]);
-  const detail=interiorDetail(model);
+  let baked;
+  try{
+    baked=JSON.parse(await readFile(new URL('../src/generated/retables-lod.json',import.meta.url),'utf8'));
+  }catch(e){if(e.code!=='ENOENT')throw e;}
+  const detail=interiorDetail(model,baked);
+  detail(new Vector3(-7,1.66,3));
+  for(let i=1;i<=16;i++){
+    const name='Hochaltar · Figurengruppe '+i;
+    const g=model.getObjectByName(name).geometry;
+    assert(g.index.count>0&&g.index.count<1500);
+    if(baked)assert.equal(g.index.count,baked[name].i.length);
+    assert(g.attributes.uv.array.every(v=>Number.isFinite(v)&&v>=0&&v<=1));
+  }
   buildPortals(details);installFurnishings(details,parts);
   detail(new Vector3(0,20,0));detail(new Vector3(12.64,1.66,0));
   const targets=[],surfaces=[];

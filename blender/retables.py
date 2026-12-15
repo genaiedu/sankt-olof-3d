@@ -62,7 +62,8 @@ for name, panel in panels.items():
     result[name] = reduce_panel(name, panel)
     before += len(panel["i"])//3
     after += len(result[name]["i"])//3
-assert len(result) == 8
+assert len(result) == 24
+assert all(f"Hochaltar · Figurengruppe {i}" in result for i in range(1, 17))
 target.parent.mkdir(exist_ok=True, parents=True)
 target.write_text(json.dumps(result, separators=(",", ":"), allow_nan=False), encoding="utf-8")
 print("Blender", bpy.app.version_string, "retables:", before, "->", after,
