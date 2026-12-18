@@ -8,11 +8,31 @@
   <title>Ein Jahr in Österlen · Sankt Olof</title>
   <link rel="icon" type="image/svg+xml" href="../icon.svg">
   <link rel="stylesheet" href="film.css?v=kirchenraum-2f8698ee">
-  <script defer src="film.js?v=kirchenraum-2f8698ee"></script>
+  <style>
+    #stream { position:absolute; inset:0; width:100%; height:100%; border:0 }
+    #filmnav { position:absolute; z-index:3; inset:0 0 auto; display:flex; align-items:center;
+      padding:10px max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left));
+      gap:10px; background:linear-gradient(#05070a99,transparent) }
+    #filmnav a { color:var(--ivory); text-decoration:none; padding:10px 14px; border:1px solid #fff4;
+      border-radius:24px; background:#0b141fe6; font-size:15px }
+    #filmnav a:hover,#filmnav a:focus-visible { color:var(--gold); border-color:currentColor }
+    #filmnav #chapters { position:relative; margin-left:auto; inset:auto; flex:none }
+    main.streaming #stream { top:64px; height:calc(100% - 64px) }
+    main.streaming #filmnav { background:#080b0f }
+    @media(max-width:540px),(max-height:430px) {
+      #filmnav { padding:5px 7px; gap:5px }
+      #filmnav a,#filmnav #chapters { font-size:13px; padding:8px 10px; min-height:38px; gap:5px }
+      #filmnav #chapters svg:first-child { display:none }
+      main.streaming #stream { top:48px; height:calc(100% - 48px) }
+      .play { gap:8px; font-size:15px }
+      .play small { padding-left:8px; white-space:nowrap }
+    }
+    @media(max-width:380px) { #external { display:none } }
+  </style>
 </head>
 <body>
   <main aria-label="Jahresfilm">
-    <video id="film" controls playsinline preload="metadata" poster="kirchenraum.jpg?v=kirchenraum-2f8698ee"
+    <video id="film" controls playsinline preload="none" poster="kirchenraum.jpg?v=kirchenraum-2f8698ee"
       aria-label="Sankt Olof – Ein Jahr in Österlen. Instrumentalmusik mit eingeblendeten Texten." src="sankt-olof.mp4?v=kirchenraum-2f8698ee">
       <a href="sankt-olof.mp4?v=kirchenraum-2f8698ee">MP4 öffnen</a>
     </video>
@@ -74,6 +94,58 @@
       </select>
     </label>
     <p role="status" id="hint" hidden></p>
+    <nav id="filmnav" aria-label="Filmfassungen und Kapitel" hidden>
+      <a id="local" href="?fassung=mp4" title="Bisherige Fassung ohne YouTube">Frühere Fassung</a>
+      <a id="external" href="https://youtu.be/irDDpJsLctM" target="_blank" rel="noopener">YouTube ↗</a>
+    </nav>
   </main>
+  <script>
+    (() => {
+      const byId = id => document.getElementById(id);
+      const query = new URLSearchParams(location.search);
+      const video = byId('film');
+      if (query.get('fassung') === 'mp4') {
+        video.preload = 'metadata';
+        byId('action').textContent = 'Frühere Fassung';
+        const script = document.createElement('script');
+        script.src = 'film.js?v=kirchenraum-2f8698ee';
+        document.head.append(script);
+        return;
+      }
+      video.remove();
+      byId('download').remove();
+      const cover = byId('start');
+      const nav = byId('filmnav');
+      const jump = byId('jump');
+      const chapters = byId('chapters');
+      nav.append(chapters);
+      nav.hidden = chapters.hidden = cover.hidden = false;
+      cover.setAttribute('aria-label','Ein Jahr in Österlen in Full HD über YouTube abspielen');
+      byId('action').textContent = 'Full HD · YouTube';
+      const frame = document.createElement('iframe');
+      frame.id = 'stream';
+      frame.title = 'Sankt Olof – Ein Jahr in Österlen · Full HD';
+      frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      frame.allowFullscreen = true;
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      function play(seconds) {
+        const at = Number.isFinite(seconds) && seconds >= 0 && seconds < 940 ? Math.floor(seconds) : 0;
+        cover.hidden = true;
+        nav.parentElement.classList.add('streaming');
+        byId('local').href = '?fassung=mp4&t=' + at;
+        byId('external').href = 'https://youtu.be/irDDpJsLctM?t=' + at;
+        frame.src = 'https://www.youtube-nocookie.com/embed/irDDpJsLctM?playsinline=1&rel=0&autoplay=1&start=' + at;
+        if (!frame.isConnected) nav.before(frame);
+      }
+      cover.addEventListener('click', () => play(0));
+      jump.addEventListener('change', () => {
+        const seconds = Number(jump.value);
+        jump.selectedIndex = 0;
+        play(seconds);
+      });
+      if (query.has('t') || query.has('start')) play(Number(query.get('t')));
+    })();
+  </script>
 </body>
 </html>
+
